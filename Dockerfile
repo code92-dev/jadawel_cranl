@@ -18,7 +18,16 @@
 #
 # See docs/DEPLOY_CRANL.md for the full deployment procedure.
 
-# Published 2026-11-10 from commit 82ec1f99, tag 2.3.27-packed-chunks.
+# Published 2026-12-06 from commit c069ef97, tag 2.3.28-media-cache.
+# The bundled Caddy now sends Cache-Control on uploaded media, so a browser
+# keeps photos instead of revalidating each one on every visit: user files get
+# a year and `immutable` (their names carry the content's SHA-256), thumbnails
+# 30 days, and only on 2xx/304 answers. Exports and imports are unchanged.
+# **No migrations, no environment changes.**
+# Previous deployment pin (2.3.27-packed-chunks):
+# sha256:8bbe4cc5a1432341d12efc34a7486d9f963b71403293b3433b8e2ad8e77b2899.
+#
+# Previously published 2026-11-10 from commit 82ec1f99, tag 2.3.27-packed-chunks.
 # The client is packed into 23 files instead of 225, so a page preloads about
 # 15 instead of ~90-110. CranL's edge drops its cache within minutes, and with
 # nothing cached it fails every request once about 60 arrive together, which
@@ -461,7 +470,7 @@
 # reported the 2.7.2 deploy `done` while the old workers kept running, because
 # a digest-only edit to a `FROM` does not invalidate its build cache. Follow
 # the deploy with a reload, and verify behaviour rather than trusting `done`.
-ARG JADAWEL_IMAGE=ghcr.io/code92-dev/jadawel_cranl@sha256:8bbe4cc5a1432341d12efc34a7486d9f963b71403293b3433b8e2ad8e77b2899
+ARG JADAWEL_IMAGE=ghcr.io/code92-dev/jadawel_cranl@sha256:3a4eb55aa6b832975465de7410d061a71f4756f508bb1f2f74a76f12965088be
 
 # hadolint ignore=DL3006
 FROM ${JADAWEL_IMAGE}
