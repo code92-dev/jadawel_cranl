@@ -23,6 +23,37 @@
             Access-Control-Expose-Headers "Content-Length, Content-Type"
         }
 
+        # Without a Cache-Control header a browser revalidates every image on
+        # every visit, so a gallery of photos reloads slowly each time it opens.
+        #
+        # A user file's name is a random string plus the SHA-256 of its content
+        # (UserFileHandler), so a URL never serves different bytes: a year and
+        # `immutable` is safe. A thumbnail keeps its file's name but is rewritten
+        # in place by `regenerate_user_file_thumbnails` when USER_THUMBNAILS
+        # changes, so it gets 30 days and no `immutable`. Anything else under
+        # /media (exports, imports) is left as it was.
+        #
+        # `private`, not `public`: files are reachable by anyone holding the URL,
+        # and a shared cache could keep serving a deleted file. CranL's edge does
+        # not cache requests carrying a cookie anyway, so nothing is lost there.
+        #
+        # Only successful answers carry it, so a 404 for a thumbnail that is not
+        # generated yet is not remembered for a month.
+        @user_files path /user_files/*
+        header @user_files {
+            Cache-Control "private, max-age=31536000, immutable"
+            match {
+                status 2xx 304
+            }
+        }
+        @user_thumbnails path /thumbnails/*
+        header @user_thumbnails {
+            Cache-Control "private, max-age=2592000"
+            match {
+                status 2xx 304
+            }
+        }
+
         file_server {
             root {$MEDIA_ROOT:/jadawel/media/}
         }
