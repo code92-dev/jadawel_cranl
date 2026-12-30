@@ -1097,6 +1097,7 @@
   },
   "dataSyncType": {
     "syncError": "Sync error",
+    "credentialRequired": "Enter the password again, because the connection settings changed.",
     "icalCalendar": "Sync iCal feed",
     "postgresql": "Sync PostgreSQL table"
   },

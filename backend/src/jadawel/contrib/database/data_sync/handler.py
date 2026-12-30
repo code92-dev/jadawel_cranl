@@ -32,6 +32,7 @@ from jadawel.core.utils import (
 )
 
 from .exceptions import (
+    DataSyncCredentialRequired,
     DataSyncDoesNotExist,
     PropertyNotFound,
     SyncDataSyncTableAlreadyRunning,
@@ -232,6 +233,8 @@ class DataSyncHandler:
         :param data_sync: The data sync that must be updated.
         :param synced_properties: A list of all properties that must be in data sync
             table. New ones will be created, and removed ones will be deleted.
+        :raises DataSyncCredentialRequired: If the connection target changes and the
+            credential is not provided.
         :return: The updated data sync.
         """
 
@@ -260,6 +263,20 @@ class DataSyncHandler:
                 # number of consecutive failures because the user could have fixed the
                 # problem after it was automatically disabled.
                 data_sync.two_way_sync_consecutive_failures = 0
+
+        for (
+            secret_field,
+            target_fields,
+        ) in data_sync_type.secret_field_dependencies.items():
+            target_changed = any(
+                field in kwargs and kwargs[field] != getattr(data_sync, field)
+                for field in target_fields
+            )
+            if target_changed and secret_field not in kwargs:
+                raise DataSyncCredentialRequired(
+                    "When changing the connection target, the credential must be "
+                    "re-supplied."
+                )
 
         data_sync = set_allowed_attrs(kwargs, allowed_fields, data_sync)
         data_sync.save()

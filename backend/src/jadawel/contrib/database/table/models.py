@@ -283,7 +283,8 @@ class TableModelQuerySet(MultiFieldPrefetchQuerysetMixin, JadawelCTEQuerySet):
 
             if field_name_or_id not in field_object_dict or (
                 only_order_by_field_ids is not None
-                and field_name_or_id not in only_order_by_field_ids
+                and field_object_dict[field_name_or_id]["field"].id
+                not in only_order_by_field_ids
             ):
                 raise OrderByFieldNotFound(order)
 

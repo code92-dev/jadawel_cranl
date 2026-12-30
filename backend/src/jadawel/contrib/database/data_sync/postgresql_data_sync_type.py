@@ -153,6 +153,17 @@ class PostgreSQLDataSyncType(DataSyncType):
         "postgresql_table",
         "postgresql_sslmode",
     ]
+    secret_field_dependencies = {
+        "postgresql_password": [
+            "postgresql_host",
+            "postgresql_port",
+            "postgresql_username",
+            "postgresql_database",
+            "postgresql_schema",
+            "postgresql_table",
+            "postgresql_sslmode",
+        ],
+    }
 
     @contextlib.contextmanager
     def _connection(self, instance):

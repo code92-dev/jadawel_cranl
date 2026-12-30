@@ -116,6 +116,7 @@
   },
   "dataSyncType": {
     "syncError": "خطأ في المزامنة",
+    "credentialRequired": "أدخل كلمة المرور مرة أخرى لأن إعدادات الاتصال تغيّرت.",
     "icalCalendar": "مزامنة خلاصة iCal",
     "postgresql": "مزامنة جدول PostgreSQL"
   },

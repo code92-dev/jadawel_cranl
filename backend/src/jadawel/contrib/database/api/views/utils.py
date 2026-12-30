@@ -100,6 +100,19 @@ def get_hidden_field_ids_for_view_user(
     return hidden
 
 
+def get_visible_field_ids(
+    model: GeneratedTableModel, hidden_field_ids: Optional[Set[int]]
+) -> Optional[Set[int]]:
+    """
+    Returns the ids of the model's fields that aren't hidden, or `None` if nothing is
+    hidden. An empty set means that every field is hidden.
+    """
+
+    if not hidden_field_ids:
+        return None
+    return set(model._field_objects) - set(hidden_field_ids)
+
+
 def get_view_filtered_queryset(
     user: AbstractUser,
     view: Type[View],
@@ -120,8 +133,9 @@ def get_view_filtered_queryset(
     :param order_by: The order by string to apply to the queryset.
     :param query_params: The query parameters to apply to the queryset.
     :param model: The model to filter the queryset by.
-    :param hidden_field_ids: Optional set of field IDs hidden from the user. When
-        provided, search will be restricted to visible fields only.
+    :param hidden_field_ids: Optional set of field IDs hidden from the user. Search
+        skips them, the view's own sorts on them are not applied, and filtering or
+        sorting ad hoc by them is refused.
     :return: The filtered queryset.
     """
 
@@ -136,13 +150,7 @@ def get_view_filtered_queryset(
     search_value = query_params.get("search")
     search_mode = query_params.get("search_mode")
 
-    only_search_by_field_ids = None
-    if hidden_field_ids:
-        only_search_by_field_ids = [
-            field_id
-            for field_id in model._field_objects.keys()
-            if field_id not in hidden_field_ids
-        ]
+    visible_field_ids = get_visible_field_ids(model, hidden_field_ids)
 
     queryset = ViewHandler().get_queryset(
         user,
@@ -152,13 +160,16 @@ def get_view_filtered_queryset(
         search=search_value,
         search_mode=search_mode,
         model=model,
-        only_search_by_field_ids=only_search_by_field_ids,
+        only_sort_by_field_ids=visible_field_ids,
+        only_search_by_field_ids=visible_field_ids,
     )
 
     if has_adhoc_sorts:
-        queryset = queryset.order_by_fields_string(order_by, False)
+        queryset = queryset.order_by_fields_string(order_by, False, visible_field_ids)
 
     if has_adhoc_filters:
+        if visible_field_ids is not None:
+            filters.only_filter_by_field_ids = visible_field_ids
         queryset = filters.apply_to_queryset(model, queryset)
     return queryset
 

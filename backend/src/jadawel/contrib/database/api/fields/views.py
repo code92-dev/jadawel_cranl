@@ -120,6 +120,9 @@ from jadawel.contrib.database.table.exceptions import (
     TableDoesNotExist,
 )
 from jadawel.contrib.database.table.handler import TableHandler
+from jadawel.contrib.database.table.operations import (
+    ListRowsDatabaseTableOperationType,
+)
 from jadawel.contrib.database.tokens.exceptions import NoPermissionToTable
 from jadawel.contrib.database.tokens.handler import TokenHandler
 from jadawel.contrib.database.views.exceptions import (
@@ -639,6 +642,18 @@ class UniqueRowValueFieldView(APIView):
     @validate_query_parameters(UniqueRowValueParamsSerializer)
     def get(self, request, field_id, query_params):
         field = FieldHandler().get_field(field_id)
+
+        CoreHandler().check_permissions(
+            request.user,
+            ListRowsDatabaseTableOperationType.type,
+            workspace=field.table.database.workspace,
+            context=field.table,
+        )
+        # Fork: the field listing hides this field from a table-scoped guest, so
+        # its values are treated as not existing either. See PATCHES.md.
+        if field.id in get_additional_hidden_field_ids(request.user, field.table):
+            raise FieldDoesNotExist(f"The field with id {field_id} does not exist.")
+
         limit = query_params.get("limit")
         split_comma_separated = query_params.get("split_comma_separated")
 

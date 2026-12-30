@@ -62,6 +62,7 @@ from jadawel.contrib.database.api.views.utils import (
     get_public_view_authorization_token,
     get_public_view_filtered_queryset,
     get_view_filtered_queryset,
+    get_visible_field_ids,
     json_safe_aggregation_value,
     paginate_and_serialize_queryset,
     serialize_group_by_data_pages,
@@ -366,10 +367,15 @@ class GridViewView(APIView):
             queryset, request, field_ids, exclude_field_ids=hidden_field_ids
         )
 
-        if group_by_metadata and view_type.can_group_by and view.viewgroupby_set.all():
+        view_group_bys = [
+            group_by
+            for group_by in view.viewgroupby_set.all()
+            if not hidden_field_ids or group_by.field_id not in hidden_field_ids
+        ]
+        if group_by_metadata and view_type.can_group_by and view_group_bys:
             group_by_fields = [
                 model._field_objects[group_by.field_id]["field"]
-                for group_by in view.viewgroupby_set.all()
+                for group_by in view_group_bys
             ]
             serialized_group_by_metadata = serialize_group_by_fields_metadata(
                 queryset, group_by_fields, page
@@ -566,21 +572,29 @@ class GridViewGroupByDataView(APIView):
                 serialize_group_by_data_pages([empty_group_by_data_page()], [])
             )
 
+        hidden_field_ids = get_hidden_field_ids_for_view_user(request.user, view)
         queryset = get_view_filtered_queryset(
             request.user,
             view,
             adhoc_filters,
             order_by=None,
             query_params=query_params,
+            hidden_field_ids=hidden_field_ids,
         )
         # Users who can list but not update the view's group-bys (e.g. viewers)
         # group ad hoc, so an explicit `group_by` parameter takes precedence over
         # the saved configuration.
         view_group_bys = parse_adhoc_view_group_bys(
-            request.GET.get("group_by"), queryset.model
+            request.GET.get("group_by"),
+            queryset.model,
+            allowed_field_ids=get_visible_field_ids(queryset.model, hidden_field_ids),
         )
         if view_group_bys is None:
-            view_group_bys = list(view.viewgroupby_set.all())
+            view_group_bys = [
+                group_by
+                for group_by in view.viewgroupby_set.all()
+                if not hidden_field_ids or group_by.field_id not in hidden_field_ids
+            ]
 
         if not view_group_bys:
             return Response(
@@ -588,7 +602,9 @@ class GridViewGroupByDataView(APIView):
             )
 
         group_by_fields = view_handler.get_group_by_fields(queryset, view_group_bys)
-        aggregations = get_grid_view_group_by_aggregations(view, view_type)
+        aggregations = get_grid_view_group_by_aggregations(
+            view, view_type, hidden_field_ids=hidden_field_ids
+        )
 
         totals = None
         if aggregations and str_to_bool(str(request.GET.get("include_totals"))):

@@ -38,6 +38,7 @@ from jadawel.contrib.database.operations import (
     CreateTableDatabaseTableOperationType,
     ListTablesDatabaseTableOperationType,
 )
+from jadawel.contrib.database.rows.operations import UpdateDatabaseRowOperationType
 from jadawel.contrib.database.table.actions import (
     CreateTableActionType,
     DeleteTableActionType,
@@ -558,6 +559,14 @@ class AsyncTableImportView(APIView):
             context=table,
         )
         configuration = data.get("configuration")
+        if configuration and configuration.get("upsert_fields"):
+            # An upsert also changes rows that already exist.
+            CoreHandler().check_permissions(
+                request.user,
+                UpdateDatabaseRowOperationType.type,
+                workspace=table.database.workspace,
+                context=table,
+            )
         data = data["data"]
         file_import_job = JobHandler().create_and_start_job(
             request.user,

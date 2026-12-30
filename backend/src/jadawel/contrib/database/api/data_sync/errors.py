@@ -26,6 +26,11 @@ ERROR_UNIQUE_PRIMARY_PROPERTY_NOT_FOUND = (
     "The configured data sync does not have a unique primary column to identify the "
     "row.",
 )
+ERROR_DATA_SYNC_CREDENTIAL_REQUIRED = (
+    "ERROR_DATA_SYNC_CREDENTIAL_REQUIRED",
+    HTTP_400_BAD_REQUEST,
+    "{e}",
+)
 ERROR_TWO_WAY_DATA_SYNC_NOT_SUPPORTED = (
     "ERROR_TWO_WAY_DATA_SYNC_NOT_SUPPORTED",
     HTTP_400_BAD_REQUEST,
