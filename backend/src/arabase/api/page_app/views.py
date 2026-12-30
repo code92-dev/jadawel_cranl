@@ -153,7 +153,7 @@ class PageAppApproveView(APIView):
             "Approves the request that was shown, named by its `request_digest`: the "
             "tables, fields, rights and document. Refused with `changed` when any of "
             "them differs by now. The requesting user must be able to change the page "
-            "and hold every right themselves."
+            "and hold every right themselves, and be signed in as themselves."
         ),
         request=ApproveSerializer,
     )
@@ -166,7 +166,7 @@ class PageAppApproveView(APIView):
         except PageAppApprovalRefused as error:
             return Response(
                 {"error": "ERROR_PAGE_APP_NOT_APPROVED", "detail": error.reason},
-                status=409,
+                status=403 if error.reason == "impersonated" else 409,
             )
         view.refresh_from_db()
         return Response(PageAppHandler().describe(request.user, view))

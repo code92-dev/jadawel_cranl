@@ -258,7 +258,9 @@ since the last approval marked. The approval sends back the `request_digest` it 
 shown: the number of the request, its tables, fields and rights with their names, and
 the document. The server works it out again and refuses with `changed` when anything
 differs, also a field that was created meanwhile. The number never comes back, not
-even when a page asks for nothing in between. They, or anyone who can change the page,
+even when a page asks for nothing in between. The screen keeps the digest from when it
+was opened: if a live update changes it, the person has to look again first. A staff
+member who is signed in as somebody else cannot approve. They, or anyone who can change the page,
 can withdraw it at once.
 
 **What holds on every call** (`views/app/access.py`). All of these, and each can only
@@ -279,7 +281,8 @@ address, password and form-link fields never come.
 or to the external-resources toggle keeps the approval only if the page was in its
 approved state and whoever changed it holds every approved right. Switching external
 resources on always ends it, whoever does it, and the approval screen then says that
-they are on and that data gets out more easily. Undo, redo, a
+they are on and that data gets out more easily. An approved field that is in the trash
+is not kept either: restored, it is a new field to approve. Undo, redo, a
 restored revision, a published draft and any other way of changing the page do not
 carry it. The page then stops reading as well as saving; `onData` goes on. A revision
 remembers what was asked for, so a restore asks for it again, and never what was

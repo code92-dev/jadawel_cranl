@@ -63,7 +63,19 @@
         <template #title>{{ $t('pageAppApproval.externalTitle') }}</template>
         <p>{{ $t('pageAppApproval.external') }}</p>
       </Alert>
-      <Alert v-if="problem" type="error">
+      <Alert v-if="isChanged" type="error">
+        <template #title>{{ $t('pageAppApproval.notApproved') }}</template>
+        <p>{{ $t('pageAppApproval.problems.changed') }}</p>
+        <Button
+          type="secondary"
+          size="small"
+          data-test-id="recheck-page-app"
+          @click="recheck"
+        >
+          {{ $t('pageAppApproval.recheck') }}
+        </Button>
+      </Alert>
+      <Alert v-else-if="problem" type="error">
         <template #title>{{ $t('pageAppApproval.notApproved') }}</template>
         <p>{{ $t(`pageAppApproval.problems.${problem}`) }}</p>
       </Alert>
@@ -80,7 +92,7 @@
         <Button
           v-if="canApprove"
           type="primary"
-          :disabled="saving || isStale"
+          :disabled="saving || isStale || isChanged"
           :loading="saving"
           data-test-id="approve-page-app"
           @click="run('approve')"
@@ -120,7 +132,8 @@ export default {
     bar: { type: Boolean, required: false, default: false },
   },
   data() {
-    return { saving: false, problem: null }
+    // `shownDigest` names what the person was shown when the screen opened.
+    return { saving: false, problem: null, shownDigest: null }
   },
   computed: {
     storeKey() {
@@ -150,6 +163,10 @@ export default {
     isStale() {
       return this.app.content_digest !== this.view.page_app?.content_digest
     },
+    /** A live update replaced what the person was reading. */
+    isChanged() {
+      return this.shownDigest !== this.approval.request_digest
+    },
     history() {
       const { requested_via: via, approved_by: approvedBy } = this.approval
       const parts = [
@@ -172,8 +189,13 @@ export default {
   },
   methods: {
     show(...args) {
-      this.problem = this.isStale ? 'stale' : null
+      this.recheck()
       modal.methods.show.call(this, ...args)
+    },
+    /** From here on the person looks at what is there now. */
+    recheck() {
+      this.shownDigest = this.approval?.request_digest ?? null
+      this.problem = this.isStale ? 'stale' : null
     },
     list(items) {
       return new Intl.ListFormat(this.$i18n.locale, {
@@ -214,6 +236,9 @@ export default {
         : this.list(added.map((field) => field.name))
     },
     async run(action) {
+      if (action === 'approve' && this.isChanged) {
+        return
+      }
       this.saving = true
       this.problem = null
       const service = PageAppService(this.$client)
@@ -221,7 +246,7 @@ export default {
       try {
         const { data } = await (action === 'approve'
           ? service.approve(viewId, {
-              requestDigest: this.approval.request_digest,
+              requestDigest: this.shownDigest,
             })
           : service.withdraw(viewId))
         await this.$store.dispatch(this.storeKey + 'setApp', {
@@ -233,7 +258,7 @@ export default {
         }
       } catch (error) {
         const reason = error.response?.data?.detail
-        if (['changed', 'missing_rights'].includes(reason)) {
+        if (['changed', 'missing_rights', 'impersonated'].includes(reason)) {
           error.handler?.handled()
           // Show what is there now; the person decides again.
           await this.$store.dispatch(this.storeKey + 'fetchApp', { viewId })

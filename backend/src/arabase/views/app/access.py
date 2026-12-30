@@ -192,7 +192,8 @@ def person_access(user: Optional[AbstractUser], table: Table) -> PersonAccess:
 
 
 def lacks(user: AbstractUser, table: Table, rights, field_ids) -> bool:
-    """Whether a person misses any part of what a manifest gives."""
+    """Whether a person misses any part of what a manifest gives. Fields that are
+    not there now are not judged, so the caller must not give those."""
 
     access = person_access(user, table)
     fields = table_fields(table)
@@ -205,18 +206,31 @@ def lacks(user: AbstractUser, table: Table, rights, field_ids) -> bool:
     return False
 
 
-def holds_everything(user: AbstractUser, view: HtmlPageView, manifest: dict) -> bool:
-    """Whether a person holds every right in an approved manifest themselves."""
+def manifest_to_carry(
+    user: AbstractUser, view: HtmlPageView, manifest: dict
+) -> Optional[dict]:
+    """What is left of an approved manifest once this person changed the page, or
+    None when they do not hold every right in it themselves.
+
+    A field that is not there now, such as one in the trash, is left out: nobody can
+    tell whether they may see it, and it would come back with their code.
+    """
 
     entries = manifest["tables"]
     tables = workspace_tables(
         view.table.database.workspace_id, [entry["table_id"] for entry in entries]
     )
-    return all(
-        entry["table_id"] in tables
-        and not lacks(user, tables[entry["table_id"]], entry["rights"], entry["fields"])
-        for entry in entries
-    )
+    carried = []
+    for entry in entries:
+        table = tables.get(entry["table_id"])
+        if table is None:
+            return None
+        there = table_fields(table)
+        fields = [field_id for field_id in entry["fields"] if field_id in there]
+        if not fields or lacks(user, table, entry["rights"], fields):
+            return None
+        carried.append({**entry, "fields": fields})
+    return {**manifest, "tables": carried}
 
 
 @dataclass
