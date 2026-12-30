@@ -341,6 +341,16 @@ def is_viewer_now(user_id: int, workspace_id: int) -> bool:
     ).exists()
 
 
+def viewer_workspace_ids(user_id: int) -> Set[int]:
+    """The workspaces in which the person is a viewer now. Isn't cached either."""
+
+    return set(
+        WorkspaceUser.objects.filter(
+            user_id=user_id, permissions=WORKSPACE_USER_PERMISSION_VIEWER
+        ).values_list("workspace_id", flat=True)
+    )
+
+
 class ViewerRolePermissionManagerType(PermissionManagerType):
     """Refuses everything that changes something for VIEWER workspace members."""
 
