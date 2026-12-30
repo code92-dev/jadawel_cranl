@@ -22,7 +22,8 @@ from django.core.mail import DNS_NAME, EmailMessage, get_connection, make_msgid
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import connection as db_connection
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, Q, Value
+from django.db.models.functions import Concat, Left
 from django.utils import timezone
 
 # Sets the defaults of the `CELERY_EMAIL_*` settings that the helpers below read.
@@ -47,9 +48,16 @@ RETRY_DELAYS_SECONDS = (60, 5 * 60, 15 * 60, 60 * 60, 3 * 60 * 60)
 MAX_ATTEMPTS = len(RETRY_DELAYS_SECONDS) + 1
 
 # While the mail server is in trouble nothing is sent, starting with the first number
-# of seconds and doubling up to the second. This isn't an attempt of the emails that
-# wait, they are given up on after `GIVE_UP_AFTER`.
+# of seconds and doubling up to the second.
 PAUSE_SECONDS = (30, 300)
+# So many different recipients refused in a row means that the server is in trouble.
+REFUSED_RECIPIENTS_IN_A_ROW = 3
+# How long an email waits that was refused because of the server. The wait is as long
+# as the email is old, within these bounds, so that one which only looks like server
+# trouble doesn't keep pausing the others. This isn't an attempt of the email.
+SERVER_REFUSAL_DELAY_SECONDS = (60, 15 * 60)
+
+# No email is sent later than this, whatever the reason that it had to wait.
 GIVE_UP_AFTER = timedelta(days=3)
 
 # `send_waiting_emails` is killed after `SENDING_TIME_LIMIT_SECONDS`, so an email that
@@ -68,6 +76,7 @@ _SEALER = Sealer("arabase.outgoing_email", "message")
 _WAKE_UP_KEY = "arabase:outgoing_email:wake_up_at"
 _PAUSED_KEY = "arabase:outgoing_email:paused_until"
 _TROUBLE_KEY = "arabase:outgoing_email:server_failures"
+_REFUSED_KEY = "arabase:outgoing_email:refused_recipients"
 
 
 def queue_messages(messages: Iterable[Union[EmailMessage, dict]]) -> int:
@@ -160,17 +169,23 @@ def send_waiting() -> Optional[float]:
             try:
                 _send(mail_connection, email)
             except Exception as error:
-                _retry_later(email, error)
+                server_trouble = _is_server_trouble(error)
+                if server_trouble and not _may_be_accepted(mail_connection, error):
+                    _wait_for_server(email, error)
+                else:
+                    _retry_later(email, error)
+                    if isinstance(error, smtplib.SMTPRecipientsRefused):
+                        server_trouble = _too_many_refused(email, error)
                 # Its state is unknown, the next email gets a new one.
                 _close(mail_connection)
                 mail_connection = None
-                if _is_server_trouble(error):
+                if server_trouble:
                     return _soon(_pause(error))
             else:
                 OutgoingEmail.objects.filter(id=email.id).update(
                     status=Status.SENT, sealed_message="", last_error=""
                 )
-                cache.delete(_TROUBLE_KEY)
+                cache.delete_many([_TROUBLE_KEY, _REFUSED_KEY])
 
             if time.monotonic() >= stop_at:
                 return 0
@@ -196,6 +211,18 @@ def _claim_next() -> tuple[Optional[OutgoingEmail], Optional[float]]:
             cursor.execute("SELECT pg_advisory_xact_lock(%s)", [_ADVISORY_LOCK_ID])
         now = timezone.now()
 
+        given_up = OutgoingEmail.objects.filter(
+            status__in=(Status.QUEUED, Status.SENDING),
+            created_on__lt=now - GIVE_UP_AFTER,
+        ).exclude(status=Status.SENDING, last_attempt_at__gt=now - ABANDONED_AFTER)
+        count = given_up.update(
+            status=Status.FAILED,
+            sealed_message="",
+            last_error=Concat(Value("Not sent within days. "), Left("last_error", 450)),
+        )
+        if count:
+            logger.error("Gave up on {} emails that waited for days.", count)
+
         abandoned = Q(status=Status.SENDING, last_attempt_at__lte=now - ABANDONED_AFTER)
         OutgoingEmail.objects.filter(abandoned, attempts__gte=MAX_ATTEMPTS).update(
             status=Status.FAILED,
@@ -207,7 +234,8 @@ def _claim_next() -> tuple[Optional[OutgoingEmail], Optional[float]]:
             OutgoingEmail.objects.filter(
                 Q(status=Status.QUEUED, next_attempt_at__lte=now) | abandoned
             )
-            .order_by("priority", "id")
+            # A new email goes before the ones that already failed.
+            .order_by("priority", F("last_attempt_at").asc(nulls_first=True), "id")
             .first()
         )
         if email is None:
@@ -217,6 +245,7 @@ def _claim_next() -> tuple[Optional[OutgoingEmail], Optional[float]]:
         if wait > 0:
             return None, wait
 
+        email.previous_attempt_at = email.last_attempt_at
         email.status = Status.SENDING
         email.attempts += 1
         email.last_attempt_at = now
@@ -266,7 +295,18 @@ def _open_mail_connection():
         # A server that is slow to accept a message may still deliver it, and a second
         # attempt would then deliver it twice.
         smtp.sock.settimeout(settings.EMAIL_TIMEOUT)
+        _note_when_content_is_sent(smtp)
     return mail_connection
+
+
+def _note_when_content_is_sent(smtp: smtplib.SMTP):
+    send_content = smtp.data
+
+    def data(message):
+        smtp.content_sent = True
+        return send_content(message)
+
+    smtp.data = data
 
 
 def _close(mail_connection):
@@ -281,20 +321,57 @@ def _send(mail_connection, email: OutgoingEmail):
     message = _SEALER.unseal(email.sealed_message)
     if message is None:
         raise ValueError("The email was stored under another SECRET_KEY.")
+    smtp = getattr(mail_connection, "connection", None)
+    if isinstance(smtp, smtplib.SMTP):
+        smtp.content_sent = False
     mail_connection.send_messages([dict_to_email(json.loads(message))])
 
 
 def _is_server_trouble(error: Exception) -> bool:
     """
-    Whether other emails would fail too: the connection broke, or the server asks to
-    try again later, which is also how it says that it gets too many.
+    Whether other emails would fail too: the connection broke, or the server refused
+    for a reason other than the recipient. 421 means that it closes the connection.
     """
 
     if isinstance(error, smtplib.SMTPRecipientsRefused):
-        return any(code < 500 for code, _ in error.recipients.values())
-    if isinstance(error, smtplib.SMTPResponseException):
-        return error.smtp_code < 500
+        return any(code == 421 for code, _ in error.recipients.values())
     return isinstance(error, OSError)
+
+
+def _may_be_accepted(mail_connection, error: Exception) -> bool:
+    """
+    Whether the server may deliver the email despite the error. That has to count as
+    an attempt, or a server that never confirms would deliver it for days.
+    """
+
+    if isinstance(
+        error, (smtplib.SMTPResponseException, smtplib.SMTPRecipientsRefused)
+    ):
+        return False
+    smtp = getattr(mail_connection, "connection", None)
+    return getattr(smtp, "content_sent", True)
+
+
+def _too_many_refused(
+    email: OutgoingEmail, error: smtplib.SMTPRecipientsRefused
+) -> bool:
+    """
+    Remembers the refused recipient until an email is sent. Once there are several,
+    the server is in trouble, and those that it refused for now get their attempt back.
+    """
+
+    refused = cache.get(_REFUSED_KEY) or {}
+    temporary = all(code < 500 for code, _ in error.recipients.values())
+    refused[min(error.recipients)] = (email.id, temporary)
+    if len(refused) < REFUSED_RECIPIENTS_IN_A_ROW:
+        cache.set(_REFUSED_KEY, refused, 60 * 60)
+        return False
+
+    cache.delete(_REFUSED_KEY)
+    ids = [email_id for email_id, temporary in refused.values() if temporary]
+    for refused_email in OutgoingEmail.objects.filter(id__in=ids, status=Status.QUEUED):
+        _wait_for_server(refused_email, error)
+    return True
 
 
 def _pause(error: Exception) -> float:
@@ -315,17 +392,24 @@ def _hand_back(email: OutgoingEmail):
     """The mail server never saw the email, so this wasn't an attempt."""
 
     OutgoingEmail.objects.filter(id=email.id).update(
-        status=Status.QUEUED, attempts=email.attempts - 1
+        status=Status.QUEUED,
+        attempts=email.attempts - 1,
+        last_attempt_at=email.previous_attempt_at,
     )
-    given_up = OutgoingEmail.objects.filter(
-        status=Status.QUEUED, created_on__lt=timezone.now() - GIVE_UP_AFTER
-    ).update(
-        status=Status.FAILED,
-        sealed_message="",
-        last_error="The mail server could not be reached for days.",
+
+
+def _wait_for_server(email: OutgoingEmail, error: Exception):
+    """The mail server refused because of itself, so this wasn't an attempt either."""
+
+    now = timezone.now()
+    shortest, longest = SERVER_REFUSAL_DELAY_SECONDS
+    age = (now - email.created_on).total_seconds()
+    OutgoingEmail.objects.filter(id=email.id).update(
+        status=Status.QUEUED,
+        attempts=email.attempts - 1,
+        next_attempt_at=now + timedelta(seconds=min(max(age, shortest), longest)),
+        last_error=repr(error)[:500],
     )
-    if given_up:
-        logger.error("Gave up on {} emails, the mail server is unreachable.", given_up)
 
 
 def _retry_later(email: OutgoingEmail, error: Exception):

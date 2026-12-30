@@ -206,12 +206,20 @@ extra process.
   then invitations and other single emails, then notification digests. All but the
   first group are also spread over the minute, so a password reset waits at most
   about 6 seconds behind a long queue.
-- **Mail server down, or refusing for now.** Nothing is sent for 30 seconds, and
-  longer after each further failure, up to 5 minutes. Emails that wait during this
-  are given up on after 3 days.
-- **One email refused.** It is tried 6 times in about 4.5 hours and holds up nothing
-  else. After that the row gets the status `failed` with the reason in `last_error`,
-  and is kept for 7 days.
+- **Mail server in trouble.** It can't be reached, refuses the password, or refuses
+  an email for a reason other than its recipient, such as a used up quota. Nothing is
+  sent for 30 seconds, and longer after each further failure, up to 5 minutes. This
+  doesn't count as an attempt, so the emails wait until it works again. Three
+  different recipients refused in a row, with no email sent in between, also count as
+  trouble.
+- **One recipient refused.** The email is tried 6 times in about 4.5 hours and holds
+  up nothing else. The same goes for an email whose connection broke after its
+  content was sent: the server may have accepted it, so it isn't repeated for days.
+- **Too old.** An email that is still waiting after 3 days is never sent, also not
+  when the queue starts again after going back to an old image or restoring a backup.
+- **Failed.** An email that is given up on gets the status `failed`, with the reason in
+  `last_error` and without its content. The row is removed 7 days after the email was
+  written.
 - **Restart or deploy.** Waiting emails stay in the database. If a worker is killed
   while it hands over an email, that email is sent again after 5 minutes. If the
   mail server had just accepted it, the recipient gets it twice, both with the same
@@ -230,7 +238,7 @@ FROM arabase_outgoingemail GROUP BY 1, 2;
 Emails that an automation sends through this mail server don't use the queue and
 don't count towards the limit: the workflow needs to know whether it worked. Going
 back to an image from before the queue leaves waiting emails in the table until a
-newer image runs again.
+newer image runs again, which sends those that are less than 3 days old.
 
 Measured with one worker, a limit of 50 and a mail server that needs 0.1 seconds per
 email, for 60 seconds:

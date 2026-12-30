@@ -306,7 +306,186 @@ def test_server_that_asks_to_wait_gets_no_other_emails(mail_server, error):
         queue.send_waiting()
         assert delivered() == ["second", "first"]
     first.refresh_from_db()
-    assert first.attempts == 2
+    # An explicit refusal is no attempt. After a broken connection the server may
+    # have accepted the email, so that is one.
+    assert first.attempts == (1 if isinstance(error, smtplib.SMTPDataError) else 2)
+
+
+def refused_recipient(address, code=450):
+    return smtplib.SMTPRecipientsRefused({address: (code, b"Domain not found")})
+
+
+def send_for(clock, seconds, step=10, until=None):
+    """Runs the queue like the tasks do, returns how long it took."""
+
+    for waited in range(0, seconds + 1, step):
+        queue.send_waiting()
+        if until and until():
+            break
+        clock.tick(step)
+    return waited
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("code", [450, 550])
+def test_refused_recipient_does_not_hold_up_other_emails(mail_server, code):
+    mail_server.refused = {"bad": refused_recipient("a@bad.nl", code)}
+    with freeze_time(NOW) as clock:
+        bad = queue_email("bad", EMAIL_PRIORITY_URGENT)
+        queue_email("digest", EMAIL_PRIORITY_BULK)
+        queue.send_waiting()
+        assert delivered() == ["digest"]
+
+        # Not on any of its later attempts either.
+        for _ in range(6 * 60):
+            clock.tick(60)
+            queue.send_waiting()
+            assert not cache.get(queue._PAUSED_KEY)
+    bad.refresh_from_db()
+    assert bad.status == Status.FAILED
+    assert bad.attempts == queue.MAX_ATTEMPTS
+
+
+@pytest.mark.django_db
+def test_many_refused_recipients_delay_a_password_reset_only_briefly(mail_server):
+    mail_server.refused = {
+        f"bad {i}": refused_recipient(f"a@bad{i}.nl") for i in range(6)
+    }
+    with freeze_time(NOW) as clock:
+        for i in range(6):
+            queue_email(f"bad {i}", EMAIL_PRIORITY_URGENT)
+        send_for(clock, 60 * 60)
+
+        queue_email("reset", EMAIL_PRIORITY_URGENT)
+        waited = send_for(clock, 7200, until=lambda: "reset" in delivered())
+    # The longest pause, the reset is the first email after it.
+    assert waited <= 300
+
+
+@pytest.mark.django_db
+def test_several_refused_recipients_in_a_row_mean_the_server_is_in_trouble(mail_server):
+    mail_server.refused = {
+        f"mail {i}": refused_recipient(f"a@b{i}.nl") for i in range(4)
+    }
+    with freeze_time(NOW):
+        for i in range(4):
+            queue_email(f"mail {i}")
+        assert queue.send_waiting() == pytest.approx(30)
+    # The fourth wasn't tried, and the other three don't pay for it.
+    assert set(OutgoingEmail.objects.values_list("attempts", flat=True)) == {0}
+    assert OutgoingEmail.objects.filter(last_attempt_at=None).count() == 1
+
+
+@pytest.mark.django_db
+def test_success_or_the_same_recipient_does_not_add_up_to_server_trouble(mail_server):
+    mail_server.refused = {
+        "bad 1": refused_recipient("a@b1.nl"),
+        "bad 2": refused_recipient("a@b2.nl"),
+        "bad 3": refused_recipient("a@b3.nl"),
+        "same 1": refused_recipient("a@b3.nl"),
+        "same 2": refused_recipient("a@b3.nl"),
+    }
+    with freeze_time(NOW):
+        for subject in ("bad 1", "bad 2", "good", "bad 3", "same 1", "same 2", "last"):
+            queue_email(subject)
+        queue.send_waiting()
+    assert delivered() == ["good", "last"]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "error",
+    [
+        smtplib.SMTPDataError(451, b"Quota used up"),
+        smtplib.SMTPSenderRefused(550, b"Domain not verified", "from@test.nl"),
+        smtplib.SMTPRecipientsRefused({"to@test.nl": (421, b"Closing")}),
+    ],
+)
+def test_server_that_refuses_everything_for_two_days_loses_nothing(mail_server, error):
+    subjects = {f"mail {i}" for i in range(3)}
+    mail_server.refused = dict.fromkeys(subjects, error)
+    with freeze_time(NOW) as clock:
+        for subject in sorted(subjects):
+            queue_email(subject)
+        for _ in range(48 * 12):
+            queue.send_waiting()
+            clock.tick(300)
+        assert set(OutgoingEmail.objects.values_list("status", "attempts")) == {
+            (Status.QUEUED, 0)
+        }
+
+        mail_server.refused = {}
+        send_for(clock, 30 * 60, step=60)
+    assert set(delivered()) == subjects
+
+
+@pytest.mark.django_db
+def test_email_that_only_the_server_refuses_does_not_block_the_others(mail_server):
+    mail_server.refused = {"bad": smtplib.SMTPDataError(451, b"Not this one")}
+    with freeze_time(NOW) as clock:
+        queue_email("bad", EMAIL_PRIORITY_URGENT)
+        send_for(clock, 24 * 3600, step=60)
+        queue_email("reset", EMAIL_PRIORITY_URGENT)
+        waited = send_for(clock, 3600, until=lambda: delivered() == ["reset"])
+    assert waited <= 300
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("claimed", [False, True])
+def test_emails_older_than_three_days_are_never_sent(claimed):
+    with freeze_time(NOW) as clock:
+        email = queue_email("reset")
+        if claimed:
+            assert queue._claim_next()[0]
+        clock.tick(timedelta(days=3, seconds=1))
+        queue_email("new")
+        queue.send_waiting()
+    assert delivered() == ["new"]
+    email.refresh_from_db()
+    assert email.status == Status.FAILED
+    assert email.sealed_message == ""
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("step,attempts", [("mail", 0), ("data", 1)])
+def test_broken_connection_counts_only_if_the_email_was_handed_over(
+    settings, step, attempts
+):
+    settings.CELERY_EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+
+    class FakeSMTP(smtplib.SMTP):
+        def __init__(self, *args, **kwargs):
+            super().__init__()
+            self.sock = MagicMock()
+            self.esmtp_features = {}
+
+        def ehlo_or_helo_if_needed(self):
+            pass
+
+        def docmd(self, cmd, args=""):
+            return 221, b""
+
+        def _reply(self, name):
+            if name == step:
+                raise smtplib.SMTPServerDisconnected("Connection unexpectedly closed")
+            return 250, b"ok"
+
+        def mail(self, *args):
+            return self._reply("mail")
+
+        def rcpt(self, *args):
+            return 250, b"ok"
+
+        def data(self, message):
+            return self._reply("data")
+
+    email = queue_email("reset")
+    smtp_backend = "django.core.mail.backends.smtp.EmailBackend.connection_class"
+    with patch(smtp_backend, FakeSMTP):
+        queue.send_waiting()
+    email.refresh_from_db()
+    assert (email.status, email.attempts) == (Status.QUEUED, attempts)
+    assert "unexpectedly closed" in email.last_error
 
 
 @pytest.mark.django_db
