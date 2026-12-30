@@ -72,7 +72,10 @@ def test_import_export_data_sync(data_fixture):
     handler.sync_data_sync_table(user=user, data_sync=data_sync)
 
     database_type = application_type_registry.get("database")
-    config = ImportExportConfig(include_permission_data=True)
+    # A shared export leaves the private address of the calendar out.
+    config = ImportExportConfig(
+        include_permission_data=True, exclude_sensitive_data=False
+    )
     serialized = database_type.export_serialized(database, config)
 
     imported_workspace = data_fixture.create_workspace()

@@ -39,7 +39,10 @@ from jadawel.core.import_export.exceptions import (
     ImportExportResourceInvalidFile,
     ImportExportResourceUntrustedSignature,
 )
-from jadawel.core.import_export.id_mapping import seed_id_mappings
+from jadawel.core.import_export.id_mapping import (
+    keep_ids_of_workspace,
+    seed_id_mappings,
+)
 from jadawel.core.import_export.utils import chunk_generator
 from jadawel.core.jobs.constants import JOB_FINISHED
 from jadawel.core.models import (
@@ -1023,6 +1026,9 @@ class ImportExportHandler(metaclass=jadawel_trace_methods(tracer)):
         )
 
         for application_type in prioritized_applications:
+            if application_type != "database":
+                # The databases have the highest priority, so they're all imported.
+                keep_ids_of_workspace(id_mapping, workspace)
             for application_manifest in manifest["applications"][application_type][
                 "items"
             ]:

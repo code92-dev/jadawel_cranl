@@ -125,6 +125,9 @@ def test_impossible_schedule_does_not_stop_other_schedules(
     assert healthy_service.last_periodic_run == DUE
     histories = AutomationWorkflowHistory.objects.all()
     assert healthy.id in [h.original_workflow_id for h in histories]
+    # It isn't due again the next minute.
+    broken_service.refresh_from_db()
+    assert broken_service.next_run_at > DUE
 
 
 @pytest.mark.django_db

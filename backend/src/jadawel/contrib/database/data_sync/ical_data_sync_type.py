@@ -67,6 +67,9 @@ class ICalCalendarDataSyncType(DataSyncType):
     allowed_fields = ["ical_url"]
     serializer_field_names = ["ical_url"]
     request_serializer_field_names = ["ical_url"]
+    # The private address of a calendar gives access to it, so a shared export must not
+    # hold it. The whole address is the secret, there is no other target to protect.
+    secret_field_dependencies = {"ical_url": []}
 
     def get_properties(self, instance) -> List[DataSyncProperty]:
         return [

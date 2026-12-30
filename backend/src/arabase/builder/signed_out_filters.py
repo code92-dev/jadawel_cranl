@@ -1,8 +1,9 @@
-"""Data of an application that depends on who is signed in, for a signed-out visitor.
+"""Data of an application that depends on who is signed in, for whoever isn't.
 
 A filter or search with an empty value is skipped, so that an empty search box shows
 everything. The details of a signed-out visitor are empty too, which made a data source
-that shows "only my rows" (`email = get('user.email')`) return every row to them.
+that shows "only my rows" (`email = get('user.email')`) return every row to them. Their
+id is `0`, which gave them the rows of nobody, or of everybody else.
 """
 
 import re
@@ -11,21 +12,19 @@ from jadawel.core.formula import JadawelFormulaObject
 from jadawel.core.formula.types import JADAWEL_FORMULA_MODE_RAW
 
 # The argument of `get('user.email')` or `get('data_source.12.0.id')`.
-_PATH_REGEX = re.compile(r"""["'](?:(user)|data_source\.(\d+))\.""")
+_USER_REGEX = re.compile(r"""["']user\.(\w+)""")
+_DATA_SOURCE_REGEX = re.compile(r"""["']data_source\.(\d+)\.""")
 
 
-def is_unknown_to_signed_out_visitor(formula, resolved_value, dispatch_context) -> bool:
+def matches_nothing_for_visitor(formula, resolved_value, dispatch_context) -> bool:
     """
-    Whether a value is empty because the visitor isn't signed in, in which case it must
-    match nothing instead of being skipped.
+    Whether a filter or search must match nothing, because it's about the visitor and
+    there is nothing to compare with.
 
     :param formula: The formula of the filter or search.
     :param resolved_value: What the formula resolved to.
     :param dispatch_context: The context used for the dispatch.
     """
-
-    if str(resolved_value).strip():
-        return False
 
     # Only the pages of an application have visitors. A dashboard has a request too,
     # but no page.
@@ -33,10 +32,30 @@ def is_unknown_to_signed_out_visitor(formula, resolved_value, dispatch_context) 
     visitor = getattr(
         getattr(dispatch_context, "request", None), "user_source_user", None
     )
-    if page is None or visitor is None or visitor.is_authenticated:
+    if page is None or visitor is None:
         return False
 
-    return _depends_on_visitor(formula, page, set())
+    if not str(resolved_value).strip():
+        return _depends_on_visitor(formula, page, set())
+
+    if visitor.is_authenticated:
+        return False
+
+    # A formula that checks whether someone is signed in has a value of its own for
+    # when nobody is.
+    details = _user_details(formula)
+    return bool(details) and "is_authenticated" not in details
+
+
+def _text(formula) -> str:
+    formula = JadawelFormulaObject.to_formula(formula)
+    if formula["mode"] == JADAWEL_FORMULA_MODE_RAW:
+        return ""
+    return formula["formula"] or ""
+
+
+def _user_details(formula) -> set[str]:
+    return set(_USER_REGEX.findall(_text(formula)))
 
 
 def _depends_on_visitor(formula, page, seen: set[int]) -> bool:
@@ -48,14 +67,10 @@ def _depends_on_visitor(formula, page, seen: set[int]) -> bool:
     from jadawel.contrib.builder.data_sources.exceptions import DataSourceDoesNotExist
     from jadawel.contrib.builder.data_sources.handler import DataSourceHandler
 
-    formula = JadawelFormulaObject.to_formula(formula)
-    if formula["mode"] == JADAWEL_FORMULA_MODE_RAW:
-        return False
+    if _user_details(formula):
+        return True
 
-    for reads_visitor, data_source_id in _PATH_REGEX.findall(formula["formula"] or ""):
-        if reads_visitor:
-            return True
-        data_source_id = int(data_source_id)
+    for data_source_id in map(int, _DATA_SOURCE_REGEX.findall(_text(formula))):
         if data_source_id in seen:
             continue
         seen.add(data_source_id)

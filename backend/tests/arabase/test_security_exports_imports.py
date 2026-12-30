@@ -14,8 +14,12 @@ from jadawel.contrib.automation.nodes.models import AutomationNode
 from jadawel.contrib.builder.data_sources.models import DataSource
 from jadawel.contrib.builder.workflow_actions.models import BuilderWorkflowAction
 from jadawel.contrib.dashboard.data_sources.models import DashboardDataSource
-from jadawel.contrib.database.data_sync.models import PostgreSQLDataSync
+from jadawel.contrib.database.data_sync.models import (
+    ICalCalendarDataSync,
+    PostgreSQLDataSync,
+)
 from jadawel.contrib.database.data_sync.registries import data_sync_type_registry
+from jadawel.contrib.database.table.handler import TableHandler
 from jadawel.contrib.integrations.core.models import (
     CoreHTTPRequestService,
     CoreResponseService,
@@ -502,3 +506,71 @@ def test_imported_file_with_its_database_keeps_its_links(
     assert service.service_filters.get().field_id == new_field.id
     assert service.service_sorts.get().field_id == new_field.id
     assert service.integration.application_id == by_type["builder"].id
+
+
+@pytest.mark.django_db
+def test_duplicated_table_keeps_the_password_of_its_data_sync(data_fixture):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    data_fixture.create_text_field(table=table, primary=True)
+    PostgreSQLDataSync.objects.create(
+        table=table, postgresql_host="db.example.com", postgresql_password=SECRET
+    )
+
+    copy = TableHandler().duplicate_table(user, table)
+
+    assert copy.data_sync.specific.postgresql_password == SECRET
+
+
+@pytest.mark.django_db
+def test_shared_export_leaves_out_the_private_address_of_a_calendar(data_fixture):
+    table = data_fixture.create_database_table()
+    ICalCalendarDataSync.objects.create(
+        table=table, ical_url=f"https://calendar.example.com/private-{SECRET}/basic.ics"
+    )
+
+    assert SECRET not in json.dumps(_export(table.database, SHARED))
+    assert SECRET in json.dumps(_export(table.database, DUPLICATE))
+
+
+@pytest.mark.django_db
+def test_application_imported_into_its_own_workspace_keeps_its_links(
+    data_fixture, use_tmp_media_root
+):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    database = data_fixture.create_database_application(user=user, workspace=workspace)
+    table, fields, _ = data_fixture.build_table(
+        user=user, database=database, columns=[("Name", "text")], rows=[["a"]]
+    )
+    view = data_fixture.create_grid_view(table=table, user=user)
+    builder = data_fixture.create_builder_application(user=user, workspace=workspace)
+    page = data_fixture.create_builder_page(user=user, builder=builder)
+    source = data_fixture.create_builder_local_jadawel_list_rows_data_source(
+        page=page, table=table, view=view
+    )
+    data_fixture.create_local_jadawel_table_service_filter(
+        service=source.service.specific, field=fields[0], value="'a'", order=0
+    )
+
+    def imported_service(target, *exported):
+        applications = _import_file(user, target, *exported)
+        copy = next(
+            a.specific for a in applications if a.specific.get_type().type == "builder"
+        )
+        return DataSource.objects.get(page__builder=copy).service.specific
+
+    exported = _export(builder, SHARED)
+    service = imported_service(workspace, exported)
+    assert (service.table_id, service.view_id) == (table.id, view.id)
+    assert service.service_filters.get().field_id == fields[0].id
+
+    # With its database, it uses the new tables rather than the ones they're a copy of.
+    service = imported_service(workspace, exported, _export(database, SHARED))
+    assert service.table_id not in (None, table.id)
+    assert service.service_filters.get().field.table_id == service.table_id
+
+    # Another workspace of the same user doesn't have the table.
+    other = data_fixture.create_workspace(user=user)
+    service = imported_service(other, exported)
+    assert (service.table_id, service.view_id) == (None, None)

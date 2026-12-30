@@ -8,7 +8,7 @@ from django.urls import reverse
 
 import pytest
 
-from arabase.builder.signed_out_filters import is_unknown_to_signed_out_visitor
+from arabase.builder.signed_out_filters import matches_nothing_for_visitor
 from jadawel.contrib.builder.data_sources.builder_dispatch_context import (
     BuilderDispatchContext,
 )
@@ -24,7 +24,7 @@ def app(api_client, data_fixture):
         user=user,
         database=data_fixture.create_database_application(workspace=workspace),
         columns=[("Email", "text"), ("Title", "text")],
-        rows=[["a@x.test", "one"], ["b@x.test", "two"], ["public", "three"]],
+        rows=[["a@x.test 0", "one"], ["b@x.test", "two"], ["public", "three"]],
     )
     builder = data_fixture.create_builder_application(user=user, workspace=workspace)
     published = data_fixture.create_builder_application(workspace=None)
@@ -103,7 +103,11 @@ def app(api_client, data_fixture):
         ("email", "contains_not"),
         ("username", "equal"),
         ("role", "equal"),
+        # The id of a signed-out visitor is 0, which isn't empty.
         ("id", "equal"),
+        ("id", "contains"),
+        ("id", "not_equal"),
+        ("id", "contains_not"),
     ],
 )
 def test_signed_out_visitor_gets_no_rows(app, detail, filter_type):
@@ -185,4 +189,34 @@ def test_dashboards_have_no_visitor():
     request.user_source_user = AnonymousUser()
     context = SimpleNamespace(request=request)
 
-    assert not is_unknown_to_signed_out_visitor("get('user.email')", "", context)
+    assert not matches_nothing_for_visitor("get('user.email')", "", context)
+
+
+@pytest.mark.django_db
+def test_detail_of_the_visitor_inside_other_text(app):
+    data_source = app.data_source(
+        (app.email, "contains_not", "concat('user:', get('user.email'))")
+    )
+
+    assert app.titles(data_source) == []
+
+
+@pytest.mark.django_db
+def test_own_value_for_signed_out_visitors_is_used(app):
+    data_source = app.data_source(
+        (
+            app.email,
+            "equal",
+            "if(get('user.is_authenticated'), get('user.email'), 'public')",
+        )
+    )
+
+    assert app.titles(data_source) == ["three"]
+    assert app.titles_signed_in(data_source, email="b@x.test") == ["two"]
+
+
+@pytest.mark.django_db
+def test_signed_in_visitor_without_the_detail_gets_no_rows(app):
+    data_source = app.data_source((app.email, "equal", "get('user.email')"))
+
+    assert app.titles_signed_in(data_source, email="") == []
