@@ -426,12 +426,19 @@ class SnapshotHandler:
             progress_builder=progress.create_child_builder(represents_progress=50),
         )
 
-    def perform_restore(self, snapshot: Snapshot, progress: Progress) -> Application:
+    def perform_restore(
+        self,
+        snapshot: Snapshot,
+        progress: Progress,
+        performed_by: AbstractUser | None = None,
+    ) -> Application:
         """
         Creates an application copy from the snapshotted application. The copy
         will be available as a normal application in the same workspace as the
         original application.
 
+        :param performed_by: Fork: who restores it. The person who made the snapshot
+            may have fewer rights by now. See PATCHES.md.
         :raises SnapshotDoesNotExist: When the snapshot with the provided id
             does not exist.
         :raises UserNotInWorkspace: When the user doesn't belong to the same workspace
@@ -446,7 +453,7 @@ class SnapshotHandler:
 
         workspace = snapshot.snapshot_from_application.workspace
         CoreHandler().check_permissions(
-            snapshot.created_by,
+            performed_by or snapshot.created_by,
             RestoreApplicationSnapshotOperationType.type,
             workspace=workspace,
             context=snapshot,

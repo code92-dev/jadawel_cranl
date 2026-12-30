@@ -53,7 +53,10 @@ from jadawel.core.models import (
     ImportExportTrustedSource,
     Workspace,
 )
-from jadawel.core.operations import ExportWorkspaceOperationType
+from jadawel.core.operations import (
+    CreateApplicationsWorkspaceOperationType,
+    ExportWorkspaceOperationType,
+)
 from jadawel.core.registries import ImportExportConfig, application_type_registry
 from jadawel.core.signals import application_created, application_imported
 from jadawel.core.storage import (
@@ -108,6 +111,23 @@ class ImportExportHandler(metaclass=jadawel_trace_methods(tracer)):
         core_handler.check_permissions(
             user,
             ExportWorkspaceOperationType.type,
+            workspace=workspace,
+            context=workspace,
+        )
+        return workspace
+
+    def get_workspace_to_import_into_or_raise(
+        self, user: AbstractUser, workspace_id: int
+    ):
+        """
+        Fork: the same for an import, which creates applications. Being allowed to
+        export isn't enough for that. See PATCHES.md.
+        """
+
+        workspace = self.get_workspace_or_raise(user, workspace_id)
+        CoreHandler().check_permissions(
+            user,
+            CreateApplicationsWorkspaceOperationType.type,
             workspace=workspace,
             context=workspace,
         )
