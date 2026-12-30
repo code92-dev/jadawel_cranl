@@ -8,7 +8,9 @@ class MCPFixtures:
             kwargs["name"] = self.fake.name()
 
         if "key" not in kwargs:
-            kwargs["key"] = random_string(32)
+            # A connection made by signing in never has a key.
+            oauth = kwargs.get("oauth_client_id") is not None
+            kwargs["key"] = None if oauth else random_string(32)
 
         if "user" not in kwargs:
             kwargs["user"] = self.create_user()

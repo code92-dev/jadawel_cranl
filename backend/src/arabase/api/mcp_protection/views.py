@@ -87,7 +87,7 @@ def _may_display_field_metadata(user, field) -> bool:
     return True
 
 
-def _policy_response(user, policy: MCPProtectionPolicy) -> Response:
+def _policy_data(user, policy: MCPProtectionPolicy) -> dict:
     """Serialize ``policy`` with the field metadata ``user`` may see."""
 
     prefetch_related_objects(
@@ -104,11 +104,19 @@ def _policy_response(user, policy: MCPProtectionPolicy) -> Response:
         for relation in policy.protected_fields.all()
         if _may_display_field_metadata(user, relation.field)
     }
-    return Response(
-        MCPProtectionPolicySerializer(
-            policy, context={"display_field_ids": display_field_ids}
-        ).data
-    )
+    return MCPProtectionPolicySerializer(
+        policy, context={"display_field_ids": display_field_ids}
+    ).data
+
+
+def serialize_protected_fields(user, policy: MCPProtectionPolicy) -> list[dict]:
+    """The protected fields of ``policy``, named where ``user`` may see them."""
+
+    return _policy_data(user, policy)["fields"]
+
+
+def _policy_response(user, policy: MCPProtectionPolicy) -> Response:
+    return Response(_policy_data(user, policy))
 
 
 class MCPProtectionPolicyView(APIView):

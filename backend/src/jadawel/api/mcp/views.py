@@ -36,6 +36,15 @@ from .serializers import (
 )
 
 
+def _key_endpoints():
+    """
+    The endpoints these views manage. Connections made by signing in have no key and
+    are managed at `/api/arabase/mcp/connections/`.
+    """
+
+    return MCPEndpoint.objects.filter(oauth_client_id__isnull=True)
+
+
 class MCPEndpointsView(APIView):
     permission_classes = (IsAuthenticated,)
 
@@ -53,8 +62,8 @@ class MCPEndpointsView(APIView):
     def get(self, request):
         """Lists all the MCP endpoints of the authenticated user."""
 
-        endpoints = MCPEndpoint.objects.filter(user=request.user).select_related(
-            "workspace"
+        endpoints = (
+            _key_endpoints().filter(user=request.user).select_related("workspace")
         )
         serializer = MCPEndpointSerializer(endpoints, many=True)
         return Response(serializer.data)
@@ -110,7 +119,9 @@ class MCPEndpointView(APIView):
     def get(self, request, endpoint_id):
         """Returns the requested MCP endpoint if the user has access to it."""
 
-        endpoint = MCPEndpointHandler().get_endpoint(request.user, endpoint_id)
+        endpoint = MCPEndpointHandler().get_endpoint(
+            request.user, endpoint_id, base_queryset=_key_endpoints()
+        )
         serializer = MCPEndpointSerializer(endpoint)
         return Response(serializer.data)
 
@@ -145,7 +156,7 @@ class MCPEndpointView(APIView):
         endpoint = MCPEndpointHandler().get_endpoint(
             request.user,
             endpoint_id,
-            base_queryset=MCPEndpoint.objects.select_for_update(of=("self",)),
+            base_queryset=_key_endpoints().select_for_update(of=("self",)),
         )
 
         endpoint = action_type_registry.get(UpdateMCPEndpointActionType.type).do(
@@ -174,7 +185,9 @@ class MCPEndpointView(APIView):
     def delete(self, request, endpoint_id):
         """Deletes an MCP endpoint if the user has access to it."""
 
-        endpoint = MCPEndpointHandler().get_endpoint(request.user, endpoint_id)
+        endpoint = MCPEndpointHandler().get_endpoint(
+            request.user, endpoint_id, base_queryset=_key_endpoints()
+        )
 
         action_type_registry.get(DeleteMCPEndpointActionType.type).do(
             request.user, endpoint

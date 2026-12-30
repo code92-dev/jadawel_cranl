@@ -21,7 +21,9 @@ spec:
                 name: {{ include "jadawel.global.fullname" . }}-jadawel-backend-asgi
                 port:
                   number: 80
-          - path: /mcp/
+          # Matches whole path segments: /mcp and /mcp/<key>/sse. The sign-in paths
+          # /oauth/ and /.well-known/ go to the wsgi backend with everything else.
+          - path: /mcp
             pathType: Prefix
             backend:
               service:

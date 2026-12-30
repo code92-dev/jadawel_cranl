@@ -30,7 +30,7 @@ application = ProtocolTypeRouter(
         "http": ConcurrencyLimiterASGI(
             URLRouter(
                 [
-                    re_path(r"^mcp", get_jadawel_mcp_server().sse_app()),
+                    re_path(r"^mcp(?:/|$)", get_jadawel_mcp_server().sse_app()),
                     re_path(r"", django_asgi_app),
                 ]
             ),

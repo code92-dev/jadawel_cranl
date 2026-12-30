@@ -46,6 +46,9 @@ export JADAWEL_PUBLIC_URL="${JADAWEL_PUBLIC_URL:-http://localhost}"
 export JADAWEL_CADDY_ADDRESSES="${JADAWEL_CADDY_ADDRESSES:-":80"}"
 export JADAWEL_CADDY_GLOBAL_CONF="${JADAWEL_CADDY_GLOBAL_CONF:-}"
 export JADAWEL_CADDY_MAX_HEADER_SIZE="${JADAWEL_CADDY_MAX_HEADER_SIZE:-64KiB}"
+# Which proxies in front of Caddy may say who the client is. Nobody by default.
+export JADAWEL_CADDY_TRUSTED_PROXIES="${JADAWEL_CADDY_TRUSTED_PROXIES:-}"
+export JADAWEL_CADDY_CLIENT_IP_HEADER="${JADAWEL_CADDY_CLIENT_IP_HEADER:-X-Forwarded-For}"
 # Caddy refuses to start with two catch-all `servers` blocks, so the Caddyfile's own
 # one steps aside when JADAWEL_CADDY_GLOBAL_CONF already brings one.
 export JADAWEL_CADDY_DEFAULT_SERVERS_LISTENER="${JADAWEL_CADDY_DEFAULT_SERVERS_LISTENER:-}"

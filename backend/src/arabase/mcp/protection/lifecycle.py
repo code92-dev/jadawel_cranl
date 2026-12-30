@@ -489,7 +489,13 @@ def _workspace_user_changed(sender, instance: WorkspaceUser, **kwargs):
 
 
 @transaction.atomic
-def _workspace_user_deleted(sender, instance: WorkspaceUser, **kwargs):
+def _workspace_user_deleted(sender, instance: WorkspaceUser, origin=None, **kwargs):
+    # Deleting the whole account or workspace deletes its endpoints as well. An audit
+    # entry written halfway through would point to one that is about to be gone, and
+    # that made the deletion fail.
+    origin_model = getattr(origin, "model", type(origin))
+    if issubclass(origin_model, (get_user_model(), Workspace)):
+        return
     _workspace_user_changed(sender, instance)
 
 

@@ -172,7 +172,7 @@ class DjangoChannelsSseServerTransport:
         import mcp.types as types
         from channels.layers import get_channel_layer
         from mcp.shared.message import SessionMessage
-        from starlette.requests import Request
+        from starlette.requests import ClientDisconnect, Request
         from starlette.responses import Response
 
         logger.debug("Handling POST message")
@@ -192,7 +192,11 @@ class DjangoChannelsSseServerTransport:
             response = Response("Invalid session ID", status_code=400)
             return await response(scope, receive, send)
 
-        body = await request.body()
+        try:
+            body = await request.body()
+        except ClientDisconnect:
+            logger.debug("MCP client disconnected before sending the full body.")
+            return
         logger.debug("Received MCP SSE request body")
         channel_layer = get_channel_layer()
 

@@ -21,6 +21,8 @@ urlpatterns = (
     [
         re_path(r"^api/", include("jadawel.api.urls", namespace="api")),
         path("_health/", old_deprecated_health_check, name="root_health_check"),
+        # Sign-in for MCP clients. OAuth clients look for these at the root.
+        path("", include("jadawel.core.mcp.oauth.urls")),
     ]
     + plugin_registry.urls
     + static(settings.MEDIA_URL_PATH, document_root=settings.MEDIA_ROOT)

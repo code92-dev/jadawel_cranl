@@ -2,6 +2,12 @@ import path from 'path'
 
 export const routes = [
   {
+    // Where an AI app sends the person who signs it in. docs/MCP_SIGN_IN.md.
+    name: 'arabase-mcp-authorize',
+    path: '/mcp-authorize/:request?',
+    file: path.resolve(__dirname, 'pages/mcpAuthorize.vue'),
+  },
+  {
     // Registered here rather than in core/routes.js so the whole Backup section
     // stays inside the fork's own module.
     name: 'admin-backup',

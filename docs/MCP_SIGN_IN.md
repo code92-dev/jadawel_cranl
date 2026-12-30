@@ -1,0 +1,129 @@
+# Connecting an AI app by signing in
+
+Every AI app connects to the same address:
+
+```
+https://<your Jadawel>/mcp
+```
+
+The address holds no secret. The app opens Jadawel in the browser, the person signs
+in as usual (two-factor included), sees which app is asking, picks one workspace and
+what the app may do, and presses **Allow**. Settings → MCP server shows the exact
+address and every connected assistant.
+
+The older addresses with a key (`/mcp/<key>/sse`) keep working, with no end date. They
+are listed below the connected assistants. Anyone who has such an address has access,
+so prefer signing in.
+
+## Setting up an app
+
+| App | Steps |
+|---|---|
+| Claude (web, desktop, phone) | Settings → Connectors → add a custom connector with the address. |
+| Claude Code | `claude mcp add --transport http jadawel https://<your Jadawel>/mcp`, then `/mcp` to sign in. |
+| ChatGPT | Turn on developer mode for connectors in the settings, create a connector with the address, choose OAuth. |
+| Cursor | Add `{"mcpServers": {"jadawel": {"url": "https://<your Jadawel>/mcp"}}}` to `mcp.json`, then press Connect. |
+| Labib | See below. |
+
+The menus of these apps change; what matters is a remote MCP server of the type
+Streamable HTTP with this address, and OAuth when the app asks how to sign in.
+
+### Labib, and any desktop app
+
+Use an MCP client library with OAuth support, give it the address above, and:
+
+- open the sign-in page in the person's own browser, not in a window of the app: the
+  consent page refuses to be shown inside another page;
+- wait for the answer on a loopback address such as `http://127.0.0.1:<port>/callback`.
+  The port may differ each time. An own scheme such as `labib://` is not accepted;
+- register as a public client (no client secret). PKCE with `S256` is required;
+- keep the tokens in the system's key store, and replace the refresh token with the new
+  one after every refresh. An old refresh token that is used again ends the sign-in;
+- on `401`, refresh once; on `invalid_grant`, ask the person to sign in again.
+
+A new provider object of the official Python client that is restored from storage does
+not look up the token address again and refreshes at the wrong one (`/token`). Keep the
+same object, or let it sign in again.
+
+## What a connection may do
+
+One connection is one app in one workspace of one person. It is stored as an
+`MCPEndpoint` without a key, so protected fields, page drafts and the audit log treat it
+like any other endpoint.
+
+- **It never sees more than the person.** Each call checks again that the account is
+  active and still a member of the workspace. Guests and table access apply unchanged.
+- **Tools.** Reading is chosen in advance, changing and deleting are not. A tool that was
+  not chosen is refused, not only hidden, and a tool added to Jadawel later stays off for
+  existing connections. The choice can be changed in the settings.
+- **Protected fields.** The fields to protect are chosen on the consent page and can be
+  changed per connection in the settings. A new connection where nothing is protected
+  can read every value the person can see. That is the same as for a new key address;
+  the page says so and asks for a confirmation, which the server requires too. When
+  the state of the protection is unknown or paused, calls are refused.
+- **Signing in again** keeps the workspace, tools and protected fields of the connection.
+  The page names the protected fields. A paused connection is only turned on again when
+  the person confirms that too.
+- **Disconnecting** deletes the connection and its tokens. The next call is refused.
+  Changing the password signs every app out; the connections stay, and the apps have to
+  sign in again. Leaving a workspace ends its connections the same way.
+
+## How it is protected
+
+- Authorization code with PKCE (`S256`), exact redirect addresses (`https`, or `http` to
+  the same computer), tokens bound to `/mcp`.
+- Access tokens last 1 hour. Refresh tokens change on every use and end after 30 days
+  without use. Only hashes are stored.
+- The consent page may not be framed, and its answer needs the person's own token, which a
+  browser never sends for another site.
+- Apps describe themselves in a document at an `https` address (CIMD) or by registering
+  (DCR). The document is only fetched through the guarded client that refuses private
+  addresses, and never from an address of this Jadawel or of an app published with it:
+  otherwise a published workflow could present an app as Jadawel itself. The page shows the host the details come from, or says that the maker could
+  not be checked. Neither means the app can be trusted.
+- A staff member who is signed in as someone else can't let an app in: it would keep its
+  access after they left the account.
+- The open addresses are limited per client IP. Behind another proxy or a hosting edge
+  that needs `JADAWEL_CADDY_TRUSTED_PROXIES`, see `docs/CONFIGURATION.md` and, for CranL,
+  `docs/DEPLOY_CRANL.md`. A valid code or refresh token has its own limit, so others can
+  never use it up.
+
+## Running it
+
+Nothing has to be set. Optional settings: `docs/CONFIGURATION.md`, "MCP sign-in".
+
+- `JADAWEL_PUBLIC_URL` (or `PUBLIC_BACKEND_URL`) must be the address people use. It is the
+  identity of the sign-in; after changing it every app has to connect again. Claude and
+  ChatGPT on the web need it to be public and `https`.
+- The proxy sends these to the backend, `/mcp` to the ASGI one: `/mcp`, `/mcp/*`,
+  `/oauth/*`, `/.well-known/oauth-authorization-server` and
+  `/.well-known/oauth-protected-resource`, both also with `/mcp` behind them.
+  `/mcp-authorize` is a page of the web-frontend. The `Caddyfile` (also used by the
+  all-in-one image) and the examples in `deploy/` do this. In local development apps
+  connect to the backend directly: `http://localhost:8000/mcp`.
+- The server fetches the CIMD documents directly over `https`. Where that is not possible,
+  set `JADAWEL_MCP_OAUTH_CIMD_ENABLED=false`; the apps then register themselves.
+
+Going back to a version without the sign-in is safe for deleting users: that version does
+not know the sign-in's tables, so the database removes the rows itself (migration
+`core.0122`). Leave the migrations in place when going back.
+
+Check after a deploy:
+
+```
+curl -i -X POST https://<your Jadawel>/mcp        # 401 with a WWW-Authenticate header
+curl https://<your Jadawel>/.well-known/oauth-protected-resource/mcp
+```
+
+## In the code
+
+| Part | Where |
+|---|---|
+| Sign-in server, tokens, metadata | `backend/src/jadawel/core/mcp/oauth/`, `core/mcp/auth.py` |
+| `/mcp` | `backend/src/jadawel/core/mcp/__init__.py` |
+| Consent and connections API | `backend/src/arabase/api/mcp_oauth/`, `backend/src/arabase/mcp/connections/` |
+| Names and groups of the tools | `backend/src/arabase/mcp/tool_catalog.py`, and `mcpToolPicker` in the translations. Add every new tool to both. |
+| Consent page, settings | `web-frontend/modules/arabase/pages/mcpAuthorize.vue`, `mcp/components/McpConnections.vue` |
+| End-to-end test with the official client | `backend/tests/arabase/mcp/sign_in/test_end_to_end.py` |
+
+The sign-in server is ported from Baserow 3.0 (MIT part).

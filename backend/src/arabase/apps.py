@@ -201,6 +201,9 @@ class ArabaseConfig(AppConfig):
         mcp_tool_registry.register(ListPageViewRevisionsMcpTool())
         mcp_tool_registry.register(RestorePageViewRevisionMcpTool())
 
+        from arabase.mcp.connections.actions import (
+            register_mcp_connection_action_types,
+        )
         from arabase.mcp.protection.actions import (
             register_content_blind_mcp_action_types,
         )
@@ -209,8 +212,11 @@ class ArabaseConfig(AppConfig):
             validate_mcp_tool_protection_contracts,
         )
         from arabase.mcp.protection.lifecycle import connect_mcp_protection_lifecycle
+        from arabase.mcp.tool_catalog import describe_mcp_tools
 
         register_content_blind_mcp_action_types()
+        register_mcp_connection_action_types()
+        describe_mcp_tools(mcp_tool_registry.get_all())
         connect_mcp_protection_lifecycle()
         validate_mcp_tool_protection_contracts(mcp_tool_registry.get_all())
         mcp_tool_registry.register_call_interceptor(intercept_mcp_tool_call)

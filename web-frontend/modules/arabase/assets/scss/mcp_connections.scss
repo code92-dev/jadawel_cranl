@@ -1,0 +1,285 @@
+// Signing an AI app in over MCP: the consent page, the tool picker and the list of
+// connected assistants in the settings. Logical properties only.
+@import '@jadawel/modules/core/assets/scss/colors';
+
+.mcp-authorize {
+  max-inline-size: 560px;
+}
+
+.mcp-authorize__card {
+  display: grid;
+
+  // The lists inside must not widen the card.
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 24px;
+  color: $palette-neutral-1200;
+  background-color: $palette-neutral-0;
+  border: 1px solid $palette-neutral-200;
+  border-radius: 8px;
+
+  p,
+  .alert {
+    margin: 0;
+  }
+}
+
+.mcp-authorize__title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.mcp-authorize__heading {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mcp-authorize__hint,
+.mcp-authorize__signed-in {
+  font-size: 12px;
+  line-height: 1.6;
+  color: $palette-neutral-1000;
+}
+
+.mcp-authorize__field-names {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.mcp-authorize__field-place {
+  margin-inline-start: 4px;
+  font-size: 12px;
+  color: $palette-neutral-1000;
+}
+
+.mcp-authorize__section {
+  margin-block-start: 8px;
+
+  .button {
+    margin-block-start: 8px;
+  }
+}
+
+.mcp-authorize__fields {
+  max-block-size: 320px;
+  overflow-y: auto;
+
+  // The page explains protected fields itself, right above the list.
+  .mcp-protection-selector__help {
+    display: none;
+  }
+}
+
+.mcp-protection-selector__search {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+
+  input {
+    min-block-size: 36px;
+    padding-inline: 12px;
+    border: 1px solid $palette-neutral-400;
+    border-radius: 6px;
+  }
+}
+
+.mcp-authorize__card .mcp-authorize__exposure {
+  margin-block-start: 12px;
+
+  p {
+    margin-block-end: 8px;
+  }
+
+  // What the person agrees to must be easy to read, also on a phone.
+  .alert__content {
+    min-inline-size: 0;
+  }
+
+  .alert__content .alert__message * {
+    color: $palette-neutral-1200;
+  }
+
+  .checkbox__label {
+    overflow: visible;
+    white-space: normal;
+  }
+}
+
+.mcp-authorize__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.mcp-authorize__signed-in {
+  margin-block: 16px 0;
+  text-align: center;
+}
+
+.mcp-tool-picker__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-end: 8px;
+}
+
+.mcp-tool-picker__label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mcp-tool-picker__presets {
+  display: flex;
+  gap: 12px;
+}
+
+.mcp-tool-picker__list {
+  max-block-size: 320px;
+  overflow-y: auto;
+  border: 1px solid $palette-neutral-200;
+  border-radius: 6px;
+}
+
+.mcp-tool-picker__group + .mcp-tool-picker__group {
+  border-block-start: 1px solid $palette-neutral-200;
+}
+
+.mcp-tool-picker__group-title {
+  padding: 8px 12px;
+  font-weight: 600;
+  background-color: $palette-neutral-50;
+}
+
+.mcp-tool-picker__tool {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 7px;
+  padding-inline: 32px 12px;
+}
+
+.mcp-tool-picker__tool-checkbox {
+  flex: 1;
+}
+
+.mcp-connections {
+  margin-block-end: 32px;
+}
+
+.mcp-connections__title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.mcp-connections__text {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: $palette-neutral-1000;
+}
+
+.mcp-connections__address {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 12px;
+
+  code {
+    flex: 1;
+    min-inline-size: 0;
+    padding: 8px 12px;
+    overflow-x: auto;
+    white-space: nowrap;
+    background-color: $palette-neutral-100;
+    border-radius: 6px;
+  }
+}
+
+.mcp-connections__setup {
+  margin-block-end: 16px;
+}
+
+.mcp-connections__setup-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mcp-connections__steps {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+
+  dt {
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0 0 12px;
+    color: $palette-neutral-1000;
+  }
+}
+
+.mcp-connections__command {
+  display: block;
+  margin-block-start: 4px;
+  padding: 8px 12px;
+  overflow-x: auto;
+  white-space: nowrap;
+  background-color: $palette-neutral-100;
+  border-radius: 6px;
+}
+
+.mcp-connections__item {
+  padding-block: 16px;
+  border-block-start: 1px solid $palette-neutral-200;
+}
+
+.mcp-connections__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 4px;
+}
+
+.mcp-connections__name {
+  overflow-wrap: anywhere;
+}
+
+.mcp-connections__exposed {
+  color: $color-warning-700;
+}
+
+.mcp-connections__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.mcp-connections__confirm,
+.mcp-connections__editor,
+.mcp-connections__item .mcp-protection-editor {
+  margin-block-start: 12px;
+}
+
+.mcp-connections__editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-block-start: 12px;
+}
+
+.mcp-connections__older {
+  margin-block-start: 8px;
+}

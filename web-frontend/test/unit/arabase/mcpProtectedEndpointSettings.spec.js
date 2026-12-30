@@ -49,6 +49,7 @@ describe('McpProtectedEndpointSettings', () => {
         },
         stubs: {
           Error: true,
+          McpConnections: true,
           McpEndpoint: true,
           McpProtectionFlow: true,
         },
@@ -110,6 +111,7 @@ describe('McpProtectedEndpointSettings', () => {
         },
         stubs: {
           Error: true,
+          McpConnections: true,
           McpEndpoint: true,
           McpProtectionFlow: true,
           McpProtectionPolicyEditor: {

@@ -27,6 +27,11 @@ from arabase.api.generative_ai.views import (
     AdminGenerativeAIProviderView,
     AdminGenerativeAIView,
 )
+from arabase.api.mcp_oauth.views import (
+    MCPConnectionsView,
+    MCPConnectionView,
+    MCPOAuthConsentView,
+)
 from arabase.api.mcp_protection.artifacts import (
     ArtifactDraftApprovalView,
     ArtifactDraftView,
@@ -69,6 +74,21 @@ urlpatterns = [
         r"^pages/(?P<view_id>[0-9]+)/starter/$",
         PageStarterView.as_view(),
         name="page_starter",
+    ),
+    re_path(
+        r"^mcp/oauth/consent/$",
+        MCPOAuthConsentView.as_view(),
+        name="mcp_oauth_consent",
+    ),
+    re_path(
+        r"^mcp/connections/$",
+        MCPConnectionsView.as_view(),
+        name="mcp_connections",
+    ),
+    re_path(
+        r"^mcp/connections/(?P<connection_id>[0-9]+)/$",
+        MCPConnectionView.as_view(),
+        name="mcp_connection",
     ),
     re_path(
         r"^mcp/protection/artifacts/drafts/$",

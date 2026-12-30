@@ -35,11 +35,13 @@ from arabase.mcp.protection.readiness import (
 from jadawel.contrib.database.fields.models import Field
 from jadawel.contrib.database.fields.operations import ReadFieldOperationType
 from jadawel.core.action.registries import action_type_registry
+from jadawel.core.exceptions import PermissionException
 from jadawel.core.handler import CoreHandler
 from jadawel.core.mcp.actions import CreateMCPEndpointActionType
 from jadawel.core.mcp.exceptions import MCPEndpointDoesNotExist
 from jadawel.core.mcp.handler import MCPEndpointHandler
 from jadawel.core.mcp.models import MCPEndpoint
+from jadawel.core.mcp.oauth.tokens import revoke_endpoint_tokens
 from jadawel.core.models import WORKSPACE_USER_PERMISSION_ADMIN, WorkspaceUser
 
 IDEMPOTENCY_KEY_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{8,128}$")
@@ -333,7 +335,11 @@ def _replace_mcp_protection_policy(
 def reactivate_mcp_protection_policy(
     *, user, endpoint_id: int, expected_revision: int
 ) -> MCPProtectionPolicy:
-    """Revalidate a suspended policy and issue a fresh endpoint credential."""
+    """Revalidate a suspended policy and replace the endpoint's credential.
+
+    A key endpoint gets a new key. A connection made by signing in never has a key:
+    its tokens are revoked instead, so the assistant has to sign in again.
+    """
 
     endpoint = MCPEndpointHandler().get_endpoint(user, endpoint_id)
     policy = MCPProtectionPolicy.objects.select_for_update().get(endpoint=endpoint)
@@ -356,11 +362,14 @@ def reactivate_mcp_protection_policy(
     fields = list(policy.protected_fields.values_list("field_id", flat=True))
     try:
         load_and_validate_protected_fields(user, endpoint.workspace, fields)
-    except ValidationError as exc:
+    except (ValidationError, PermissionException) as exc:
         raise MCPProtectionPolicyNotReady from exc
 
-    endpoint.key = MCPEndpointHandler().generate_unique_key()
-    endpoint.save(update_fields=["key"])
+    if endpoint.oauth_client_id is None:
+        endpoint.key = MCPEndpointHandler().generate_unique_key()
+        endpoint.save(update_fields=["key"])
+    else:
+        revoke_endpoint_tokens(endpoint)
     MCPProtectedField.objects.filter(policy=policy).update(
         state=MCPProtectedFieldState.ACTIVE,
         safe_reason_code=MCPProtectionSafeReason.NONE,
