@@ -1,8 +1,8 @@
 """Tests for the additive workspace VIEWER role (#36).
 
-A viewer sees everything a member sees — including row coloring — but the
-operations that mutate a view's configuration (decorations, filters, filter
-groups, sortings, group bys) are denied with the standard permission error.
+A viewer sees everything a member sees — including row coloring — and changes
+nothing. These tests are about a view's configuration (decorations, filters,
+sortings, group bys); everything else is in `test_viewer_read_only.py`.
 """
 
 from django.urls import reverse
@@ -13,6 +13,7 @@ from rest_framework.status import (
     HTTP_401_UNAUTHORIZED,
 )
 
+from arabase.permissions.viewer_role import VIEWER_ALLOWED_OPERATIONS
 from jadawel.core.handler import CoreHandler
 from jadawel.core.registries import permission_manager_type_registry
 
@@ -70,9 +71,9 @@ VIEW_CONFIG_URLS = {
 
 @pytest.mark.django_db
 def test_viewer_role_manager_is_registered():
-    manager = permission_manager_type_registry.get("viewer_role")
-    assert "database.table.view.create_decoration" in manager.VIEWER_DENIED_OPERATIONS
-    assert "database.table.view.list_decoration" not in manager.VIEWER_DENIED_OPERATIONS
+    assert permission_manager_type_registry.get("viewer_role")
+    assert "database.table.view.create_decoration" not in VIEWER_ALLOWED_OPERATIONS
+    assert "database.table.view.list_decoration" in VIEWER_ALLOWED_OPERATIONS
 
 
 def create_body(resource, setup):
@@ -204,7 +205,7 @@ def test_admin_can_assign_the_viewer_role(api_client, data_fixture, viewer_setup
 
 
 @pytest.mark.django_db
-def test_viewer_denied_operations_surface_in_permissions_object(viewer_setup):
+def test_viewer_allowed_operations_surface_in_permissions_object(viewer_setup):
     setup = viewer_setup
     permissions = CoreHandler().get_permissions(
         setup["viewer"], workspace=setup["table"].database.workspace
@@ -213,7 +214,6 @@ def test_viewer_denied_operations_surface_in_permissions_object(viewer_setup):
         (entry for entry in permissions if entry["name"] == "viewer_role"), None
     )
     assert viewer_entry is not None
-    assert (
-        "database.table.view.create_decoration"
-        in (viewer_entry["permissions"]["viewer_denied_operations"])
-    )
+    allowed = viewer_entry["permissions"]["viewer_allowed_operations"]
+    assert "database.table.view.create_decoration" not in allowed
+    assert "database.table.view.list_decoration" in allowed

@@ -121,7 +121,12 @@ def workspace_roles(
     workspace at all, and it must not be re-queried either.
     """
 
-    cached = local_cache.get(f"arabase_table_access_roles_{workspace_id}", dict)
+    # A trashed workspace has members only when the trash is asked for, so the two
+    # answers can't share a cache.
+    cached = local_cache.get(
+        f"arabase_table_access_roles_{workspace_id}{'_trash' if include_trash else ''}",
+        dict,
+    )
 
     missing = [user_id for user_id in user_ids if user_id not in cached]
     if missing:
