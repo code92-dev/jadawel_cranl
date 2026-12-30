@@ -75,3 +75,12 @@
 | `web-frontend/modules/core/components/trash/TrashEntry.vue` | Shows a readable name for builder things | Deleted things of an application can be restored |
 | `web-frontend/modules/core/plugins/realTimeHandler.js` | Handlers for the four integration events | An undo, or a change by somebody else, reaches every open editor |
 | `web-frontend/modules/core/store/integration.js` | Adding twice is harmless; moving to the end works | `getIntegrations.length` was the length of a function; an undo, or a change by somebody else, reaches every open editor |
+| `backend/src/jadawel/contrib/builder/pages/handler.py` | Import skips an action whose column or menu item is gone | One such action made publishing and duplicating fail |
+| `backend/src/jadawel/contrib/builder/elements/handler.py` | Duplicating an element skips such an action too | The same |
+| `backend/src/jadawel/contrib/builder/elements/{registries,mixins,element_types}.py` | `get_event_uids`: the columns or menu items that start actions | A restore checks that what starts the action is still there |
+| `backend/src/jadawel/contrib/builder/workflow_actions/models.py` | `get_event_uid` | The same |
+| `backend/src/jadawel/contrib/builder/workflow_actions/handler.py` | `can_import_workflow_action` | Used by both imports above |
+| `backend/src/jadawel/core/integrations/handler.py` | `get_imported_integration_id` | A user source can point at an integration that is not in the export |
+| `backend/src/jadawel/core/user_sources/registries.py` | A user source is imported without an integration that was in the trash | It raised a KeyError |
+| `web-frontend/modules/core/plugins/clientHandler.js` | Message for `ERROR_TRASH_ITEM_DISALLOWED` | A refused restore says why, in both languages |
+| `web-frontend/locales/{en,ar}.json` | The texts of that message | The same |

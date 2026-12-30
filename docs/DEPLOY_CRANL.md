@@ -201,6 +201,31 @@ redirects to `/signup` permanently, with no way in through the UI.
 Skipping step 2 or 3 redeploys the same image. Set any new environment variable
 in CranL and press Redeploy once the image is live.
 
+### Going back to an older image
+
+Builder pages, elements, data sources, workflow actions and integrations go to the
+trash since migration `builder.0072_builder_undo_and_trash`. An image from before
+that doesn't know this trash:
+
+- its clean-up stops at the first such entry on every run, so nothing at all is
+  permanently deleted anymore, tables and rows included;
+- it shows trashed pages and actions again, and the next publish includes them.
+
+So empty that trash first, in the container that still runs the **new** image, and
+bump `ARG JADAWEL_IMAGE` back right after. Anything trashed in between needs another
+run.
+
+```bash
+cd /jadawel/backend/src/jadawel
+/jadawel/venv/bin/python manage.py empty_builder_trash        # only shows the numbers
+/jadawel/venv/bin/python manage.py empty_builder_trash --yes  # deletes
+```
+
+This is permanent: these items can't be restored afterwards, other than from a
+[database backup](BACKUP_RESTORE.md). Leave that migration in place, the older
+image runs with it. If an older image is already running, deploy the new one again,
+run the command and go back once more.
+
 ## MCP sign-in
 
 AI apps connect to `<JADAWEL_PUBLIC_URL>/mcp` and sign the person in through the browser.

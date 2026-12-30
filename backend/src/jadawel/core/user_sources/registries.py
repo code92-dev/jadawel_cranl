@@ -179,7 +179,7 @@ class UserSourceType(
         **kwargs,
     ) -> Any:
         if prop_name == "integration_id" and value:
-            return id_mapping["integrations"][value]
+            return IntegrationHandler().get_imported_integration_id(value, id_mapping)
 
         if prop_name == "uid":
             # We generate a temporary uuid to prevent DB integrity error but it will be

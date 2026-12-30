@@ -1,3 +1,5 @@
+from typing import Optional
+
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
 
@@ -69,6 +71,15 @@ class BuilderWorkflowAction(
 
         default_event_types = [e.value for e in EventTypes]
         return event and event not in default_event_types
+
+    @classmethod
+    def get_event_uid(cls, event: str) -> Optional[str]:
+        """
+        :return: The uid of the column or menu item that starts the given event, or
+            None if the element itself does.
+        """
+
+        return event.split("_", 1)[0] if cls.is_dynamic_event(event) else None
 
     @staticmethod
     def get_type_registry() -> ModelRegistryMixin:

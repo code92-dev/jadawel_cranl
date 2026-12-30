@@ -2431,6 +2431,12 @@ class MenuElementType(ElementType):
 
         ElementHandler().trash_workflow_actions(workflow_actions_to_trash)
 
+    def get_event_uids(self, instance: MenuElement) -> List[str]:
+        return [
+            *super().get_event_uids(instance),
+            *(str(uid) for uid in instance.menu_items.values_list("uid", flat=True)),
+        ]
+
     def export_undo_values(self, instance: MenuElement) -> Dict[str, Any]:
         def export_item(item: MenuItemElement) -> Dict[str, Any]:
             values = {

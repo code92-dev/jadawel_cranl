@@ -307,6 +307,8 @@
     "maxFieldCountExceededDescription": "لا يمكن إكمال الإجراء لأن عدد الحقول يتجاوز الحد",
     "cannotRestoreParentBeforeChildTitle": "يرجى استعادة العنصر الأصلي أولًا.",
     "cannotRestoreParentBeforeChildDescription": "لا يمكنك استعادة هذا العنصر لأنه يعتمد على عنصر محذوف. الرجاء استعادة العنصر الأصلي أولاً.",
+    "trashItemRestorationDisallowedTitle": "لا يمكن استعادة هذا العنصر.",
+    "trashItemRestorationDisallowedDescription": "أُزيل شيء يعتمد عليه منذ حذفه، مثل العمود أو عنصر القائمة الذي يشغّل الإجراء.",
     "cannotRestoreAsRelatedTableTrashedTitle": "الرجاء استعادة الجداول ذات الصلة أولاً.",
     "cannotRestoreAsRelatedTableTrashedDescription": "لا يمكنك استعادة هذا الحقل لأنه يعتمد على جداول أخرى لا تزال في المهملات. الرجاء استعادة الجداول الأخرى ذات الصلة أولاً.",
     "workspaceUserIsLastAdminTitle": "لا يمكن مغادرة مساحة العمل",

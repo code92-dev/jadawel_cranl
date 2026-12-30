@@ -186,6 +186,18 @@ class ElementType(
         :param instance: The to be deleted element instance.
         """
 
+    def get_event_uids(self, instance: ElementSubClass) -> List[str]:
+        """
+        Returns the uids of the parts of the element that start workflow actions of
+        their own, like the columns of a table. The event of such an action is the uid
+        followed by the name of the event.
+
+        :param instance: The element instance.
+        :return: The uids.
+        """
+
+        return []
+
     def export_undo_values(self, instance: ElementSubClass) -> Dict[str, Any]:
         """
         Returns what an update can change besides the fields of the model, like the

@@ -9,6 +9,7 @@ from jadawel.contrib.builder.workflow_actions.signals import (
     workflow_action_deleted,
 )
 from jadawel.core.models import TrashEntry
+from jadawel.core.trash.exceptions import TrashItemRestorationDisallowed
 from jadawel.core.trash.registries import TrashableItemType, TrashOperationType
 
 
@@ -63,6 +64,15 @@ class BuilderWorkflowActionTrashableItemType(TrashableItemType):
             )
 
     def restore(self, trashed_item: BuilderWorkflowAction, trash_entry: TrashEntry):
+        uid = BuilderWorkflowAction.get_event_uid(trashed_item.event)
+        if uid is not None:
+            element = trashed_item.element and trashed_item.element.specific
+            if element is None or uid not in element.get_type().get_event_uids(element):
+                raise TrashItemRestorationDisallowed(
+                    "This workflow action cannot be restored because the column or "
+                    "menu item that starts it has been removed."
+                )
+
         super().restore(trashed_item, trash_entry)
 
         if trash_entry.get_operation_type().send_post_restore_created_signal:

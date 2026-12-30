@@ -197,7 +197,12 @@ class UpdateBuilderWorkflowActionActionType(BuilderWorkflowActionActionType):
                 user, params.workflow_action_id, params.original_workflow_action_id
             )
         else:
-            cls._replay(user, params.workflow_action_id, params.original_values)
+            cls._replay(
+                user,
+                params.workflow_action_id,
+                params.original_values,
+                params.new_values,
+            )
 
     @classmethod
     def redo(cls, user: AbstractUser, params: Params, action_to_redo: Action):
@@ -206,7 +211,12 @@ class UpdateBuilderWorkflowActionActionType(BuilderWorkflowActionActionType):
                 user, params.original_workflow_action_id, params.workflow_action_id
             )
         else:
-            cls._replay(user, params.workflow_action_id, params.new_values)
+            cls._replay(
+                user,
+                params.workflow_action_id,
+                params.new_values,
+                params.original_values,
+            )
 
     @classmethod
     def _export(cls, workflow_action: WorkflowAction) -> Dict[str, Any]:
@@ -249,7 +259,11 @@ class UpdateBuilderWorkflowActionActionType(BuilderWorkflowActionActionType):
 
     @classmethod
     def _replay(
-        cls, user: AbstractUser, workflow_action_id: int, values: Dict[str, Any]
+        cls,
+        user: AbstractUser,
+        workflow_action_id: int,
+        values: Dict[str, Any],
+        expected: Dict[str, Any],
     ):
         workflow_action = BuilderWorkflowActionHandler().get_workflow_action(
             workflow_action_id
@@ -267,6 +281,9 @@ class UpdateBuilderWorkflowActionActionType(BuilderWorkflowActionActionType):
         undo_handler = ServiceUndoHandler()
         relations = {}
         if "service" in values:
+            undo_handler.check_relations_unchanged(
+                workflow_action.service, expected["service"]
+            )
             service_type = workflow_action.service.get_type()
             values["service"], relations = undo_handler.split_relations(
                 service_type, undo_handler.unseal(service_type, values["service"])

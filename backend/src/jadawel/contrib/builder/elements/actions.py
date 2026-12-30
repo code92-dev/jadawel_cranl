@@ -173,7 +173,10 @@ class UpdateElementActionType(ElementActionType):
     @classmethod
     def undo(cls, user: AbstractUser, params: Params, action_to_undo: Action):
         element, trashed_ids = cls._replay(
-            user, params.element_id, params.element_original_params
+            user,
+            params.element_id,
+            params.element_original_params,
+            params.element_new_params,
         )
         ElementUndoHandler().restore_children_places(
             element, params.original_children_places
@@ -184,7 +187,10 @@ class UpdateElementActionType(ElementActionType):
     @classmethod
     def redo(cls, user: AbstractUser, params: Params, action_to_redo: Action):
         _element, trashed_ids = cls._replay(
-            user, params.element_id, params.element_new_params
+            user,
+            params.element_id,
+            params.element_new_params,
+            params.element_original_params,
         )
         cls._restore_workflow_actions(user, params.undo_trashed_workflow_action_ids)
         action_to_redo.params["trashed_workflow_action_ids"] = trashed_ids
@@ -200,9 +206,16 @@ class UpdateElementActionType(ElementActionType):
         return [id for id in ids_before if id not in ids_after]
 
     @classmethod
-    def _replay(cls, user: AbstractUser, element_id: int, values: Dict[str, Any]):
+    def _replay(
+        cls,
+        user: AbstractUser,
+        element_id: int,
+        values: Dict[str, Any],
+        expected: Dict[str, Any],
+    ):
         undo_handler = ElementUndoHandler()
         element = ElementHandler().get_element_for_update(element_id)
+        undo_handler.check_lists_unchanged(element, expected)
         ids_before = undo_handler.get_workflow_action_ids(element)
         element = ElementService().update_element(
             user, element, **undo_handler.prepare_values(element, values)
