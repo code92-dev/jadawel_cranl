@@ -180,8 +180,13 @@ def submit_mcp_page_change(
     protected_field_ids: list[int],
     audience: str = ArtifactAudience.AUTHENTICATED,
     pending_view_values: dict[str, Any] | None = None,
+    restoring: bool = False,
 ) -> dict[str, Any]:
-    """Submit a protected draft, or publish a public-only template safely."""
+    """Submit a protected draft, or publish a public-only template safely.
+
+    :param restoring: An older version is put back, which never carries an
+        interactive page's approval over.
+    """
 
     validate_artifact_html(html)
     pending_view_values = pending_view_values or {}
@@ -243,6 +248,12 @@ def submit_mcp_page_change(
             reason="public_only_replacement",
             draft_status=ArtifactDraftStatus.REVOKED,
         )
+        if not restoring:
+            from arabase.views.app.handler import PageAppHandler
+
+            PageAppHandler().carry_approval(
+                user, view, {"html": html, **allowed_values}
+            )
         _safe_update_view(view, {"html": html, **allowed_values}, user)
         state.active_approval = None
         state.public_only = bool(output_fields)
@@ -490,7 +501,7 @@ def revoke_artifact(
 
 @request_scope()
 def human_page_update_as_artifact(
-    *, user, view: HtmlPageView, values: dict[str, Any]
+    *, user, view: HtmlPageView, values: dict[str, Any], restoring: bool = False
 ) -> dict[str, Any] | None:
     """Route a direct REST source edit through the same draft boundary as MCP."""
 
@@ -533,4 +544,5 @@ def human_page_update_as_artifact(
         pending_view_values={
             key: value for key, value in values.items() if key != "html"
         },
+        restoring=restoring,
     )

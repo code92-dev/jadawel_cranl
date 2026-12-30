@@ -102,9 +102,87 @@ class HtmlPageViewRevision(
         on_delete=models.SET_NULL,
         help_text="The user who replaced this version, if they still exist.",
     )
+    app_manifest = models.JSONField(
+        null=True,
+        blank=True,
+        help_text=(
+            "What this version asked to be allowed. Kept so a restore can ask for "
+            "it again; it is never an approval."
+        ),
+    )
 
     def get_parent(self):
         return self.html_page_view
 
     class Meta:
         ordering = ("-created_on", "-id")
+
+
+class PageApp(CreatedAndUpdatedOnMixin, models.Model):
+    """What an interactive page asks for, and what a person allowed it.
+
+    A page without this row is view-only. The request is written by whoever can
+    edit the page, usually an assistant. Only the approved manifest is ever
+    enforced, only for the exact document in ``approved_digest``, and only as far
+    as the person using the page and the approver both still reach
+    (``arabase.views.app.access``).
+    """
+
+    view = models.OneToOneField(
+        HtmlPageView, on_delete=models.CASCADE, related_name="page_app"
+    )
+    requested_manifest = models.JSONField()
+    requested_version = models.PositiveIntegerField(default=1)
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    requested_at = models.DateTimeField()
+    requested_via = models.CharField(
+        max_length=16, help_text="Where the request came from: mcp, sanad or copy."
+    )
+    approved_manifest = models.JSONField(null=True)
+    approved_version = models.PositiveIntegerField(null=True)
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    approved_at = models.DateTimeField(null=True)
+    approved_digest = models.CharField(
+        max_length=64,
+        blank=True,
+        help_text="SHA-256 of the document the approval is for.",
+    )
+    revision = models.PositiveIntegerField(
+        default=1, help_text="Raised by every change, so an open page loads it again."
+    )
+
+
+class PageAppWrite(models.Model):
+    """One save from a page, remembered so repeating it saves nothing twice.
+
+    Unique per person: somebody else's id says nothing about this person's save.
+    """
+
+    view = models.ForeignKey(
+        HtmlPageView, on_delete=models.CASCADE, related_name="app_writes"
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+"
+    )
+    request_id = models.CharField(max_length=64)
+    digest = models.CharField(max_length=64)
+    row_id = models.PositiveBigIntegerField(null=True)
+    created_on = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("user", "view", "request_id"),
+                name="arabase_unique_page_app_write",
+            )
+        ]

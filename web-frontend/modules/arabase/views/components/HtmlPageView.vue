@@ -1,5 +1,21 @@
 <template>
-  <div class="html-page-view">
+  <div
+    class="html-page-view"
+    :class="{ 'html-page-view--app': isApp && !!view.html }"
+  >
+    <McpArtifactApprovalPanel
+      v-if="isWorkspace && !fullScreen"
+      :view="view"
+      :read-only="readOnly"
+      :can-update="canUpdate"
+      @approved="$emit('refresh')"
+    ></McpArtifactApprovalPanel>
+    <PageAppApprovalPanel
+      v-if="isApp && !fullScreen"
+      :view="view"
+      :store-prefix="storePrefix"
+      :bar="true"
+    ></PageAppApprovalPanel>
     <div v-if="loading" class="html-page-view__state">
       <div class="loading"></div>
     </div>
@@ -24,23 +40,62 @@
         {{ $t('htmlPageView.emptyPublicDescription') }}
       </p>
     </div>
+    <div v-else-if="stopped" class="html-page-view__state" role="alert">
+      <p class="html-page-view__empty-title">
+        {{ $t('htmlPageView.stoppedTitle') }}
+      </p>
+      <p class="html-page-view__empty-description">
+        {{ $t('htmlPageView.stoppedDescription') }}
+      </p>
+      <Button type="secondary" class="margin-top-2" @click="restart">
+        {{ $t('htmlPageView.stoppedReload') }}
+      </Button>
+    </div>
+    <!--
+      `frameReady` is only true in the browser: the frame must never load before
+      this component listens, because the document hands over its port once.
+    -->
     <iframe
-      v-else
+      v-else-if="frameReady"
+      :key="frameKey"
       ref="frame"
       class="html-page-view__frame"
       :title="view.name"
       :srcdoc="document"
       sandbox="allow-scripts"
       referrerpolicy="no-referrer"
-      @load="send"
+      @load="onFrameLoad"
     ></iframe>
   </div>
 </template>
 
 <script>
 import { buildPageDocument } from '@jadawel/modules/arabase/views/utils/pageDocument'
+import { createPageBridge } from '@jadawel/modules/arabase/views/utils/pageBridge'
+import {
+  describePageError,
+  runPageCall,
+} from '@jadawel/modules/arabase/views/utils/pageCalls'
+import {
+  isSamePageRoute,
+  normaliseParams,
+  readPageRoute,
+  writePageRoute,
+} from '@jadawel/modules/arabase/views/utils/pageRoute'
+import PageAppService from '@jadawel/modules/arabase/views/services/pageApp'
 import HtmlPageOnboarding from '@jadawel/modules/arabase/views/components/HtmlPageOnboarding'
+import McpArtifactApprovalPanel from '@jadawel/modules/arabase/mcp/components/McpArtifactApprovalPanel'
+import PageAppApprovalPanel from '@jadawel/modules/arabase/views/components/PageAppApprovalPanel'
 import { visibleFieldsInOrder } from '@jadawel/modules/arabase/views/utils/fields'
+
+// A document that keeps leaving its frame is stopped after this many times
+// within the period; once or twice may be a page that reloads itself.
+const MAX_LEAVES = 3
+const LEAVE_PERIOD = 60 * 1000
+
+// Screen changes a page may make in a period, so it cannot flood the history.
+const MAX_SCREEN_CHANGES = 20
+const SCREEN_CHANGE_PERIOD = 10 * 1000
 
 /**
  * Renders a page view's HTML.
@@ -50,20 +105,29 @@ import { visibleFieldsInOrder } from '@jadawel/modules/arabase/views/utils/field
  * to `allow-scripts` and deliberately *not* `allow-same-origin` — the two
  * together would hand the document our origin back, and with it the viewer's
  * session token. Without `allow-same-origin` the frame gets an opaque origin,
- * and `postMessage` is the only channel back to this page.
+ * and messages are the only way back to this page.
  *
- * Data therefore reaches the page by message rather than by the page calling
- * the API itself, which is also why the backend's CSP can set
- * `connect-src 'none'`. That closes fetch, XHR, WebSocket and beacons, but not
- * every way out: the frame may still navigate itself to a URL carrying the
- * rows, and WebRTC is outside CSP. So the page must only ever be handed rows
- * its author could already read. Protected MCP values meet that bar only
+ * Data reaches the page by message rather than by the page calling the API
+ * itself, which is also why the backend's CSP can set `connect-src 'none'`.
+ * That closes fetch, XHR, WebSocket and beacons, but not every way out: the
+ * frame may still navigate itself to a URL carrying the rows, and WebRTC is
+ * outside CSP. So the page must only ever be handed rows its author could
+ * already read, or that a person approved for this exact document
+ * (`arabase/views/app` on the server). Protected MCP values meet that bar only
  * through an approval bound to the exact HTML (`artifact_boundary.py`); do not
- * widen this payload on the assumption that CSP contains it.
+ * widen what is sent on the assumption that CSP contains it.
+ *
+ * A frame that did navigate is still the same `contentWindow`, without our CSP.
+ * That is why everything goes through a port the document hands over once: the
+ * port dies with the document, and a second document is never given one.
  */
 export default {
   name: 'HtmlPageView',
-  components: { HtmlPageOnboarding },
+  components: {
+    HtmlPageOnboarding,
+    McpArtifactApprovalPanel,
+    PageAppApprovalPanel,
+  },
   props: {
     database: { type: Object, required: true },
     table: { type: Object, required: true },
@@ -71,6 +135,17 @@ export default {
     fields: { type: Array, required: true },
     readOnly: { type: Boolean, required: false, default: false },
     storePrefix: { type: String, required: false, default: '' },
+    // Shown on its own address, without Jadawel's menus.
+    fullScreen: { type: Boolean, required: false, default: false },
+  },
+  emits: ['refresh'],
+  data() {
+    return {
+      mounted: false,
+      kitScript: null,
+      stopped: false,
+      generation: 0,
+    }
   },
   computed: {
     storeKey() {
@@ -85,10 +160,67 @@ export default {
     rows() {
       return this.$store.getters[this.storeKey + 'getRows']
     },
+    isPublic() {
+      return !!this.$store.getters['page/view/public/getIsPublic']
+    },
+    /** Whether a person of the workspace is looking, not a public visitor. */
+    isWorkspace() {
+      return !this.isPublic && !this.readOnly
+    },
+    canUpdate() {
+      return this.$hasPermission(
+        'database.table.view.update',
+        this.view,
+        this.database.workspace.id
+      )
+    },
+    /** Whether the page has settings and there is a person to use them. */
+    isApp() {
+      return !!this.view.page_app?.enabled && this.isWorkspace
+    },
+    usesKit() {
+      return !!this.view.page_app?.kit
+    },
+    /** The page's settings; null while they load, false when that failed. */
+    app() {
+      if (
+        !this.isApp ||
+        this.$store.getters[this.storeKey + 'getAppViewId'] !== this.view.id
+      ) {
+        return null
+      }
+      return this.$store.getters[this.storeKey + 'getApp']
+    },
+    screens() {
+      return this.app?.runtime?.screens || []
+    },
+    pageRoute() {
+      return readPageRoute(this.$route?.query || {}, this.screens)
+    },
+    frameReady() {
+      return this.mounted && (!this.usesKit || this.kitScript !== null)
+    },
+    frameKey() {
+      return `${this.view.id}-${this.generation}`
+    },
     document() {
       return buildPageDocument(
         this.view.html,
-        this.view.content_security_policy
+        this.view.content_security_policy,
+        this.usesKit ? this.kitScript || '' : ''
+      )
+    },
+    direction() {
+      // `<html dir>` is the source of truth for direction in this fork — the
+      // arabase plugin sets it from the active locale, and ChartWidget reads it
+      // the same way. `$i18n.localeProperties` is undefined in the Options API
+      // here, so reading `.dir` off it silently pinned every page to `ltr`,
+      // Arabic ones included. `$i18n.locale` is still referenced so this
+      // recomputes when the language changes.
+      return (
+        (this.$i18n.locale && typeof document !== 'undefined'
+          ? document.documentElement.dir
+          : '') || 'ltr'
       )
     },
     visibleFields() {
@@ -117,17 +249,59 @@ export default {
           rowLimit: this.$store.getters[this.storeKey + 'getRowLimit'],
           truncated: this.$store.getters[this.storeKey + 'getTruncated'],
           locale: this.$i18n.locale,
-          // `<html dir>` is the source of truth for direction in this fork —
-          // the arabase plugin sets it from the active locale, and ChartWidget
-          // reads it the same way. `$i18n.localeProperties` is undefined in the
-          // Options API here, so reading `.dir` off it silently pinned every
-          // page to `ltr`, Arabic ones included. `$i18n.locale` is still
-          // referenced so this recomputes when the language changes.
-          dir:
-            (this.$i18n.locale && typeof document !== 'undefined'
-              ? document.documentElement.dir
-              : '') || 'ltr',
+          dir: this.direction,
         },
+      }
+    },
+    /**
+     * Whether the document in this window is not the one the server has now. It
+     * may only do again what it could after a reload.
+     */
+    isStale() {
+      return (
+        !!this.app &&
+        this.app.content_digest !== this.view.page_app?.content_digest
+      )
+    },
+    /** What this person may do through the page; null until that is known. */
+    accessKey() {
+      return this.app === null || !this.state
+        ? null
+        : JSON.stringify([
+            this.state.app.reason,
+            Object.entries(this.state.tables).map(([key, { can }]) => [
+              key,
+              can,
+            ]),
+          ])
+    },
+    /** What the page is told about itself, or null until that is known. */
+    state() {
+      if (this.isApp && this.app === null) {
+        return null
+      }
+      const runtime = this.app?.runtime
+      const usable = !!runtime && !this.isStale
+      let reason = this.isPublic ? 'public' : 'off'
+      if (this.isStale) {
+        reason = 'stale'
+      } else if (this.isApp) {
+        reason = runtime ? runtime.reason : 'offline'
+      }
+      return {
+        app: {
+          id: this.isPublic ? null : this.view.id,
+          name: this.view.name,
+          locale: this.$i18n.locale,
+          dir: this.direction,
+          user: runtime?.user || null,
+          canSave: usable && runtime.can_save,
+          reason,
+          reasonText: reason ? this.$t(`pageApp.reasons.${reason}`) : null,
+          screens: this.screens,
+          fullScreen: this.fullScreen,
+        },
+        tables: usable ? runtime.tables : {},
       }
     },
   },
@@ -135,23 +309,92 @@ export default {
     payload() {
       this.send()
     },
+    rows() {
+      // The feed was loaded again. After a save from this page that was already
+      // announced.
+      if (this.ownSaves > 0) {
+        return
+      }
+      this.sendChange({ table: null, reason: 'refresh' })
+    },
+    state() {
+      this.sendState()
+    },
+    accessKey(access, previous) {
+      // A page reads its rights when it starts. After an approval or a withdrawal
+      // it starts again, rather than keep showing what it could do before.
+      if (access !== null && previous !== null) {
+        this.reloadFrame()
+      }
+    },
+    pageRoute(route, previous) {
+      if (this.state && !isSamePageRoute(route, previous)) {
+        this.bridge?.send({ type: 'jadawel:route', payload: route })
+      }
+    },
+    document() {
+      this.reloadFrame()
+    },
+    usesKit: 'loadKit',
+    'view.id'() {
+      this.disconnect()
+      this.restart()
+      this.fetchApp()
+    },
+    'view.page_app.revision'() {
+      this.fetchApp()
+    },
+    // Also without a new revision: an edit can stop an approved page.
+    'view.page_app.content_digest'() {
+      this.fetchApp()
+    },
+    isApp() {
+      this.fetchApp()
+    },
+  },
+  created() {
+    // Not data: a port behind a reactive Proxy does not work, and none of these
+    // are ever rendered.
+    this.bridge = null
+    this.frameLoads = 0
+    this.leaves = []
+    this.screenChanges = []
+    this.ownSaves = 0
   },
   mounted() {
     window.addEventListener('message', this.onMessage)
     window.addEventListener('blur', this.onWindowBlur)
-    // The public page is server-rendered, so the frame is in the HTML the
-    // browser parses: it can finish loading — and post its `ready` — before Vue
-    // hydrates and the listener above exists. Waiting for `ready` or for `load`
-    // would then wait forever and the page would sit on its placeholders. So
-    // push once here too; the frame's own listener is installed by the time its
-    // document has loaded, and a duplicate delivery is harmless.
-    this.send()
+    this.mounted = true
+    this.loadKit()
+    this.fetchApp()
   },
   beforeUnmount() {
     window.removeEventListener('message', this.onMessage)
     window.removeEventListener('blur', this.onWindowBlur)
+    this.disconnect()
   },
   methods: {
+    async loadKit() {
+      if (!this.usesKit || this.kitScript !== null) {
+        return
+      }
+      try {
+        const { getPageKitScript } =
+          await import('@jadawel/modules/arabase/views/utils/pageKit')
+        this.kitScript = getPageKitScript()
+      } catch {
+        // The page still opens; one that needs the kit shows its own error.
+        this.kitScript = ''
+      }
+    },
+    async fetchApp() {
+      if (!this.isApp) {
+        return
+      }
+      await this.$store.dispatch(this.storeKey + 'fetchApp', {
+        viewId: this.view.id,
+      })
+    },
     /**
      * A click inside the frame stays in the frame's document, so the open
      * header popups (settings, share, the views list) never hear it and stay
@@ -184,6 +427,10 @@ export default {
       })
       return { id: row.id, order: row.order, values, raw }
     },
+    /**
+     * The one message accepted on the window: a fresh document handing over its
+     * port. Everything after that arrives on the port itself.
+     */
     onMessage(event) {
       const frame = this.$refs.frame
       // The frame's origin is opaque, so identity is established by comparing
@@ -191,52 +438,140 @@ export default {
       if (!frame || event.source !== frame.contentWindow) {
         return
       }
-
-      const message = event.data
-      if (!message || typeof message !== 'object') {
+      if (event.data?.type !== 'jadawel:ready' || event.ports?.length !== 1) {
         return
       }
-
-      if (message.type === 'jadawel:ready') {
-        this.send()
-      } else if (message.type === 'jadawel:height') {
-        this.applyHeight(message.height)
+      if (this.bridge) {
+        // Only the document we put there may connect. The runtime does so
+        // before any author code runs, so a second one is something else.
+        return
       }
+      this.bridge = createPageBridge({
+        port: event.ports[0],
+        runCall: this.runCall,
+        describeError: (error) => describePageError(error, this.$t),
+        onGo: this.goToScreen,
+        onHeight: this.applyHeight,
+      })
+      this.sendState()
+      this.send()
+    },
+    disconnect() {
+      this.bridge?.close()
+      this.bridge = null
+    },
+    /**
+     * A frame loads once, with the document we gave it. A second time means that
+     * document sent the frame somewhere else, which our policy cannot prevent.
+     * Its port is already dead; put our document back, or stop trying.
+     */
+    onFrameLoad() {
+      this.frameLoads += 1
+      if (this.frameLoads === 1) {
+        return
+      }
+      const now = Date.now()
+      this.leaves = this.leaves.filter((time) => now - time < LEAVE_PERIOD)
+      this.leaves.push(now)
+      if (this.leaves.length >= MAX_LEAVES) {
+        this.disconnect()
+        this.stopped = true
+      } else {
+        this.reloadFrame()
+      }
+    },
+    reloadFrame() {
+      this.disconnect()
+      this.frameLoads = 0
+      // A new element, so the next document can never be mistaken for this one.
+      this.generation += 1
+    },
+    restart() {
+      this.leaves = []
+      this.stopped = false
+      this.reloadFrame()
     },
     applyHeight(height) {
       const frame = this.$refs.frame
-      if (!frame || typeof height !== 'number' || !isFinite(height)) {
+      // An app fills the window and scrolls inside its frame.
+      if (this.isApp || !frame) {
+        return
+      }
+      if (typeof height !== 'number' || !isFinite(height)) {
         return
       }
       // Bounded: a page that reports a runaway height should not be able to
       // stretch the app's layout indefinitely.
       frame.style.height = `${Math.min(Math.max(height, 120), 20000)}px`
     },
-    /**
-     * Also bound to the frame's `load` event, which covers the case where the
-     * frame loaded before we started listening.
-     */
     send() {
-      const frame = this.$refs.frame
-      if (!frame || !frame.contentWindow) {
+      this.bridge?.send({ type: 'jadawel:data', payload: this.payload })
+    },
+    sendState() {
+      if (this.state) {
+        this.bridge?.send({
+          type: 'jadawel:state',
+          payload: { ...this.state, route: this.pageRoute },
+        })
+      }
+    },
+    sendChange(change) {
+      this.bridge?.send({ type: 'jadawel:change', payload: change })
+    },
+    async runCall(call) {
+      if (!this.isApp) {
+        const refused = new Error('This page has no app settings.')
+        refused.pageCode = this.isPublic ? 'not_allowed' : 'not_approved'
+        throw refused
+      }
+      const value = await runPageCall(
+        PageAppService(this.$client, this.view.page_app.content_digest),
+        this.view.id,
+        call
+      )
+      if (['create', 'update'].includes(call.method)) {
+        this.afterSave(call.table)
+      }
+      return value
+    },
+    /** Tells the page, and loads the feed again: it may show the saved row. */
+    async afterSave(table) {
+      this.sendChange({ table, reason: 'save' })
+      this.ownSaves += 1
+      try {
+        await this.$store.dispatch(this.storeKey + 'fetch', { view: this.view })
+        await this.$nextTick()
+      } catch {
+        // The row was saved; the feed catches up with the next refresh.
+      } finally {
+        this.ownSaves -= 1
+      }
+    },
+    /**
+     * The page may only change its own screen and params, never the rest of the
+     * address.
+     */
+    async goToScreen(screen, params) {
+      if (!this.screens.some((item) => item.key === screen)) {
         return
       }
-      frame.contentWindow.postMessage(
-        // Serialised to plain data first. `payload` is assembled from store
-        // state, so its objects are Vue reactive Proxies, and postMessage runs
-        // the structured clone algorithm, which throws DataCloneError on a
-        // Proxy. Posting it directly fails on every call — and because the
-        // failure is a throw rather than a rejected message, the page simply
-        // never receives anything. The feed is JSON from the API to begin with,
-        // so a round trip costs nothing and loses nothing.
-        {
-          type: 'jadawel:data',
-          payload: JSON.parse(JSON.stringify(this.payload)),
-        },
-        // The frame has an opaque origin, so '*' is the only target that can
-        // ever match. The payload is data this viewer can already see.
-        '*'
+      const target = { screen, params: normaliseParams(params) }
+      if (isSamePageRoute(target, this.pageRoute)) {
+        return
+      }
+      const now = Date.now()
+      this.screenChanges = this.screenChanges.filter(
+        (time) => now - time < SCREEN_CHANGE_PERIOD
       )
+      if (this.screenChanges.length >= MAX_SCREEN_CHANGES) {
+        return
+      }
+      this.screenChanges.push(now)
+      await this.$router.push({
+        query: writePageRoute(this.$route.query, target),
+      })
+      // Only the query changed, so no page finishes loading to end the bar.
+      this.$nuxt?.callHook('page:loading:end')
     },
   },
 }

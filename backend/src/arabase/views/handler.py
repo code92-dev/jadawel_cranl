@@ -4,7 +4,7 @@ from django.contrib.auth.models import AbstractUser
 
 from arabase.views.constants import MAX_REVISIONS
 from arabase.views.exceptions import HtmlPageViewRevisionDoesNotExist
-from arabase.views.models import HtmlPageView, HtmlPageViewRevision
+from arabase.views.models import HtmlPageView, HtmlPageViewRevision, PageApp
 
 
 class HtmlPageRevisionHandler:
@@ -34,6 +34,9 @@ class HtmlPageRevisionHandler:
             html_page_view=view,
             html=view.html,
             created_by=user if user and user.is_authenticated else None,
+            app_manifest=PageApp.objects.filter(view_id=view.id)
+            .values_list("requested_manifest", flat=True)
+            .first(),
         )
         self._trim(view)
         return revision

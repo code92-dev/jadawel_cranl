@@ -89,8 +89,102 @@ aesthetic choices, and getting them wrong makes a good design read badly:
   part of the table; say so rather than presenting a partial figure as the
   total.
 
-Two practical notes: the frame sizes itself to your content, so build for a
-width and let the height follow (or call `window.jadawel.setHeight(px)` if you
-would rather compute it). And the page is read-only — there is no way to write a
-row back from here, so if the user needs that, point them at a form view.
+One practical note: the frame sizes itself to your content, so build for a width
+and let the height follow (or call `window.jadawel.setHeight(px)` if you would
+rather compute it). An interactive app (below) is the exception: its frame fills
+the window and scrolls inside, so fixed bars, dialogs and `100vh` work.
+
+## Interactive apps: more tables, saving, screens
+
+A page is view-only until its settings (the *manifest*) ask for more and a
+person approves them in Jadawel. Without a manifest, everything above is all
+there is. With one, the page can read several tables of the same workspace, add
+and edit rows, and have screens with their own address.
+
+Send the manifest as `app` in `create_page_view` or `update_page_view`:
+
+```json
+{
+  "tables": [
+    { "key": "customers", "table_id": 12, "rights": ["read", "add", "edit"] },
+    { "key": "invoices", "table_id": 15, "fields": [101, 102], "rights": ["read"] }
+  ],
+  "screens": [
+    { "key": "home", "title": "Home" },
+    { "key": "invoices", "title": "Invoices" }
+  ],
+  "kit": true
+}
+```
+
+- **It is a request.** Nothing you send grants anything. A person opens the page
+  in Jadawel, reads "This app can read and add in Customers" and approves. Tell
+  the user to do that, and ask only for the tables, fields and rights the page
+  needs. Leaving a right out applies at once; asking for more waits again.
+- The `app` in the answers of get_page_view and update_page_view says what is
+  approved and whether a person still has to approve (`needs_approval`); a
+  request that cannot be stored comes back as `app_error`. `url` is the page's own
+  full-screen address for signed-in people: give it to the user.
+- If the HTML is changed by someone without all the approved rights, or an earlier
+  revision is restored, the tables stop until a person approves again.
+- Leave `fields` out for every field the table has when it is approved. A field
+  created later needs a new approval. `edit` needs `read`. There is no right to
+  delete.
+- Each person still has only their own access: the page can never do something
+  the person using it, or the person who approved it, may not do themselves.
+- On a public link the page is view-only and gets `onData` only. Build it so it
+  still makes sense then: check `jadawel.app.canSave` and `table.can`.
+
+```js
+await jadawel.ready
+jadawel.app       // { id, name, locale, dir, user: { name } | null, canSave,
+                  //   reason, reasonText, screens, fullScreen }
+const customers = jadawel.table('customers')
+customers.can     // { read, add, edit } for the person looking at the page
+customers.fields  // [{ id, name, type, order, primary, readOnly,
+                  //    options?, linkTable?, includeTime?, decimals? }]
+
+const { rows, count } = await customers.list({
+  search: 'riyadh',
+  filters: [{ field: 'Status', op: 'equal', value: 'Open' }],
+  sort: [{ field: 'Created', dir: 'desc' }],
+  page: 1,
+  size: 50,       // at most 200
+})
+const row = await customers.get(rows[0].id)
+const added = await customers.create({ Name: 'Noura', Status: 'Open' })
+const saved = await customers.update(row, { Status: 'Closed' })
+customers.onChange(() => reload())
+```
+
+- `count` is every matching row, not the length of `rows`. Totals over a page of
+  rows are partial: say so, or fetch every page.
+- `filters` must all match. `op` is one of equal, not_equal, contains,
+  higher_than, lower_than, empty, not_empty, link_row_has (value: a row id).
+  A field the page cannot see is refused like one that does not exist.
+- Values are written in the simple form: text, number or numeric string,
+  boolean, ISO date, the option's name or id for a select, row ids for a link,
+  `null` to clear. `file` fields arrive without an address and are read-only
+  here.
+- Rows are `{ id, order, version, values, raw }`. Pass the **row you read** to
+  `update`: its version is how Jadawel notices that somebody changed it.
+- Every failure rejects with an `Error` that has `code`, a `message` to show in
+  the user's language, and sometimes `fields` (messages per field) or
+  `current`. Codes: `not_allowed`, `conflict` (someone changed the row; nothing
+  was written; `current` is how it is now — show it and let the person choose),
+  `invalid`, `not_approved`, `rate_limited`, `offline`, `failed`.
+- Disable a save button while its call is running. A lost answer is asked for
+  again with the same request id, so a row is not added twice.
+
+Screens have an address, so Back works and a link opens the same screen:
+
+```js
+jadawel.go('invoices', { customer: 5 })   // only screens from the manifest
+jadawel.route                              // { screen: 'invoices', params: { customer: 5 } }
+jadawel.onRoute(({ screen, params }) => show(screen, params))
+```
+
+`onRoute` fires once with the current screen and then on every change; `screen`
+is the first one in the manifest when the address names none. Params are short
+strings and whole numbers, and they end up in the address: no personal data.
 """

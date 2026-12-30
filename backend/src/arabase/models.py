@@ -61,9 +61,13 @@ from arabase.views.models import (
     HtmlPageView,
     HtmlPageViewFieldOptions,
     HtmlPageViewRevision,
+    PageApp,
+    PageAppWrite,
 )
 
 __all__ = [
+    "PageApp",
+    "PageAppWrite",
     "SavedDashboard",
     "SavedDashboardSource",
     "BackupRun",

@@ -32,6 +32,7 @@ English, and correct to the last number.
 | `create_page_view` | a new page on a table; returns the same as `get_page_view` |
 | `write_page_view` | the whole document; the old one is kept as a revision |
 | `edit_page_view` | exact find/replace edits for small changes (a colour, a heading) |
+| `request_page_app` | ask that the page may read several tables and save rows, and name its screens (section 3b) |
 | `list_page_view_revisions`, `restore_page_view_revision` | undo |
 
 Writes return `warnings`: misspelt field names, blocked network calls,
@@ -56,8 +57,39 @@ own `view_id`: the page then receives only those rows, in that order.
   fonts or remote images. Inline all CSS and JS, draw charts and icons with
   inline SVG, use system fonts. Photos from file fields do not load either:
   use initials avatars.
-- The frame grows with `<body>`'s height by itself. Read-only: a page cannot
-  change rows; point the user at a form view for that.
+- The frame grows with `<body>`'s height by itself. Without the request of
+  section 3b a page is read-only: it cannot change rows.
+
+## 3b. Pages that save
+
+Only when the user wants to add or change rows from the page, or to use several
+tables in it. Call `request_page_app(view_id, app)`:
+
+```json
+{ "tables": [{ "key": "customers", "table_id": 12, "rights": ["read", "add", "edit"] }],
+  "screens": [{ "key": "home", "title": "الرئيسية" }], "kit": true }
+```
+
+- **You can only ask.** Tell the user to open the page and press مراجعة (Review),
+  then موافقة (Approve). Until then it is view-only. Ask for no more tables, fields
+  or rights than the page uses. There is no right to delete rows.
+- In the page: `await jadawel.ready`, then `const t = jadawel.table('customers')`
+  with `t.list({ search, filters: [{ field, op, value }], sort: [{ field, dir }],
+  page, size })` → `{ rows, count }`, `t.get(id)`, `t.create(values)`,
+  `t.update(row, values)` (pass the row you read), `t.can`, `t.fields`,
+  `t.onChange(cb)`. `count` is every matching row; `rows` is one page of them.
+- Filter `op`: equal, not_equal, contains, higher_than, lower_than, empty,
+  not_empty, link_row_has.
+- A failed call rejects with `{ code, message, fields?, current? }`: show `message`
+  as it is. `conflict` means someone else changed the row and nothing was saved;
+  show `current` and let the person choose.
+- Screens: `jadawel.go('invoices', { customer: 5 })`, `jadawel.onRoute(cb)`. Params
+  end up in the address: no personal data.
+- Hide saving when `jadawel.app.canSave` or `t.can` says no: a public link is always
+  view-only and gets only `onData`.
+- With `"kit": true` ready-made components are in `jadawel.ui`; `get_page_view` then
+  returns `kit_guide`.
+- `url` in the results is the page's own full-screen address for signed-in people.
 
 ## 4. The data
 

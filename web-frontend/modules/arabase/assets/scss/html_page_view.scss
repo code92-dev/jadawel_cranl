@@ -23,6 +23,112 @@
   background-color: #fff;
 }
 
+// An interactive page fills the window and scrolls inside its frame, so its own
+// fixed bars, dialogs and viewport units work.
+.html-page-view--app {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  .html-page-view__frame {
+    flex: 1 1 0;
+    min-block-size: 0;
+  }
+}
+
+.page-app-screen {
+  display: flex;
+  flex-direction: column;
+  block-size: 100dvh;
+}
+
+.page-app-screen__page {
+  flex: 1 1 0;
+  min-block-size: 0;
+}
+
+.page-app-screen__notice {
+  margin: 0;
+  padding-block: 8px;
+  padding-inline: 16px;
+  background-color: $palette-yellow-50;
+  color: $palette-neutral-800;
+  font-size: 13px;
+}
+
+.page-app-screen__link {
+  text-decoration: underline;
+}
+
+.page-app-approval {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block: 6px;
+  padding-inline: 12px;
+  border-block-end: 1px solid $palette-neutral-200;
+  background-color: $palette-yellow-50;
+  color: $palette-neutral-800;
+  font-size: 12px;
+}
+
+.page-app-approval__icon {
+  color: $palette-yellow-800;
+  font-size: 16px;
+}
+
+.page-app-approval__text {
+  flex: 1 1 200px;
+}
+
+.page-app-approval__status {
+  color: $palette-neutral-700;
+}
+
+.page-app-approval__tables {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.page-app-approval__table {
+  padding-block: 12px;
+  border-block-end: 1px solid $palette-neutral-200;
+
+  p {
+    margin-block: 0 4px;
+  }
+}
+
+.page-app-approval__sentence {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.page-app-approval__fields,
+.page-app-approval__note {
+  color: $palette-neutral-700;
+  overflow-wrap: anywhere;
+}
+
+.page-app-approval__new {
+  color: $palette-yellow-800;
+  overflow-wrap: anywhere;
+}
+
+.page-app-approval__missing {
+  color: $palette-red-700;
+}
+
+.page-app-approval__actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 16px;
+}
+
 .html-page-view__state {
   display: flex;
   flex-direction: column;

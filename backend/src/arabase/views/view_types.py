@@ -3,6 +3,7 @@ from zipfile import ZipFile
 
 from django.core.files.storage import Storage
 from django.urls import include, path
+from django.utils import timezone
 
 from rest_framework import serializers
 
@@ -11,7 +12,7 @@ from arabase.api.html_page.serializers import HtmlPageViewFieldOptionsSerializer
 from arabase.views.constants import MAX_HTML_LENGTH, MAX_ROW_LIMIT
 from arabase.views.csp import build_page_csp
 from arabase.views.exceptions import HtmlPageTooLarge
-from arabase.views.models import HtmlPageView, HtmlPageViewFieldOptions
+from arabase.views.models import HtmlPageView, HtmlPageViewFieldOptions, PageApp
 from jadawel.contrib.database.table.models import Table
 from jadawel.contrib.database.views.models import View
 from jadawel.contrib.database.views.registries import ViewType
@@ -37,6 +38,33 @@ class ContentSecurityPolicyField(serializers.Field):
         return build_page_csp(value.allow_external_resources)
 
 
+class PageAppField(serializers.Field):
+    """Whether the page is interactive, and which version of it this is.
+
+    Nothing here is a right: those are asked for per person, from
+    ``/api/arabase/pages/<id>/app/``. A public link gets the same few values and
+    can do nothing with them.
+    """
+
+    def __init__(self, **kwargs):
+        kwargs["source"] = "*"
+        kwargs["read_only"] = True
+        super().__init__(**kwargs)
+
+    def to_representation(self, value):
+        from arabase.views.app.access import view_digest
+
+        page_app = PageApp.objects.filter(view_id=value.id).first()
+        if page_app is None:
+            return None
+        return {
+            "enabled": True,
+            "kit": page_app.requested_manifest["kit"],
+            "revision": page_app.revision,
+            "content_digest": view_digest(value),
+        }
+
+
 class HtmlPageViewType(ViewType):
     """A view rendered from an author-supplied HTML document.
 
@@ -58,6 +86,7 @@ class HtmlPageViewType(ViewType):
         "allow_external_resources",
         "row_limit",
         "content_security_policy",
+        "page_app",
     ]
     serializer_field_overrides = {
         "content_security_policy": ContentSecurityPolicyField(
@@ -65,6 +94,12 @@ class HtmlPageViewType(ViewType):
                 "The Content-Security-Policy the client must apply to the iframe "
                 "that renders this page. Computed by the server; a client that "
                 "ignores it is rendering untrusted HTML unprotected."
+            ),
+        ),
+        "page_app": PageAppField(
+            help_text=(
+                "Set when the page is interactive: whether it uses the kit, and the "
+                "revision and digest that tell a client its copy is out of date."
             ),
         ),
     }
@@ -101,8 +136,14 @@ class HtmlPageViewType(ViewType):
         with artifact_rest_boundary():
             page_runtime_access(view, audience="public", user=user)
 
-    def handle_view_update(self, values: dict, view: HtmlPageView, user):
-        """Return a safe pending result for direct REST source edits."""
+    def handle_view_update(
+        self, values: dict, view: HtmlPageView, user, restoring: bool = False
+    ):
+        """Return a safe pending result for direct REST source edits.
+
+        :param restoring: An older version is put back. That never carries an
+            interactive page's approval over.
+        """
 
         from arabase.mcp.protection.artifact_boundary import artifact_rest_boundary
         from arabase.mcp.protection.artifact_commands import (
@@ -111,7 +152,14 @@ class HtmlPageViewType(ViewType):
 
         # Core PATCH runs this hook inside a transaction, so the 423 rolls it back.
         with artifact_rest_boundary():
-            return human_page_update_as_artifact(user=user, view=view, values=values)
+            pending = human_page_update_as_artifact(
+                user=user, view=view, values=values, restoring=restoring
+            )
+        if pending is None and not restoring:
+            from arabase.views.app.handler import PageAppHandler
+
+            PageAppHandler().carry_approval(user, view, values)
+        return pending
 
     def get_api_urls(self):
         from arabase.api.html_page import urls as api_urls
@@ -166,6 +214,13 @@ class HtmlPageViewType(ViewType):
             }
             for field_option in html_page.get_field_options()
         ]
+        # What the page asks for, never what it was allowed: a copy is another
+        # page, and somebody has to approve it there.
+        serialized["page_app"] = (
+            PageApp.objects.filter(view_id=html_page.id)
+            .values_list("requested_manifest", flat=True)
+            .first()
+        )
 
         return serialized
 
@@ -181,6 +236,7 @@ class HtmlPageViewType(ViewType):
     ) -> Optional[View]:
         serialized_copy = serialized_values.copy()
         field_options = serialized_copy.pop("field_options", [])
+        app_manifest = serialized_copy.pop("page_app", None)
 
         html_page_view = super().import_serialized(
             table,
@@ -206,7 +262,52 @@ class HtmlPageViewType(ViewType):
                 )
                 mapping[field_option_id] = field_option_object.id
 
+            if app_manifest:
+                self._import_page_app(html_page_view, app_manifest, id_mapping)
+
         return html_page_view
+
+    def _import_page_app(
+        self, view: HtmlPageView, manifest: dict, id_mapping: Dict[str, Any]
+    ) -> None:
+        """Ask again in the copy, for the copied tables and fields.
+
+        An id that was not copied is dropped rather than kept: in another workspace
+        the same number is somebody else's table.
+        """
+
+        from arabase.views.app.exceptions import InvalidPageAppManifest
+        from arabase.views.app.manifest import clean_manifest
+
+        table_ids = id_mapping.get("database_tables")
+        field_ids = id_mapping["database_fields"]
+        try:
+            manifest = clean_manifest(manifest)
+        except InvalidPageAppManifest:
+            return
+        tables = []
+        for entry in manifest["tables"]:
+            if table_ids is not None:
+                # Without this mapping only the view was copied, inside its table.
+                if entry["table_id"] not in table_ids:
+                    continue
+                entry = {**entry, "table_id": table_ids[entry["table_id"]]}
+                if entry["fields"] is not None:
+                    fields = [
+                        field_ids[field_id]
+                        for field_id in entry["fields"]
+                        if field_id in field_ids
+                    ]
+                    if not fields:
+                        continue
+                    entry["fields"] = sorted(fields)
+            tables.append(entry)
+        PageApp.objects.create(
+            view=view,
+            requested_manifest={**manifest, "tables": tables},
+            requested_at=timezone.now(),
+            requested_via="copy",
+        )
 
     def export_prepared_values(self, view: HtmlPageView) -> Dict[str, Any]:
         values = super().export_prepared_values(view)

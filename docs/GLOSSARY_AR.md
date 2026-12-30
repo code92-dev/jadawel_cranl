@@ -193,6 +193,8 @@ Sanad's tool labels and skills repeat them.
 | Model (AI) | النموذج | The generative AI model; keep the provider/model token (e.g. `openai/gpt-5`) in Latin script. |
 | Approve (an action) | الموافقة / وافق | Confirming a destructive action Sanad asked to run. The approval buttons name the action itself: حذف / إبقاء (Delete / Keep) for a deletion, نشر / ليس الآن (Publish / Not now) for publishing a workflow. |
 | Decline | رفض | |
+| Permissions (of a page) | الصلاحيات | What an interactive page may do. Approve is موافقة, Withdraw approval is سحب الموافقة, Review is مراجعة. |
+| Full screen | ملء الشاشة | A page on its own address, without Jadawel's menus. |
 | Instance administrator | مسؤول الخادم | pl. مسؤولو الخادم (مسؤولي الخادم after a preposition). Staff users: they manage AI provider keys and decide who else may use Sanad (see Feature access). |
 | Ask Sanad | الاستعانة بسند | Button that hands a task to Sanad; verbal noun, like الاستعانة بمهارة. |
 | Beta | بيتا | Badge on features still being introduced; matches the existing app-type badge. |

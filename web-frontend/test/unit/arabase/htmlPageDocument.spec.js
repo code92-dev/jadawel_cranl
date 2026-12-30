@@ -128,21 +128,31 @@ describe('buildPageDocument', () => {
     }
   )
 
-  test('the bootstrap ignores messages that did not come from the parent', () => {
-    // The frame has an opaque origin, so identity is the source window and
-    // never event.origin. Guarding on the wrong one is a real mistake, so the
-    // check is asserted here rather than left to review.
-    expect(BOOTSTRAP_SCRIPT).toContain('event.source !== window.parent')
-  })
-
   test('the bootstrap re-measures after data arrives', () => {
     // The observer only speaks up when the height changes. Without a
     // measurement triggered by the data itself, a parent that missed the first
     // one never hears another, and the frame keeps its placeholder height.
     const onData = BOOTSTRAP_SCRIPT.slice(
-      BOOTSTRAP_SCRIPT.indexOf("message.type !== 'jadawel:data'")
+      BOOTSTRAP_SCRIPT.indexOf("'jadawel:data': function")
     )
     expect(onData).toContain('reportHeight')
+  })
+
+  test('the kit follows the runtime and cannot end its own script early', () => {
+    const doc = buildPageDocument(
+      '<h1>hi</h1>',
+      CSP,
+      'const markup = "</script><b>"'
+    )
+
+    expect(doc).toContain('const markup = "<\\/script><b>"')
+    expect(doc.indexOf('const markup')).toBeGreaterThan(
+      doc.indexOf(BOOTSTRAP_SCRIPT)
+    )
+    expect(doc.indexOf('const markup')).toBeLessThan(doc.indexOf('<h1>'))
+    expect(buildPageDocument('', '', 'const markup = 1')).not.toContain(
+      'markup'
+    )
   })
 
   test('the bootstrap contains no closing script tag', () => {

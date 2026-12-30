@@ -67,6 +67,7 @@ class CreatePageViewMcpTool(MCPTool):
             endpoint=endpoint,
             protected_field_ids=args.protected_field_ids,
             audience=args.audience,
+            app=args.app,
         )
 
 
@@ -92,6 +93,7 @@ class UpdatePageViewMcpTool(MCPTool):
             endpoint=endpoint,
             protected_field_ids=args.protected_field_ids,
             audience=args.audience,
+            app=args.app,
         )
 
 
