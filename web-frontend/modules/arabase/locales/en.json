@@ -401,6 +401,11 @@
     "mcpSetup": "Set up MCP",
     "copy": "Copy"
   },
+  "htmlPageStarter": {
+    "title": "Start from a ready app",
+    "hint": "An app for customers and invoices, with screens to add and edit. It creates two tables with sample data in this database, and you can change everything later.",
+    "button": "Create the app"
+  },
   "htmlPageViewHeader": {
     "refresh": "Refresh",
     "source": "Source",

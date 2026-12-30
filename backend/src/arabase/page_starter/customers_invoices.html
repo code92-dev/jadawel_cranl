@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>العملاء والفواتير</title>
+</head>
+<body>
+<div id="app"></div>
+<!-- The names this app looks for in the tables. If you rename a field, a status
+     or a table column in Jadawel, change it here too. -->
+<script type="application/json" id="names">
+{
+  "customer": {
+    "name": "الاسم", "phone": "الجوال", "email": "البريد الإلكتروني",
+    "city": "المدينة", "notes": "ملاحظات"
+  },
+  "invoice": {
+    "number": "رقم الفاتورة", "customer": "العميل", "issued": "تاريخ الإصدار",
+    "due": "تاريخ الاستحقاق", "amount": "المبلغ", "status": "الحالة",
+    "notes": "ملاحظات"
+  },
+  "status": { "draft": "مسودة", "sent": "مُرسلة", "paid": "مدفوعة" }
+}
+</script>
+<script>
+const {
+  h, render, useState, useTable, useRows, useRow, sum, go, today, tr, fmt,
+  AppShell, Screen, Table, Form, Details, Dialog, Card, Grid, Stats, StatCard,
+  Chart, Badge, Button, Notice, EmptyState, ErrorNotice, Loading,
+} = jadawel.ui
+const names = JSON.parse(document.getElementById('names').textContent)
+const C = names.customer
+const I = names.invoice
+const S = names.status
+
+// ---- shared pieces ---------------------------------------------------------
+const statusOf = (row) => (row.values[I.status] || {}).value
+const isOverdue = (row) =>
+  statusOf(row) === S.sent && row.values[I.due] && row.values[I.due] < today()
+const amount = (rows) => sum(rows, I.amount)
+const owed = (rows) => rows.filter((row) => statusOf(row) === S.sent)
+
+const statusColumn = {
+  field: I.status,
+  render: (value, row) =>
+    isOverdue(row)
+      ? h(Badge, { color: 'red' }, tr('متأخرة', 'Overdue'))
+      : value && h(Badge, { option: value }),
+}
+const amountColumn = { field: I.amount, render: (value) => fmt.money(value) }
+
+/** Totals must not pass for complete when the table has more rows. */
+const Partial = ({ rows, count, complete, loading }) =>
+  !loading && !complete
+    ? h(Notice, { tone: 'warning' }, tr(
+        `المبالغ محسوبة من أول ${fmt.number(rows.length)} فاتورة من أصل ${fmt.number(count)}.`,
+        `Amounts cover the first ${fmt.number(rows.length)} of ${fmt.number(count)} invoices.`))
+    : null
+
+const CustomerDialog = ({ row, onClose, onSaved }) =>
+  h(Dialog, { title: row ? tr('تعديل العميل', 'Edit customer') : tr('عميل جديد', 'New customer'), onClose },
+    h(Form, {
+      table: useTable('customers'),
+      row,
+      fields: [
+        { field: C.name, required: true, full: true },
+        C.phone, C.email, C.city,
+        { field: C.notes, full: true },
+      ],
+      onSaved: (saved) => { onClose(); if (onSaved) onSaved(saved) },
+      onCancel: onClose,
+    }))
+
+const InvoiceDialog = ({ row, customer, onClose }) => {
+  const table = useTable('invoices')
+  // The next number after the highest one.
+  const last = useRows(table, { sort: [{ field: I.number, dir: 'desc' }], size: 1 })
+  const [, prefix, digits] =
+    /^(.*?)(\d+)$/.exec(last.rows[0] ? last.rows[0].values[I.number] : '') || ['', 'INV-', '0000']
+  const next = prefix + String(Number(digits) + 1).padStart(digits.length, '0')
+  return h(Dialog, { title: row ? tr('تعديل الفاتورة', 'Edit invoice') : tr('فاتورة جديدة', 'New invoice'), onClose },
+    !row && last.loading && !last.rows.length
+      ? h(Loading)
+      : h(Form, {
+          table,
+          row,
+          values: {
+            [I.number]: next,
+            [I.customer]: customer && [{ id: customer.id, value: customer.values[C.name] }],
+            [I.issued]: today(),
+            [I.due]: today(30),
+            [I.status]: S.draft,
+          },
+          fields: [
+            { field: I.customer, required: true, single: true, full: true },
+            { field: I.number, required: true },
+            { field: I.amount, required: true, decimals: 2, hint: tr('بالريال السعودي', 'In Saudi riyals') },
+            { field: I.issued, required: true },
+            { field: I.due, required: true },
+            { field: I.status, required: true },
+            { field: I.notes, full: true },
+          ],
+          validate: (values) => ({
+            ...(values[I.due] < values[I.issued] && {
+              [I.due]: tr('الاستحقاق لا يسبق الإصدار.', 'The due date cannot be before the issue date.') }),
+            ...(Number(values[I.amount]) <= 0 && {
+              [I.amount]: tr('اكتب مبلغًا أكبر من صفر.', 'Enter an amount above zero.') }),
+          }),
+          onSaved: onClose,
+          onCancel: onClose,
+        }))
+}
+
+// ---- home ------------------------------------------------------------------
+const Home = () => {
+  const table = useTable('invoices')
+  const all = useRows(table, { all: true, sort: [{ field: I.issued, dir: 'desc' }] })
+  const customers = useRows(useTable('customers'), { size: 1 })
+  const [editing, setEditing] = useState(null)
+  const { rows, loading, error, reload } = all
+  if (error && !rows.length) return h(ErrorNotice, { error, onRetry: reload })
+
+  const ready = !loading || rows.length > 0
+  const figure = (value) => (ready ? value : undefined)
+  const late = rows.filter(isOverdue)
+  const months = Array.from({ length: 6 }, (_, back) => {
+    const [y, m] = today().split('-').map(Number)
+    const at = new Date(Date.UTC(y, m - 6 + back, 1))
+    return at.toISOString().slice(0, 7)
+  })
+  const billed = rows.filter((row) => statusOf(row) !== S.draft)
+  const add = h(Button, { kind: 'primary', icon: 'plus', onClick: () => setEditing({}) }, tr('فاتورة جديدة', 'New invoice'))
+
+  return h(Screen, { title: tr('الرئيسية', 'Home'), subtitle: fmt.date(today()), actions: table.can.add && add },
+    h(Partial, all),
+    h(Stats, null,
+      h(StatCard, {
+        label: tr('بانتظار السداد', 'Awaiting payment'), loading,
+        value: figure(fmt.money(amount(owed(rows)))),
+        hint: figure(tr(`الفواتير: ${owed(rows).length}`, `Invoices: ${owed(rows).length}`)),
+        onClick: () => go('invoices', { show: 'sent' }),
+      }),
+      h(StatCard, {
+        label: tr('متأخرة عن السداد', 'Overdue'), loading,
+        tone: late.length ? 'danger' : undefined,
+        value: figure(fmt.money(amount(late))),
+        hint: figure(tr(`الفواتير: ${late.length}`, `Invoices: ${late.length}`)),
+        onClick: () => go('invoices', { show: 'overdue' }),
+      }),
+      h(StatCard, {
+        label: tr('مدفوعة', 'Paid'), loading, tone: 'good',
+        value: figure(fmt.money(amount(rows.filter((row) => statusOf(row) === S.paid)))),
+        hint: tr('كل الفواتير المدفوعة', 'All paid invoices'),
+      }),
+      h(StatCard, {
+        label: tr('العملاء', 'Customers'), loading: customers.loading, error: customers.error,
+        value: customers.loading ? undefined : fmt.number(customers.count),
+        hint: tr('عرض القائمة', 'See the list'),
+        onClick: () => go('customers'),
+      })),
+    h(Grid, { min: 340 },
+      h(Card, { title: tr('الفواتير الصادرة في آخر 6 أشهر', 'Invoiced in the last 6 months') },
+        ready
+          ? h(Chart, {
+              type: 'bar',
+              label: tr('المبلغ حسب شهر الإصدار', 'Amount by issue month'),
+              format: (value) => fmt.money(value),
+              data: months.map((month) => ({
+                label: fmt.month(month, true),
+                value: amount(billed.filter((row) => (row.values[I.issued] || '').startsWith(month))),
+              })),
+            })
+          : h(Loading)),
+      h(Card, {
+        title: tr('أحدث الفواتير', 'Latest invoices'), flush: true,
+        actions: h(Button, { small: true, kind: 'ghost', onClick: () => go('invoices') }, tr('كل الفواتير', 'All invoices')),
+      },
+        h(Table, {
+          table, label: tr('أحدث الفواتير', 'Latest invoices'),
+          search: false, pageSize: 5, paging: false,
+          sort: [{ field: I.issued, dir: 'desc' }],
+          columns: [
+            { field: I.customer, sortable: false },
+            { ...amountColumn, sortable: false },
+            { ...statusColumn, sortable: false },
+          ],
+          onRowClick: (row) => setEditing({ row }),
+        }))),
+    editing && h(InvoiceDialog, { ...editing, onClose: () => setEditing(null) }))
+}
+
+// ---- customers -------------------------------------------------------------
+const Customers = () => {
+  const table = useTable('customers')
+  const [adding, setAdding] = useState(false)
+  const add = h(Button, { kind: 'primary', icon: 'plus', onClick: () => setAdding(true) }, tr('عميل جديد', 'New customer'))
+  return h(Screen, { title: tr('العملاء', 'Customers'), actions: table.can.add && add },
+    h(Table, {
+      table, label: tr('العملاء', 'Customers'),
+      search: tr('ابحث بالاسم أو الجوال', 'Search by name or phone'),
+      columns: [C.name, C.city, C.phone, { field: C.email, phone: false }],
+      filters: [{ field: C.city, tabs: true }],
+      sort: [{ field: C.name, dir: 'asc' }],
+      onRowClick: (row) => go('customer', { id: row.id }),
+      empty: h(EmptyState, {
+        icon: 'users', title: tr('أضف أول عميل', 'Add your first customer'),
+        text: tr('ستجد فواتير كل عميل في صفحته.', 'Each customer’s invoices are on their page.'),
+        action: table.can.add && add,
+      }),
+    }),
+    adding && h(CustomerDialog, {
+      onClose: () => setAdding(false),
+      onSaved: (row) => go('customer', { id: row.id }),
+    }))
+}
+
+const Customer = ({ params }) => {
+  const customers = useTable('customers')
+  const invoices = useTable('invoices')
+  const { row, loading, error, reload } = useRow(customers, params.id)
+  const theirs = [{ field: I.customer, op: 'link_row_has', value: Number(params.id) }]
+  const all = useRows(invoices, { all: true, filters: theirs })
+  const [open, setOpen] = useState(null)
+  const back = () => go('customers')
+
+  if (error) {
+    return h(Screen, { title: tr('العميل', 'Customer'), back }, h(ErrorNotice, { error, onRetry: reload }))
+  }
+  if (!row) return h(Screen, { title: tr('العميل', 'Customer'), back }, h(Loading))
+  const figure = (rows) => (all.loading && !all.rows.length ? undefined : fmt.money(amount(rows)))
+  const drafts = all.rows.filter((r) => statusOf(r) === S.draft).length
+  return h(Screen, {
+      title: row.values[C.name], back,
+      actions: customers.can.edit &&
+        h(Button, { icon: 'edit', onClick: () => setOpen({ edit: true }) }, tr('تعديل', 'Edit')),
+    },
+    h(Partial, all),
+    h(Stats, null,
+      h(StatCard, { label: tr('إجمالي الفواتير', 'Total invoiced'), loading: all.loading, error: all.error,
+        value: figure(all.rows.filter((r) => statusOf(r) !== S.draft)),
+        hint: drafts ? tr(`مسودات لم تُحسب: ${drafts}`, `Drafts not counted: ${drafts}`) : undefined }),
+      h(StatCard, { label: tr('بانتظار السداد', 'Awaiting payment'), loading: all.loading, error: all.error,
+        value: figure(owed(all.rows)) }),
+      h(StatCard, { label: tr('متأخرة عن السداد', 'Overdue'), loading: all.loading, error: all.error,
+        tone: all.rows.some(isOverdue) ? 'danger' : undefined, value: figure(all.rows.filter(isOverdue)) })),
+    h(Card, { title: tr('بيانات التواصل', 'Contact details') },
+      h(Details, { table: customers, row, fields: [C.phone, C.email, C.city, { field: C.notes, full: true }] })),
+    h(Card, {
+      title: tr('الفواتير', 'Invoices'), flush: true,
+      actions: invoices.can.add &&
+        h(Button, { small: true, icon: 'plus', onClick: () => setOpen({ invoice: true }) }, tr('فاتورة جديدة', 'New invoice')),
+    },
+      h(Table, {
+        table: invoices, search: false, where: theirs, label: tr('فواتير العميل', 'Customer invoices'),
+        columns: [I.number, I.issued, I.due, amountColumn, statusColumn],
+        sort: [{ field: I.issued, dir: 'desc' }],
+        onRowClick: (invoice) => setOpen({ invoice: true, row: invoice }),
+        empty: h(EmptyState, { icon: 'receipt', title: tr('لا فواتير لهذا العميل بعد', 'No invoices for this customer yet') }),
+      })),
+    open && open.edit && h(CustomerDialog, { row, onClose: () => setOpen(null) }),
+    open && open.invoice && h(InvoiceDialog, { row: open.row, customer: row, onClose: () => setOpen(null) }))
+}
+
+// ---- invoices --------------------------------------------------------------
+const Invoices = ({ params }) => {
+  const table = useTable('invoices')
+  const [editing, setEditing] = useState(null)
+  const [query, setQuery] = useState({})
+  // What the list shows is what the figures add up.
+  const all = useRows(table, { all: true, ...query })
+  const figure = (rows) => (all.loading && !all.rows.length ? undefined : fmt.money(amount(rows)))
+
+  const sent = { field: I.status, op: 'equal', value: S.sent }
+  const views = {
+    sent: { title: tr('بانتظار السداد', 'Awaiting payment'), where: [sent] },
+    overdue: {
+      title: tr('متأخرة عن السداد', 'Overdue'),
+      where: [sent, { field: I.due, op: 'lower_than', value: today() }],
+    },
+  }
+  const view = views[params.show]
+  const add = h(Button, { kind: 'primary', icon: 'plus', onClick: () => setEditing({}) }, tr('فاتورة جديدة', 'New invoice'))
+  return h(Screen, {
+      title: tr('الفواتير', 'Invoices'), subtitle: view && view.title,
+      back: view && (() => go('invoices')),
+      actions: table.can.add && add,
+    },
+    h(Partial, all),
+    h(Stats, null,
+      h(StatCard, { label: tr('عدد الفواتير', 'Invoices'), loading: all.loading, error: all.error,
+        value: all.loading && !all.rows.length ? undefined : fmt.number(all.count) }),
+      h(StatCard, { label: tr('الإجمالي', 'Total'), loading: all.loading, error: all.error, value: figure(all.rows) }),
+      h(StatCard, { label: tr('بانتظار السداد', 'Awaiting payment'), loading: all.loading, error: all.error,
+        value: figure(owed(all.rows)) })),
+    h(Table, {
+      table, label: tr('الفواتير', 'Invoices'),
+      search: tr('ابحث برقم الفاتورة', 'Search by invoice number'),
+      where: view ? view.where : [],
+      filters: view ? [I.customer] : [I.status, I.customer, I.issued],
+      sort: [{ field: I.issued, dir: 'desc' }],
+      columns: [I.number, I.customer, I.issued, I.due, amountColumn, statusColumn],
+      onRowClick: (row) => setEditing({ row }),
+      onQueryChange: setQuery,
+      empty: h(EmptyState, {
+        icon: 'receipt', title: tr('لا فواتير هنا', 'No invoices here'), action: !view && table.can.add && add,
+      }),
+    }),
+    editing && h(InvoiceDialog, { ...editing, onClose: () => setEditing(null) }))
+}
+
+const App = () =>
+  h(AppShell, {
+    title: tr('العملاء والفواتير', 'Customers and invoices'),
+    screens: [
+      { key: 'home', title: tr('الرئيسية', 'Home'), icon: 'home', view: Home },
+      { key: 'customers', title: tr('العملاء', 'Customers'), icon: 'users', view: Customers },
+      { key: 'customer', title: tr('العميل', 'Customer'), nav: false, parent: 'customers', view: Customer },
+      { key: 'invoices', title: tr('الفواتير', 'Invoices'), icon: 'receipt', view: Invoices },
+    ],
+  })
+
+render(h(App))
+</script>
+</body>
+</html>

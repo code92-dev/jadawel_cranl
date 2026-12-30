@@ -337,6 +337,34 @@ the page's own (`HtmlPageViewHeader.vue`); Share is core's `ShareViewLink`. Two 
   focus to the frame and replays that as a click on the frame element, which
   closes whatever popup is open.
 
+## The kit (`jadawel.ui`)
+
+An interactive page can ask for a component kit (`"kit": true` in its settings).
+`getPageKitScript()` in `views/utils/pageKit.js` joins the files of `views/kit/`
+and Preact (MIT, vendored in `views/kit/vendor/`) into one script that is put in
+the page's `<head>` after the runtime. It is about 110 KB of text, loaded only for
+pages that use it and not counted in the page's 512 KB.
+
+- Each file in `views/kit/` is the body of a function with one parameter, `kit`.
+  It is read as text, so it cannot import anything, and its comments must stand
+  on their own lines (they are dropped).
+- The kit's words are in `texts.js`, not in the locale files: the sealed frame
+  cannot reach the app's messages. A test keeps the two languages in step.
+- There is no `<form>` anywhere. The frame has no `allow-forms`, and then a browser
+  never fires `submit`, without an error a person would see.
+- `test/unit/arabase/kit/mockJadawel.js` stands in for the runtime in tests.
+- The guide an assistant reads is `mcp/page/kit_guide.py`; a test runs its example.
+
+### The first app
+
+An empty page offers "Start from a ready app" to whoever may create tables.
+`POST /api/arabase/pages/<id>/starter/` makes the Customers and Invoices tables
+with sample rows, in the language of the person's screen, writes
+`backend/src/arabase/page_starter/customers_invoices.html` into the page and *asks*
+for its rights. Nothing works until a person approves that on the page. The app
+finds its fields by the names in the JSON block at its top: rename a field in
+Jadawel and change it there too.
+
 ## Where things live
 
 | | |
