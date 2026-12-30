@@ -59,6 +59,11 @@ describe('test url utils', () => {
       ['sftp://example.com/file.txt', 'sftp://example.com/file.txt'],
       ['mailto:a@b.com', 'mailto:a@b.com'],
       ['//cdn.example.com/lib.js', 'https://cdn.example.com/lib.js'],
+      ['slack://channel?id=1', 'slack://channel?id=1'],
+      ['whatsapp://send?text=a', 'whatsapp://send?text=a'],
+      ['git+ssh://example.com/item', 'git+ssh://example.com/item'],
+      ['example.com:8080/path', 'https://example.com:8080/path'],
+      ['localhost:3000', 'https://localhost:3000'],
     ])('keeps %j usable', (input, expected) => {
       expect(ensureUrlProtocol(input)).toBe(expected)
     })
@@ -70,6 +75,13 @@ describe('test url utils', () => {
       'java\tscript://%0aalert(1)',
       'data:text/html,<script>alert(1)</script>',
       'vbscript://x',
+      'VBScript://x',
+      'data://text/html,x',
+      'blob:https://example.com/1',
+      'blob://x',
+      'fi\tle:///etc/passwd',
+      'java\nscript\t://%0aalert(1)',
+      '\u0000javascript://%0aalert(1)',
     ])('neutralizes %j', (input) => {
       expect(getUrlScheme(ensureUrlProtocol(input))).toBe('https:')
     })

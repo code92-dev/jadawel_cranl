@@ -78,12 +78,13 @@ export default {
     /**
      * Without the token from the invitation email, only a verified email address
      * proves the user owns the invited address. If this instance can't deliver
-     * emails, then there is no way to prove it, so it isn't required.
+     * emails, then there is no way to prove it, so it isn't required. The backend
+     * also refuses an account whose verification is unknown (`null`).
      */
     emailNotVerified() {
       return (
         this.$store.getters['settings/get'].email_delivery_enabled === true &&
-        this.$store.getters['auth/getUserObject']?.email_verified === false
+        this.$store.getters['auth/getUserObject']?.email_verified !== true
       )
     },
   },

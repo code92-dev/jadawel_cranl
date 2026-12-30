@@ -6,6 +6,7 @@ enableAutoUnmount(afterEach)
 
 const EDITOR_URL = 'https://editor.example.com'
 const RESTRICTED = 'allow-scripts allow-forms allow-popups'
+const JADAWEL_URL = `${RESTRICTED} allow-popups-to-escape-sandbox allow-modals allow-downloads`
 
 // A formula holding exactly this text, control characters included.
 const literal = (value) =>
@@ -168,9 +169,11 @@ describe('IFrameElement', () => {
       `${EDITOR_URL}:65530/dashboard`,
       'http://EDITOR.example.com./dashboard',
       'https://studio.example.com:8443/embed',
+      `${EDITOR_URL}/form/aB1-_x`,
+      `${EDITOR_URL}/public/grid/aB1-_x`,
     ])('withholds the origin from Jadawel URL %s', async (url) => {
       const wrapper = await mountUrl(url)
-      expect(wrapper.get('iframe').attributes('sandbox')).toBe(RESTRICTED)
+      expect(wrapper.get('iframe').attributes('sandbox')).toBe(JADAWEL_URL)
     })
 
     test.each(['/dashboard', window.location.origin])(
@@ -178,13 +181,16 @@ describe('IFrameElement', () => {
       async (url) => {
         pageIsWebFrontend = true
         const wrapper = await mountUrl(url, 'preview')
-        expect(wrapper.get('iframe').attributes('sandbox')).toBe(RESTRICTED)
+        expect(wrapper.get('iframe').attributes('sandbox')).toBe(JADAWEL_URL)
       }
     )
 
     // Chrome refuses to show a PDF in any sandboxed iframe.
     test.each([
       'https://files.example.net/user_files/lease.pdf?X-Amz-Signature=1',
+      'https://files.example.net/get?name=lease.PDF&v=2',
+      'https://files.example.net/get?type=application%2Fpdf',
+      `https://files.example.net/1?disposition=${encodeURIComponent('inline; filename="a.pdf"')}`,
       `${EDITOR_URL}/media/user_files/aB1_0f9e.pdf`,
     ])('still shows the PDF %s', async (url) => {
       const wrapper = await mountUrl(url)
@@ -196,9 +202,10 @@ describe('IFrameElement', () => {
       `${EDITOR_URL}/media/user_files/..%2f..%2fdashboard.pdf`,
       `${EDITOR_URL}/media/user_files/../../dashboard.pdf`,
       `${EDITOR_URL}/media/user_files/page.html?x=.pdf`,
+      `${EDITOR_URL}/form/a?type=application/pdf`,
     ])('does not take %s for an uploaded PDF', async (url) => {
       const wrapper = await mountUrl(url)
-      expect(wrapper.get('iframe').attributes('sandbox')).toBe(RESTRICTED)
+      expect(wrapper.get('iframe').attributes('sandbox')).toBe(JADAWEL_URL)
     })
   })
 
