@@ -3003,24 +3003,21 @@ def test_patch_grid_view_field_options(api_client, data_fixture):
     # Test aggregation type that doesn't support the field
     # Fake incompatible field
     empty_count = view_aggregation_type_registry.get("empty_count")
-    empty_count.field_is_compatible = lambda _: False
-
-    url = reverse("api:database:views:field_options", kwargs={"view_id": grid.id})
-    response = api_client.patch(
-        url,
-        {"field_options": {text_field.id: {"aggregation_raw_type": "empty_count"}}},
-        format="json",
-        HTTP_AUTHORIZATION=f"JWT {token}",
-    )
-    response_json = response.json()
-    assert response.status_code == HTTP_400_BAD_REQUEST
-    assert response_json["error"] == "ERROR_AGGREGATION_DOES_NOT_SUPPORTED_FIELD"
-    assert (
-        response_json["detail"]
-        == "The aggregation type does not support the given field."
-    )
-
-    empty_count.field_is_compatible = lambda _: True
+    with patch.object(empty_count, "field_is_compatible", return_value=False):
+        url = reverse("api:database:views:field_options", kwargs={"view_id": grid.id})
+        response = api_client.patch(
+            url,
+            {"field_options": {text_field.id: {"aggregation_raw_type": "empty_count"}}},
+            format="json",
+            HTTP_AUTHORIZATION=f"JWT {token}",
+        )
+        response_json = response.json()
+        assert response.status_code == HTTP_400_BAD_REQUEST
+        assert response_json["error"] == "ERROR_AGGREGATION_DOES_NOT_SUPPORTED_FIELD"
+        assert (
+            response_json["detail"]
+            == "The aggregation type does not support the given field."
+        )
 
 
 @pytest.mark.django_db

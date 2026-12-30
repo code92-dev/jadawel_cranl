@@ -736,18 +736,15 @@ def test_grid_view_aggregation_type_field_option(data_fixture):
 
     # Fake incompatible field
     empty_count = view_aggregation_type_registry.get("empty_count")
-    empty_count.field_is_compatible = lambda _: False
-
-    with pytest.raises(GridViewAggregationDoesNotSupportField):
-        ViewHandler().update_field_options(
-            user=user,
-            view=grid_view,
-            field_options={
-                field_1.id: {"aggregation_raw_type": "empty_count"},
-            },
-        )
-
-    empty_count.field_is_compatible = lambda _: True
+    with patch.object(empty_count, "field_is_compatible", return_value=False):
+        with pytest.raises(GridViewAggregationDoesNotSupportField):
+            ViewHandler().update_field_options(
+                user=user,
+                view=grid_view,
+                field_options={
+                    field_1.id: {"aggregation_raw_type": "empty_count"},
+                },
+            )
 
 
 @pytest.mark.django_db
