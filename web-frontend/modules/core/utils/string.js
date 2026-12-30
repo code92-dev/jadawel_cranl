@@ -68,6 +68,16 @@ export const smallUID = (length = 5) => {
   return result
 }
 
+// Escapes text before it's put into raw HTML that is rendered with `v-html` or an
+// HTML tooltip, so that a display name or a cell value can't add markup.
+export const escapeHtml = (value) =>
+  String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+
 export const upperCaseFirst = function (string) {
   return string.charAt(0).toUpperCase() + string.slice(1)
 }

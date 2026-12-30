@@ -41,6 +41,7 @@
         v-model="v$.values.embed.$model"
         :placeholder="$t('iframeElementForm.embedPlaceholder')"
       />
+      <template #helper>{{ $t('iframeElementForm.embedHelp') }}</template>
     </FormGroup>
     <FormGroup
       :label="$t('iframeElementForm.heightLabel')"

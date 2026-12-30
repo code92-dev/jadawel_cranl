@@ -3,6 +3,7 @@ import {
   ALLOWED_LINK_PROTOCOLS,
   PAGE_PARAM_TYPE_VALIDATION_FUNCTIONS,
 } from '@jadawel/modules/builder/enums'
+import { getUrlScheme } from '@jadawel/modules/core/utils/url'
 import { ensureString } from '@jadawel/modules/core/utils/validator'
 
 /**
@@ -58,6 +59,10 @@ export default function resolveElementUrl(
   } else {
     resolvedUrl = ensureString(resolveFormula(element.navigate_to_url))
   }
+  // Browsers drop leading control characters and spaces, so without this a URL
+  // such as ` /page` or ` javascript:` would be classified as something else.
+  // eslint-disable-next-line no-control-regex
+  resolvedUrl = resolvedUrl.replace(/^[\x00-\x20]+/, '')
   resolvedUrl = prefixInternalResolvedUrl(
     resolvedUrl,
     builder,
@@ -81,16 +86,9 @@ export default function resolveElementUrl(
       resolvedUrl = `${resolvedUrl}?${queryString}`
     }
   }
-  // If the protocol is a supported one, return early.
-  const protocolRegex = /^[A-Za-z]+:/
-  if (protocolRegex.test(resolvedUrl)) {
-    for (const protocol of ALLOWED_LINK_PROTOCOLS) {
-      if (resolvedUrl.toLowerCase().startsWith(protocol)) {
-        return resolvedUrl
-      }
-    }
-
-    // Disallow unsupported protocols, e.g. `javascript:`
+  // Disallow unsupported protocols, e.g. `javascript:`
+  const scheme = getUrlScheme(resolvedUrl)
+  if (scheme && !ALLOWED_LINK_PROTOCOLS.includes(scheme)) {
     return ''
   }
   return resolvedUrl
