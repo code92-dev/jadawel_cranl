@@ -14,6 +14,59 @@ question the log still answers is "did we author this, or inherit it?", which is
 decides how an upstream CVE gets applied. **Merge risk** columns in older entries are
 kept as written for the historical record.
 
+## Security pass: Baserow 2.3–3.0 fixes and the fork's own findings (2026-12-30)
+
+Every security and data-loss fix that Baserow released in its free core after 2.2.2
+was compared with this code. What was missing is written here for our code, and the
+review found some holes of our own. Numbers like #5778 are Baserow pull requests.
+Tests are in `backend/tests/arabase/test_security_*.py` and beside the code they cover.
+
+**Database: hidden fields, data sync, imports**
+
+| File | Change | Reason |
+| ---- | ------ | ------ |
+| `backend/src/jadawel/contrib/database/api/fields/views.py` | Unique field values need permission to list the table's rows, and a field hidden from a guest answers "does not exist" | Anyone who could read a field's definition could read its values |
+| `backend/src/jadawel/contrib/database/api/{utils,rows/views,rows/serializers}.py`, `rows/handler.py`, `table/models.py` | Including, filtering, sorting, searching, link-row lookups and row history leave out the fields hidden from the user; `order_by_fields_string` compares ids also when names are used (#5778, #6080) | A hidden value could be found by filtering or sorting on it |
+| `backend/src/jadawel/contrib/database/api/views/{utils,views,gallery/views,grid/utils,grid/views}.py`, `views/{handler,view_filter_groups}.py` | The same rule in views, group-by, aggregations and public views; an empty list of allowed fields means "none", not "all" | A saved group-by made its hidden field public |
+| `backend/src/jadawel/contrib/database/api/data_sync/{errors,urls,views}.py`, `web-frontend/modules/database/{services,mixins}/dataSync.js`, `components/table/CreateDataSync.vue` | The properties endpoint is now `data-sync/database/<id>/properties/` and needs permission to create a table there (#5971) | Any signed-in user could make the server connect to a database |
+| `backend/src/jadawel/contrib/database/data_sync/{exceptions,handler,registries,postgresql_data_sync_type}.py`, `web-frontend/modules/database/components/dataSync/{ConfigureDataSyncSettings,PostgreSQLDataSync}.vue`, `locales/{en,ar}.json` | Changing where a sync connects needs the password again (`secret_field_dependencies`, #5922) | The stored password could be sent to another server |
+| `backend/src/jadawel/contrib/database/data_sync/{handler,postgresql_data_sync_type}.py` | A PostgreSQL advisory lock replaces the 2-second cache lock; `0`, `False` and empty text are valid unique values; connect and query time limits | Two syncs at once made duplicate rows; rows with a `0` key were created again each time; a dead server held a worker |
+| `backend/src/jadawel/contrib/database/{api/tables/views,rows/handler}.py` | An import that updates existing rows needs permission to update rows (#5916) | Creating rows was enough |
+| `backend/src/jadawel/contrib/database/views/view_filters.py`, `core/{duration,formula/runtime_formula_types}.py` | Strict id parsing in filters; duration patterns no longer quadratic, and at most 255 characters; at most 100 decimal places | One value could keep a worker busy |
+| `backend/src/jadawel/contrib/database/search/handler.py` | Creates the search table with `safe_django_schema_editor` | A failed index left the transaction open |
+| `backend/src/jadawel/contrib/database/export/table_exporters/csv_table_exporter.py` | Field names in the header row are escaped like values | A field name could hold a spreadsheet formula |
+
+**App builder: embeds and script injection**
+
+| File | Change | Reason |
+| ---- | ------ | ------ |
+| `web-frontend/modules/builder/components/elements/components/{IFrameElement,forms/general/IFrameElementForm}.vue`, `locales/{en,ar}.json`, new `builder/utils/iframe.js`, `core/utils/publishedSite.js` | Embedded code and pages run in a sandbox that matches where they are shown; only `http(s)` addresses load | On Jadawel's own hostname, embedded code could read the `jwt_token` cookie of whoever opened the page |
+| `web-frontend/modules/core/plugins/i18n.js`, new `core/utils/sandboxedStorage.js` | In-memory cookies and storage when the browser blocks the real ones | Jadawel's own forms and shared views were blank inside a sandboxed embed |
+| `web-frontend/modules/builder/components/elements/components/TextElement.vue`, `core/{editor/mention,utils/string}.js` | Code blocks and mention names are escaped | Both end up in `v-html` |
+| `web-frontend/modules/builder/utils/urlResolution.js`, `core/utils/url.js` | The scheme is read the way a browser reads it (control characters, tabs, newlines) | `java\nscript:` passed the check |
+
+**Integrations, automations and published apps**
+
+| File | Change | Reason |
+| ---- | ------ | ------ |
+| `backend/src/jadawel/core/integrations/{exceptions,registries,service}.py`, new `fields.py`; `contrib/integrations/{core,slack,ai}/integration_types.py`; `web-frontend/modules/integrations/**` | SMTP passwords, Slack tokens and AI keys are write-only (`has_password`, …), and must be given again when the server they are sent to changes | Every builder of a workspace could read them |
+| `backend/src/jadawel/contrib/integrations/{utils,core/service_types,ai/service_types}.py`, new `core/smtp.py` | SMTP and AI servers can't be private addresses unless `JADAWEL_INTEGRATIONS_ALLOW_PRIVATE_ADDRESS=true`; the instance's own SMTP login and AI keys are never used for a member's server | A member could reach the internal network, or receive the instance's credentials |
+| `backend/src/jadawel/contrib/integrations/core/{constants,api/webhooks/views,service_types}.py`, `contrib/automation/{nodes/handler,nodes/registries,workflows/handler}.py` | `Authorization`, `Cookie` and `Proxy-Authorization` are dropped from HTTP trigger requests; the webhook uid can't be chosen, is renewed on import, and is left out of exports without sensitive data | Callers' credentials were kept in the run history; a copied uid took over another workspace's webhook |
+| `backend/src/jadawel/contrib/automation/nodes/node_types.py` | Published workflows of a trashed workspace no longer run | They kept running |
+| `backend/src/jadawel/core/services/registries.py`, `contrib/automation/nodes/service.py`, `contrib/builder/{data_sources,workflow_actions}/service.py` | An integration must belong to the application that uses it | Another workspace's integration could be used by id |
+| `backend/src/jadawel/contrib/builder/{elements/permission_manager,pages/handler,workflow_actions/service,data_sources/service,data_sources/builder_dispatch_context}.py`, `api/{data_providers/serializers,data_sources/views,elements/views,workflow_actions/views}.py` | Actions and data of a published app follow the visibility of the page and all parent elements; editor endpoints refuse published pages | Hidden buttons could be run, and the editor endpoints returned every property of a published app |
+
+**Accounts and workspaces**
+
+| File | Change | Reason |
+| ---- | ------ | ------ |
+| `backend/src/jadawel/api/two_factor_auth/{serializers,tokens,views}.py`, `core/two_factor_auth/handler.py`, `api/user/{serializers,views}.py` | The second step takes the user from the 2FA token, not from the email in the request; confirming an email address doesn't skip 2FA | One person's password and code could sign in another person |
+| `backend/src/jadawel/api/workspaces/invitations/{errors,serializers,views}.py`, `core/{actions,exceptions,handler}.py`, `api/settings/serializers.py`, `web-frontend/modules/core/{components/auth/Login,components/auth/PasswordLogin,components/workspace/WorkspaceInvitation,pages/workspaceInvitation,pages/verifyEmailAddress}.vue`, `services/workspace.js`, `store/auth.js`, `locales/{en,ar}.json` | Accepting an invitation needs the link from the email or a verified address (only when the instance can send emails); an old invitation no longer changes a member's role | An unverified account could accept someone else's invitation |
+| `backend/src/jadawel/core/{emails,utils}.py`, `core/user/{actions,handler}.py`, `core/templates/jadawel/core/workspace_invitation.*`, `core/locale/**`, `config/settings/base.py`, `docker-compose{,.no-caddy}.yml`, `.env.example` | Links in emails are built from the instance's own address; user text is out of the subject and can't become a link; `JADAWEL_SEND_RESET_PASSWORD_EMAIL_RATE_LIMIT` (default `5/h`) | The request could choose where a reset token was sent; invitations could carry phishing |
+| `backend/src/jadawel/api/admin/users/{serializers,views}.py`, `core/admin/users/handler.py` | An admin changing a password ends the user's sessions; deactivated users can't be impersonated | Old sessions stayed valid |
+| `backend/src/jadawel/core/permission_manager.py` | Emptying a workspace's trash and restoring a workspace are for its admins | Any member could |
+| `backend/src/jadawel/core/user/handler.py` | Deleting an account deletes a workspace only if that account was its last admin; deactivated admins count | Workspaces of other people were deleted |
+
 ## Feature access: automations, applications and Sanad beyond staff (2026-10-03)
 
 An administrator opens each of the three features to every user or to invited
