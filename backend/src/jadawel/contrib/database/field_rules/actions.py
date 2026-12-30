@@ -15,9 +15,26 @@ from jadawel.core.action.registries import (
     ActionTypeDescription,
     UndoableActionType,
 )
+from jadawel.core.handler import CoreHandler
 
 from .handlers import FieldRuleHandler
 from .models import FieldRule
+from .operations import SetFieldRuleOperationType
+
+
+def _get_handler(user: AbstractUser, table_id: int) -> FieldRuleHandler:
+    """
+    Fork: undoing and redoing ask for the same right as the API. See PATCHES.md.
+    """
+
+    table = TableHandler().get_table(table_id)
+    CoreHandler().check_permissions(
+        user,
+        SetFieldRuleOperationType.type,
+        workspace=table.database.workspace,
+        context=table,
+    )
+    return FieldRuleHandler(table, user)
 
 
 class CreateFieldRuleActionType(UndoableActionType):
@@ -88,15 +105,13 @@ class CreateFieldRuleActionType(UndoableActionType):
         params: Params,
         action_being_undone: Action,
     ):
-        table = TableHandler().get_table(params.table_id)
-        handler = FieldRuleHandler(table, user)
+        handler = _get_handler(user, params.table_id)
         rule = handler.get_rule(params.id)
         handler.delete_rule(rule=rule)
 
     @classmethod
     def redo(cls, user: AbstractUser, params: Params, action_being_redone: Action):
-        table = TableHandler().get_table(params.table_id)
-        handler = FieldRuleHandler(table, user)
+        handler = _get_handler(user, params.table_id)
         handler.create_rule(
             rule_type_name=params.rule_type,
             in_data=params.rule,
@@ -169,15 +184,13 @@ class UpdateFieldRuleActionType(UndoableActionType):
         params: Params,
         action_being_undone: Action,
     ):
-        table = TableHandler().get_table(params.table_id)
-        handler = FieldRuleHandler(table, user)
+        handler = _get_handler(user, params.table_id)
         rule = handler.get_rule(params.rule_id)
         handler.update_rule(rule, params.rule_before)
 
     @classmethod
     def redo(cls, user: AbstractUser, params: Params, action_being_redone: Action):
-        table = TableHandler().get_table(params.table_id)
-        handler = FieldRuleHandler(table, user)
+        handler = _get_handler(user, params.table_id)
         rule = handler.get_rule(params.rule_id)
         handler.update_rule(rule, params.rule_after)
 
@@ -245,8 +258,7 @@ class DeleteFieldRuleActionType(UndoableActionType):
         params: Params,
         action_being_undone: Action,
     ):
-        table = TableHandler().get_table(params.table_id)
-        handler = FieldRuleHandler(table, user)
+        handler = _get_handler(user, params.table_id)
         handler.create_rule(
             rule_type_name=params.rule_type,
             in_data=params.rule,
@@ -255,7 +267,6 @@ class DeleteFieldRuleActionType(UndoableActionType):
 
     @classmethod
     def redo(cls, user: AbstractUser, params: Params, action_being_redone: Action):
-        table = TableHandler().get_table(params.table_id)
-        handler = FieldRuleHandler(table, user)
+        handler = _get_handler(user, params.table_id)
         rule = handler.get_rule(params.id)
         handler.delete_rule(rule=rule)
