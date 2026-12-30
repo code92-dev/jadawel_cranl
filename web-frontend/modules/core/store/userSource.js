@@ -1,7 +1,7 @@
 import UserSourceService from '@jadawel/modules/core/services/userSource'
 import _ from 'lodash'
 
-const state = {}
+const state = () => ({})
 
 const updateContext = {
   updateTimeout: null,

@@ -3,9 +3,18 @@ import PublishedBuilderService from '@jadawel/modules/builder/services/published
 import { rangeDiff } from '@jadawel/modules/core/utils/range'
 import axios from 'axios'
 
-const state = {}
+const state = () => ({})
 
-const queriesInProgress = {}
+// The requests in progress per store. On the server every visitor has their own store,
+// and one visitor's request must not abort the request of another.
+const queriesInProgressPerStore = new WeakMap()
+
+const getQueriesInProgress = (store) => {
+  if (!queriesInProgressPerStore.has(store)) {
+    queriesInProgressPerStore.set(store, {})
+  }
+  return queriesInProgressPerStore.get(store)
+}
 
 const mutations = {
   SET_CONTENT(state, { element, value, range = null }) {
@@ -86,6 +95,7 @@ const actions = {
       replace = false,
     }
   ) {
+    const queriesInProgress = getQueriesInProgress(this)
     const { $registry, $i18n, $client, $config } = this
 
     /**

@@ -1,7 +1,6 @@
-import { useNuxtApp } from '#app'
 import AutomationHistoryService from '@jadawel/modules/automation/services/history'
 
-const state = {
+const state = () => ({
   // Holds the value of which workflow history is currently selected
   workflowHistory: {},
   // The id of the fetch whose data `workflowHistory` reflects, so that an
@@ -10,7 +9,7 @@ const state = {
   // Incremented for every fetch of the workflow history, see
   // `fetchWorkflowHistory`.
   fetchRequestId: 0,
-}
+})
 
 const mutations = {
   INCREMENT_FETCH_REQUEST_ID(state) {
@@ -46,7 +45,7 @@ const actions = {
     const requestId = state.fetchRequestId
 
     const { data } = await AutomationHistoryService(
-      useNuxtApp().$client
+      this.$client
     ).getWorkflowHistory(workflowId)
 
     if (requestId > state.workflowHistoryRequestId) {
@@ -71,7 +70,7 @@ const actions = {
   ) {
     try {
       const { data } = await AutomationHistoryService(
-        useNuxtApp().$client
+        this.$client
       ).cancelWorkflowHistory(workflowHistoryId)
       // The cancel endpoint returns the bare record; the plugin data attached
       // by the list endpoint is not part of it and must keep its value.

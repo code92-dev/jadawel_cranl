@@ -1,18 +1,17 @@
 import PublishedBuilderService from '@jadawel/modules/builder/services/publishedBuilder'
 
-const state = {}
+const state = () => ({})
 
 const mutations = {}
 
 const actions = {
   async fetchById({ dispatch }, { builderId }) {
-    const { $registry, $i18n, $client, $config, $store, runWithContext } =
-      useNuxtApp()
+    // The store's own client. The current app of Nuxt can be the one of another visitor
+    // on the server, once something earlier in the request was awaited.
+    const { $client } = this
     const { data } = await PublishedBuilderService($client).fetchById(builderId)
 
-    return await runWithContext(() =>
-      dispatch('application/forceCreate', data, { root: true })
-    )
+    return await dispatch('application/forceCreate', data, { root: true })
   },
 
   async fetchByDomain({ dispatch }, { domain }) {

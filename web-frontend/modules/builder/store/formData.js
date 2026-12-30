@@ -3,7 +3,7 @@ import {
   setValueAtPath,
 } from '@jadawel/modules/core/utils/object'
 
-const state = {}
+const state = () => ({})
 
 /**
  * Responsible for setting a form entry at a given path in the form data of a page in
