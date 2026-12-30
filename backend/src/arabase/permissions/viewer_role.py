@@ -356,6 +356,13 @@ class ViewerRolePermissionManagerType(PermissionManagerType):
             if check.actor.id in viewers
         }
 
+    def get_table_payload_restriction(self, user, table):
+        """Core hook: see `edit_row_links.py`."""
+
+        from arabase.permissions.edit_row_links import get_viewer_restriction
+
+        return get_viewer_restriction(user, table)
+
     def get_permissions_object(self, actor, workspace=None, include_trash=False):
         """
         The allowlist itself, so that the interface refuses what the server refuses,

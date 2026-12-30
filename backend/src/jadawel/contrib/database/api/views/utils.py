@@ -93,6 +93,22 @@ def get_user_ids_without_field(
     return without_field
 
 
+def may_write_by_form(user: AbstractUser, table) -> bool:
+    """
+    Fork hook: a form creates and changes rows without a check of the person's rights
+    on the table. A plugin says no for someone who may not do so as a member of the
+    workspace. See PATCHES.md.
+    """
+
+    from jadawel.core.registries import plugin_registry
+
+    return all(
+        plugin.may_write_by_form(user, table)
+        for plugin in plugin_registry.registry.values()
+        if hasattr(plugin, "may_write_by_form")
+    )
+
+
 def get_hidden_field_ids_for_table_user(
     user: AbstractUser, table
 ) -> Optional[Set[int]]:
