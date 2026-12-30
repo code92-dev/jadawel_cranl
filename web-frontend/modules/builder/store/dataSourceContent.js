@@ -2,7 +2,7 @@ import _ from 'lodash'
 import DataSourceService from '@jadawel/modules/builder/services/dataSource'
 import PublishedBuilderService from '@jadawel/modules/builder/services/publishedBuilder'
 
-const state = {}
+const state = () => ({})
 
 const fetchTimeoutPerPage = {}
 

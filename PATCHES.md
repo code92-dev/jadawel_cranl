@@ -59,6 +59,17 @@ Tests are in `backend/tests/arabase/test_security_*.py` and beside the code they
 | `backend/src/jadawel/contrib/database/mcp/services.py` | Hidden fields are left out of the schema, rows, search and writes | The AI connection showed them to guests |
 | `web-frontend/modules/core/{utils/url.js,components/Button.vue}`, `database/{mixins/linkURLField.js,components/card/RowCardFieldURL.vue}` | One shared check for unsafe link schemes, `hasDangerousUrlScheme` | Script injection from link and URL fields |
 
+**One visitor's data in the page of another**
+
+The server renders the pages of every visitor in one process. Tests are in
+`web-frontend/test/unit/arabase/serverSharedState.spec.js`.
+
+| File | Change | Reason |
+| ---- | ------ | ------ |
+| `web-frontend/modules/{automation,builder}/store/*.js`, `core/store/{integration,userSource}.js` (16 stores) | The state is a function, as in Baserow 3.0.2 | It was one object for the whole server: what one visitor loaded was sent along in the pages of the others, the login page included |
+| `web-frontend/modules/automation/store/{automationHistory,automationWorkflowNode}.js`, `builder/store/publicBuilder.js` | Requests use `this.$client` instead of `useNuxtApp().$client` | After an `await` that is the client, and the session, of whichever visitor the server is busy with |
+| `web-frontend/modules/builder/store/elementContent.js` | The requests in progress are kept per store | One visitor's request aborted the one of another |
+
 **Component upgrades**
 
 | File | Change | Reason |

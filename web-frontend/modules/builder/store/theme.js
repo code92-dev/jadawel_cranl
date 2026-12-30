@@ -1,7 +1,7 @@
 import ThemeService from '@jadawel/modules/builder/services/theme'
 import { clone } from '@jadawel/modules/core/utils/object'
 
-const state = {}
+const state = () => ({})
 
 let patchRequestTimeout = null
 let patchRequestResolve = null
