@@ -34,6 +34,18 @@ class PayloadRestriction:
             "Each payload restriction must have its own restrict method."
         )
 
+    def restrict_view(self, view: dict) -> dict:
+        """
+        Fork: the same for a view that the REST API answers with. See PATCHES.md.
+
+        :param view: A serialized view, or a part of one such as its field options.
+        :return: What the user may see of it.
+        """
+
+        raise NotImplementedError(
+            "Each payload restriction must have its own restrict_view method."
+        )
+
 
 class PageType(Instance):
     """

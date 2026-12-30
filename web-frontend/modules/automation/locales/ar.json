@@ -22,7 +22,7 @@
     "automationWorkflow": "سير العمل"
   },
   "nodeType": {
-    "triggerDeletionError": "لا يمكن حذف المشغلات، بل استبدالها فقط.",
+    "triggerDeletionError": "لا يمكن حذف حدث البدء، بل استبداله فقط.",
     "localJadawelRowsCreatedLabel": "يتم إنشاء الصفوف في {tableName}",
     "localJadawelRowsUpdatedLabel": "يتم تحديث الصفوف في {tableName}",
     "localJadawelRowsDeletedLabel": "يتم حذف الصفوف في {tableName}",
@@ -34,7 +34,7 @@
     "localJadawelAggregateRowsLabel": "تلخيص الصفوف في {tableName}",
     "httpRequestLabel": "إرسال طلب HTTP",
     "smtpEmailLabel": "إرسال بريد إلكتروني",
-    "routerLabel": "اتبع أحد فروع {edgeCount}",
+    "routerLabel": "اتبع أحد الفروع ({edgeCount})",
     "responseLabel": "الرد على الطلب",
     "iterationLabel": "كرر على العناصر",
     "defaultEdgeLabelFallback": "افتراضي",
@@ -77,7 +77,7 @@
     "periodicTriggerDescription": "تشغيل سير العمل على أساس دوري على فترات زمنية محددة",
     "periodicTriggerTriggeredAt": "وقت التشغيل",
     "errorIntervalMissing": "مطلوب فاصل زمني.",
-    "coreHTTPTrigger": "مشغل HTTP",
+    "coreHTTPTrigger": "عند وصول طلب ويب",
     "coreHTTPTriggerDescription": "تلقي طلبات HTTP لبدء سير العمل",
     "responseLabel": "الرد على الطلب"
   },
@@ -89,47 +89,47 @@
     "stopTestRun": "إيقاف التشغيل التجريبي",
     "publishBtn": "نشر",
     "settingsBtn": "إعدادات",
-    "historyBtn": "تاريخ",
+    "historyBtn": "السجل",
     "switchLabelDraft": "مسودة",
-    "switchLabelDisabled": "عاجز",
+    "switchLabelDisabled": "معطّل",
     "switchLabelPaused": "متوقف مؤقتًا",
     "switchLabelLive": "مباشر",
     "lastPublished": "آخر نشر"
   },
   "dataProviderType": {
     "currentIteration": "التكرار الحالي",
-    "item": "غرض",
+    "item": "عنصر",
     "previousNode": "العقدة السابقة",
     "currentNode": "نتيجة هذه الخطوة"
   },
   "nodeSidePanel": {
-    "labelTitle": "ملصق"
+    "labelTitle": "التسمية"
   },
   "historySidePanel": {
-    "title": "تاريخ",
-    "noRunsTitle": "لا يوجد أشواط حتى الآن",
+    "title": "السجل",
+    "noRunsTitle": "لا توجد عمليات تشغيل حتى الآن",
     "noRunsDescription": "عند تشغيل سير العمل هذا، سيتم عرض النتائج هنا.",
-    "statusStarted": "في تَقَدم...",
-    "statusSuccess": "ركض بنجاح",
+    "statusStarted": "قيد التشغيل...",
+    "statusSuccess": "اكتمل التشغيل بنجاح",
     "statusError": "فشل التشغيل",
     "statusCancelled": "أُلغي",
     "statusSuccessBadge": "مكتمل",
     "statusErrorBadge": "فشل",
     "statusDisabled": "تم التعطيل بواسطة جداول",
-    "successfulRuns": "أشواط ناجحة",
-    "completedInSeconds": "اكتمل في {s} ثواني.",
-    "completedInLessThanSecond": "تم الانتهاء منه في أقل من ثانية واحدة.",
-    "running": "قيد التشغيل لـ {at}s",
+    "successfulRuns": "عمليات التشغيل الناجحة",
+    "completedInSeconds": "اكتمل خلال {s} ث.",
+    "completedInLessThanSecond": "اكتمل في أقل من ثانية.",
+    "running": "قيد التشغيل منذ {at} ث",
     "cancelRun": "إلغاء تشغيل سير العمل هذا",
     "cancelling": "جارٍ إلغاء هذا التشغيل. سيتوقف بعد انتهاء الخطوة الحالية.",
     "cancellationAlreadyRequestedTitle": "طُلب الإلغاء مسبقًا",
     "cancellationAlreadyRequested": "طلب شخص آخر إلغاء هذا التشغيل مسبقًا. سيتوقف بعد انتهاء الخطوة الحالية.",
-    "failedRuns": "أشواط فاشلة",
+    "failedRuns": "عمليات التشغيل الفاشلة",
     "errorHideDetails": "إخفاء التفاصيل",
     "errorShowDetails": "إظهار التفاصيل",
     "runNumber": "التشغيل {n}",
-    "runCount": "يعمل {n}",
-    "testRun": "امتحان",
+    "runCount": "عدد مرات التشغيل: {n}",
+    "testRun": "تجريبي",
     "showResult": "عرض النتيجة"
   },
   "automationWorkflow": {
@@ -137,24 +137,24 @@
     "notFound": "لم يُعثر على سير العمل."
   },
   "automationWelcomeGuidedTourStep": {
-    "title": "مرحبًا بك في جداول Automation!",
-    "content": "دعونا نأخذ جولة سريعة. ستتعرف على كيفية إعداد المشغلات وإضافة الإجراءات واختبار سير عملك ونشره - دون الحاجة إلى أي تعليمات برمجية."
+    "title": "مرحبًا بك في الأتمتة في جداول!",
+    "content": "دعونا نأخذ جولة سريعة. ستتعرف على كيفية إعداد حدث البدء وإضافة الإجراءات واختبار سير عملك ونشره - دون الحاجة إلى أي تعليمات برمجية."
   },
   "automationGraphGuidedTourStep": {
     "title": "إدارة الرسم البياني لسير العمل الخاص بك هنا",
-    "content": "أنشئ مُشغِّلًا وإجراءات هنا لتحديد ما يجب أن يفعله سير العمل. وحدّد مُشغِّلًا أو إجراءً لتهيئته في اللوحة الجانبية."
+    "content": "أضف حدث البدء والإجراءات هنا لتحديد ما يجب أن يفعله سير العمل. وحدّد حدث البدء أو أي إجراء لإعداده في اللوحة الجانبية."
   },
   "automationTestRunGuidedTourStep": {
     "title": "اختبار سير العمل الخاص بك",
-    "content": "عندما تكون جاهزًا، ابدأ تشغيلًا تجريبيًا لرؤية سير عملك أثناء التنفيذ. سيتم تشغيل المشغل مرة واحدة لمحاكاة التنفيذ الكامل."
+    "content": "عندما تكون جاهزًا، ابدأ تشغيلًا تجريبيًا لرؤية سير عملك أثناء التنفيذ. سيقع حدث البدء مرة واحدة لمحاكاة التنفيذ الكامل."
   },
   "automationHistoryGuidedTourStep": {
-    "title": "عرض تاريخ سير العمل",
+    "title": "عرض سجل سير العمل",
     "content": "استخدم لوحة السجل لمراجعة عمليات التشغيل التجريبية السابقة وعمليات التنفيذ المنشورة. إنها طريقة رائعة لتتبّع الأخطاء أو تأكيد النتائج، ويمكنك منها أيضًا إلغاء تشغيل ما زال جاريًا."
   },
   "automationPublishGuidedTourStep": {
     "title": "نشر سير العمل الخاص بك",
-    "content": "بعد اختبار إعدادك وتحسينه، انشر سير العمل لتفعيله. وعندها سيعمل مُشغِّله تلقائيًا وفق الجدول الزمني المحدد."
+    "content": "بعد اختبار إعدادك وتحسينه، انشر سير العمل لتفعيله. وعندها سيبدأ تلقائيًا وفق الجدول الزمني المحدد."
   },
   "automationWorkflowStateGuidedTourStep": {
     "title": "التحكم في حالة سير العمل",
@@ -162,10 +162,10 @@
   },
   "automationDocsGuidedTourStep": {
     "title": "استكشف الوثائق",
-    "content": "إذا واجهتك مشكلة أو أردت معرفة المزيد، فانقر فوق الزر المميز للحصول على أدلة تفصيلية والأسئلة الشائعة حول إنشاء عمليات التشغيل الآلي في جداول."
+    "content": "إذا واجهتك مشكلة أو أردت معرفة المزيد، فانقر فوق الزر المميز للحصول على أدلة تفصيلية والأسئلة الشائعة حول إنشاء الأتمتة في جداول."
   },
   "sidebarComponentAutomation": {
-    "createAutomationWorkflow": "سير العمل الجديد"
+    "createAutomationWorkflow": "سير عمل جديد"
   },
   "createAutomationWorkflowModal": {
     "header": "إنشاء سير العمل",
@@ -173,7 +173,7 @@
   },
   "automationWorkflowForm": {
     "defaultName": "سير العمل",
-    "nameTitle": "اسم",
+    "nameTitle": "الاسم",
     "nameSubtitle": "الاسم الفريد لسير العمل",
     "namePlaceholder": "أدخل اسما..."
   },

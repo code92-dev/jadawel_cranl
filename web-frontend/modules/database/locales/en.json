@@ -923,6 +923,10 @@
     "form": "Form",
     "formDescription": "All fields are visible and vertically stacked."
   },
+  "formViewSubmitted": {
+    "thanks": "Thanks for submitting the form!",
+    "redirecting": "You're being redirected to"
+  },
   "formViewHeader": {
     "mode": "Mode",
     "preview": "Preview",

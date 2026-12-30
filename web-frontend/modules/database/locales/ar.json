@@ -234,6 +234,10 @@
     "form": "نموذج",
     "formDescription": "كافة الحقول مرئية ومكدسة عمودياً."
   },
+  "formViewSubmitted": {
+    "thanks": "شكرًا لك، تم إرسال النموذج.",
+    "redirecting": "جارٍ تحويلك إلى"
+  },
   "formViewHeader": {
     "mode": "وضع",
     "preview": "معاينة",

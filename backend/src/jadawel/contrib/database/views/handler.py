@@ -1709,7 +1709,7 @@ class ViewHandler(metaclass=jadawel_trace_methods(tracer)):
             user, ListViewFilterOperationType.type, workspace=workspace, context=view
         )
         filters = ViewFilter.objects.filter(view=view)
-        return filters
+        return self._without_hidden_fields(user, view, filters)
 
     def get_filter(
         self,
@@ -1754,6 +1754,11 @@ class ViewHandler(metaclass=jadawel_trace_methods(tracer)):
             workspace=workspace,
             context=view_filter,
         )
+        # Fork: an item on a field that is hidden from the user. See PATCHES.md.
+        if view_filter.field_id in self._get_hidden_field_ids(user, view_filter.view):
+            raise ViewFilterDoesNotExist(
+                f"The view filter with id {view_filter_id} does not exist."
+            )
 
         return view_filter
 
@@ -2192,7 +2197,7 @@ class ViewHandler(metaclass=jadawel_trace_methods(tracer)):
             context=view,
         )
         sortings = ViewSort.objects.filter(view=view)
-        return sortings
+        return self._without_hidden_fields(user, view, sortings)
 
     def get_sort(self, user, view_sort_id, base_queryset=None):
         """
@@ -2231,6 +2236,11 @@ class ViewHandler(metaclass=jadawel_trace_methods(tracer)):
         CoreHandler().check_permissions(
             user, ReadViewSortOperationType.type, workspace=workspace, context=view_sort
         )
+        # Fork: an item on a field that is hidden from the user. See PATCHES.md.
+        if view_sort.field_id in self._get_hidden_field_ids(user, view_sort.view):
+            raise ViewSortDoesNotExist(
+                f"The view sort with id {view_sort_id} does not exist."
+            )
 
         return view_sort
 
@@ -2495,7 +2505,7 @@ class ViewHandler(metaclass=jadawel_trace_methods(tracer)):
             context=view,
         )
         groupings = ViewGroupBy.objects.filter(view=view)
-        return groupings
+        return self._without_hidden_fields(user, view, groupings)
 
     def get_group_by(self, user, view_group_by_id, base_queryset=None):
         """
@@ -2539,6 +2549,13 @@ class ViewHandler(metaclass=jadawel_trace_methods(tracer)):
             workspace=workspace,
             context=view_group_by,
         )
+        # Fork: an item on a field that is hidden from the user. See PATCHES.md.
+        if view_group_by.field_id in self._get_hidden_field_ids(
+            user, view_group_by.view
+        ):
+            raise ViewGroupByDoesNotExist(
+                f"The view group by with id {view_group_by_id} does not exist."
+            )
 
         return view_group_by
 
@@ -3214,6 +3231,16 @@ class ViewHandler(metaclass=jadawel_trace_methods(tracer)):
         )
 
         return set(get_hidden_field_ids_for_view_user(user, view) or ())
+
+    def _without_hidden_fields(
+        self, user: AbstractUser, view: View, items: QuerySet
+    ) -> QuerySet:
+        """The filters, sorts or group bys on fields that the user may see."""
+
+        hidden_field_ids = self._get_hidden_field_ids(user, view)
+        return (
+            items.exclude(field_id__in=hidden_field_ids) if hidden_field_ids else items
+        )
 
     def get_view_field_aggregations(
         self,

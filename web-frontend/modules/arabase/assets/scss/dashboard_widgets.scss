@@ -1236,6 +1236,15 @@ $frame-padding: 18px;
   z-index: 5;
 }
 
+// A filter is one row high, so its title is where the toolbar and the name of the type
+// hang over other widgets. Here they end above the title instead.
+.widget-board .dashboard-widget:has(> .widget-filter) {
+  > .dashboard-widget__name,
+  > .widget-chrome > .widget-chrome__toolbar {
+    inset-block: auto calc(100% - 6px);
+  }
+}
+
 .widget-filter--active {
   box-shadow: inset 0 0 0 1px $color-primary-300;
 }

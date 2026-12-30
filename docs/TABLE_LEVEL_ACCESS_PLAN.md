@@ -176,7 +176,16 @@ and every future operation, without enumerating them.
 
 - `workspace.list_applications` → databases that contain at least one granted
   table;
-- `database.list_tables` → granted tables only.
+- `database.list_tables` → granted tables only;
+- `database.table.list_views` → the views of granted tables only.
+
+Every other listing stays empty until somebody has reviewed it.
+
+A view also tells about fields. For a guest, the listing, a single view, its field
+options and its filters, sorts and group-bys leave out whatever uses a hidden field,
+by the same rule as the realtime events (`GuestTableRestriction.restrict_view`). The
+public link is left out as well when a field is hidden, because the public page shows
+its fields to everyone.
 
 That alone makes the sidebar show one database with one table.
 

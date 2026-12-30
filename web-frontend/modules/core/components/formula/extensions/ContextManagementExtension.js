@@ -146,7 +146,8 @@ export const ContextManagementExtension = Extension.create({
 
           if (vueComponent && vueComponent.$nextTick) {
             vueComponent.$nextTick(() => {
-              if (!vueComponent.isFocused) return
+              // The input can be gone by now, e.g. with the panel it was in.
+              if (!vueComponent.isFocused || editor.isDestroyed) return
 
               editor.commands.unselectNode()
 
@@ -154,6 +155,9 @@ export const ContextManagementExtension = Extension.create({
               editor.commands.repositionContext()
 
               if (vueComponent && vueComponent.$el) {
+                // Focusing and clicking both end up here. A listener that is only
+                // replaced would outlive the editor and fail on the next click.
+                this.storage.clickOutsideEventCancel?.()
                 this.storage.clickOutsideEventCancel = onClickOutside(
                   vueComponent.$el,
                   (target, event) => {

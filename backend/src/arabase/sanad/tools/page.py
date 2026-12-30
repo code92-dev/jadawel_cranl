@@ -156,8 +156,11 @@ def _rows(endpoint: SanadEndpoint, view, fields: list[dict]) -> tuple[int, list]
     return queryset.count(), sample
 
 
-def _summary(view) -> dict:
+def _summary(endpoint: SanadEndpoint, view) -> dict:
+    from arabase.table_access.hidden_fields import may_know_public_link
     from arabase.views.app.handler import page_url
+
+    is_public = view.public and may_know_public_link(endpoint.user, view.table)
 
     return {
         "view_id": view.id,
@@ -168,8 +171,8 @@ def _summary(view) -> dict:
         "database_id": view.table.database_id,
         "row_limit": view.row_limit,
         "allow_external_resources": view.allow_external_resources,
-        "is_public": view.public,
-        "public_path": f"/public/page/{view.slug}" if view.public else None,
+        "is_public": is_public,
+        "public_path": f"/public/page/{view.slug}" if is_public else None,
         "html_characters": len(view.html),
     }
 
@@ -181,7 +184,7 @@ def _describe(endpoint: SanadEndpoint, view, include_html: bool) -> dict:
     fields = _fields(endpoint, view)
     row_count, sample = _rows(endpoint, view, fields)
     result = {
-        **_summary(view),
+        **_summary(endpoint, view),
         "fields": fields,
         "row_count": row_count,
         "truncated": row_count > view.row_limit,
@@ -326,7 +329,7 @@ def _write(
     if pending is not None:
         view.refresh_from_db()
         return {
-            **_summary(view),
+            **_summary(endpoint, view),
             "status": "awaiting_approval",
             "note": "This page is under MCP data protection: the new document "
             "is a draft until an administrator approves it in the page's "
@@ -345,7 +348,7 @@ def _saved(endpoint: SanadEndpoint, view) -> dict:
     field_names = {field["name"] for field in _fields(endpoint, view)}
     app = app_status(endpoint.user, view)
     result = {
-        **_summary(view),
+        **_summary(endpoint, view),
         "status": "saved",
         "warnings": check_page_html(
             view.html,

@@ -37,11 +37,7 @@
               · <bdi>{{ name }}</bdi>
             </template>
             <template v-if="change.actions.length > 1">
-              {{
-                $t('mcpRecentChanges.more', {
-                  count: change.actions.length - 1,
-                })
-              }}
+              {{ ' ' + moreChanges(change.actions.length - 1) }}
             </template>
             <div class="mcp-recent-changes__when">
               {{ formatTime(change.created_on) }}
@@ -77,6 +73,7 @@
 import RecentChangesService from '@jadawel/modules/arabase/mcp/services/recentChanges'
 import moment from '@jadawel/modules/core/moment'
 import { notifyIf } from '@jadawel/modules/core/utils/error'
+import { counted } from '@jadawel/modules/core/utils/plural'
 
 /** What an AI app changed through one MCP endpoint, with a way to undo it. */
 export default {
@@ -119,6 +116,9 @@ export default {
       return this.$te(key)
         ? this.$t(key, { count: action.row_count })
         : this.$t('mcpRecentChanges.changes.other')
+    },
+    moreChanges(count) {
+      return counted(this, 'mcpRecentChanges.more', count)
     },
     namesOf(action) {
       return [

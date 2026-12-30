@@ -33,6 +33,7 @@ from arabase.mcp.undo.session import (
     mark_mcp_call_not_undoable,
     mark_mcp_call_unchanged,
 )
+from arabase.table_access.hidden_fields import may_know_public_link
 from arabase.views.app.exceptions import InvalidPageAppManifest
 from arabase.views.app.handler import PageAppHandler, app_status, page_url
 from arabase.views.exceptions import HtmlPageViewDoesNotExist
@@ -87,14 +88,15 @@ def _get_page_view(
     return view
 
 
-def _view_summary(view: HtmlPageView) -> dict:
+def _view_summary(user: AbstractUser, view: HtmlPageView) -> dict:
+    is_public = view.public and may_know_public_link(user, view.table)
     return {
         "view_id": view.id,
         "name": view.name,
         "url": page_url(view),
         "table_id": view.table_id,
-        "is_public": view.public,
-        "public_slug": view.slug if view.public else None,
+        "is_public": is_public,
+        "public_slug": view.slug if is_public else None,
         "has_password": view.public_view_has_password,
         "html_bytes": len(view.html),
         "allow_external_resources": view.allow_external_resources,
@@ -109,7 +111,7 @@ def list_page_views(
     views = HtmlPageView.objects.filter(table=table, trashed=False).order_by(
         "order", "id"
     )
-    return [_view_summary(view) for view in views]
+    return [_view_summary(user, view) for view in views]
 
 
 def _submit_page_change(
@@ -151,7 +153,7 @@ def _submit_page_change(
         UpdateMcpPageViewActionType.do(
             user, endpoint, view, previous_html, previous_values
         )
-    return {**submit, **_view_summary(view)}
+    return {**submit, **_view_summary(user, view)}
 
 
 def _with_app(
@@ -221,7 +223,7 @@ def get_page_view(
             protected_query_dependency = True
 
     result: dict[str, Any] = {
-        **_view_summary(view),
+        **_view_summary(user, view),
         "html": None if protected_output else view.html,
         "fields": fields,
         "runtime_contract": RUNTIME_CONTRACT + KIT_GUIDE,
@@ -306,7 +308,7 @@ def create_page_view(
         name=name,
         html="",
     )
-    result = _view_summary(view)
+    result = _view_summary(user, view)
     if html is not None:
         result = _submit_page_change(
             user, endpoint, view, html, protected_field_ids, audience
@@ -369,7 +371,7 @@ def _update_page_values(
 
     if not values:
         mark_mcp_call_unchanged()
-        return _view_summary(view)
+        return _view_summary(user, view)
 
     if html is not None:
         return _submit_page_change(
@@ -385,7 +387,7 @@ def _update_page_values(
         )
 
     PageAppHandler().carry_approval(user, view, values)
-    return _view_summary(UpdateViewActionType.do(user, view, **values))
+    return _view_summary(user, UpdateViewActionType.do(user, view, **values))
 
 
 def list_page_revisions(

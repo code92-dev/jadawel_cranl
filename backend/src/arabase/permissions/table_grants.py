@@ -356,6 +356,11 @@ class TableGrantPermissionManagerType(PermissionManagerType):
         if operation_name == "database.list_tables":
             return queryset.filter(id__in=list(grants.keys()))
 
+        if operation_name == "database.table.list_views":
+            # What a listed view tells about the fields hidden from the guest is up to
+            # `GuestTableRestriction.restrict_view`.
+            return queryset.filter(table_id__in=list(grants.keys()))
+
         # Any other listing is not part of a guest's surface. Returning an
         # empty queryset is the allowlist stance: a list we have not reviewed
         # must not leak rows from tables the guest was never granted.
@@ -400,8 +405,8 @@ class TableGrantPermissionManagerType(PermissionManagerType):
 
     def get_table_payload_restriction(self, user, table):
         """
-        Core hook: narrows the realtime events of a table down for a guest. Called
-        from `contrib/database/ws/pages.py` when someone starts listening to it.
+        Core hook: narrows the realtime events of a table, and its views in the REST
+        API, down for a guest. Called through `contrib/database/ws/pages.py`.
         """
 
         from arabase.table_access.realtime import get_guest_restriction
