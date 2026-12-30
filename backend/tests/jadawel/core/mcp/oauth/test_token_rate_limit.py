@@ -1,11 +1,19 @@
+import base64
+from datetime import timedelta
+from unittest.mock import patch
+from urllib.parse import quote
+
 from django.test import override_settings
+from django.utils import timezone
 
 import pytest
 from freezegun import freeze_time
+from oauth2_provider.models import Application
 
 from jadawel.throttling.types import RateLimit
 from tests.jadawel.core.mcp.oauth.helpers import obtain_tokens
 
+FETCH = "jadawel.core.mcp.oauth.cimd.MCPMetadataFetcher.download"
 LIMITS = (RateLimit(period_in_seconds=60, number_of_calls=2),)
 
 
@@ -160,6 +168,19 @@ def test_failures_of_others_do_not_stop_a_valid_token(client, api_client, data_f
     assert revoked.status_code == 200
 
 
+def _refresh(client, refresh_token, client_id, ip, **headers):
+    return client.post(
+        "/oauth/token/",
+        {
+            "grant_type": "refresh_token",
+            "refresh_token": refresh_token,
+            "client_id": client_id,
+        },
+        HTTP_X_FORWARDED_FOR=ip,
+        **headers,
+    )
+
+
 @pytest.mark.django_db
 @override_settings(JADAWEL_MCP_OAUTH_TOKEN_RATE_LIMITS=LIMITS)
 def test_failures_with_a_known_token_count_against_that_token(
@@ -170,19 +191,84 @@ def test_failures_with_a_known_token_count_against_that_token(
     first = obtain_tokens(client, api_client, jwt, workspace)
     second = obtain_tokens(client, api_client, jwt, workspace)
 
-    def refresh(tokens, client_id, ip):
-        return client.post(
-            "/oauth/token/",
-            {
-                "grant_type": "refresh_token",
-                "refresh_token": tokens["refresh_token"],
-                "client_id": client_id,
-            },
-            HTTP_X_FORWARDED_FOR=ip,
-        ).status_code
+    def refresh(tokens, ip):
+        return _refresh(client, tokens["refresh_token"], tokens["client_id"], ip)
 
-    # Another IP doesn't help someone who tries a token of another app.
-    assert refresh(first, second["client_id"], "1.1.1.1") in (400, 401)
-    assert refresh(first, second["client_id"], "2.2.2.2") in (400, 401)
-    assert refresh(first, second["client_id"], "3.3.3.3") == 429
-    assert refresh(second, second["client_id"], "3.3.3.3") == 200
+    assert refresh(first, "1.1.1.1").status_code == 200
+    # Another IP doesn't help someone who tries a used token again.
+    assert refresh(first, "1.1.1.1").status_code == 400
+    assert refresh(first, "2.2.2.2").status_code == 400
+    assert refresh(first, "3.3.3.3").status_code == 429
+    assert refresh(second, "3.3.3.3").status_code == 200
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("path", ["/oauth/token/", "/oauth/revoke_token/"])
+@pytest.mark.parametrize("where", ["body", "basic"])
+@override_settings(JADAWEL_MCP_OAUTH_TOKEN_RATE_LIMITS=LIMITS)
+def test_a_token_sent_for_another_app_counts_per_ip(
+    client, api_client, data_fixture, path, where
+):
+    user, jwt = data_fixture.create_user_and_token()
+    workspace = data_fixture.create_workspace(user=user)
+    used = [obtain_tokens(client, api_client, jwt, workspace) for _ in range(3)]
+
+    def send(tokens, client_id):
+        body = {
+            "grant_type": "refresh_token",
+            "refresh_token": tokens["refresh_token"],
+            "token": tokens["refresh_token"],
+            "client_id": tokens["client_id"] if where == "basic" else client_id,
+        }
+        headers = {}
+        if where == "basic":
+            credentials = f"{quote(client_id, safe='')}:x".encode()
+            basic = base64.b64encode(credentials).decode()
+            headers["HTTP_AUTHORIZATION"] = f"Basic {basic}"
+        return client.post(path, body, HTTP_X_FORWARDED_FOR="9.9.9.9", **headers)
+
+    with patch(FETCH) as fetch:
+        codes = [
+            send(tokens, f"https://host{index}.example/client.json").status_code
+            for index, tokens in enumerate(used)
+        ]
+    fetch.assert_not_called()
+    assert codes[0] in (400, 401)
+    assert codes[1] in (400, 401)
+    assert codes[2] == 429
+    # Trying them that way took nothing from the app the token belongs to.
+    for _ in range(2):
+        refreshed = _refresh(
+            client, used[0]["refresh_token"], used[0]["client_id"], "9.9.9.9"
+        )
+        assert refreshed.status_code == 200, refreshed.content
+        used[0] = {**used[0], **refreshed.json()}
+
+
+@pytest.mark.django_db
+@override_settings(JADAWEL_MCP_OAUTH_TOKEN_RATE_LIMITS=())
+def test_token_and_revoke_never_fetch_a_document(client, api_client, data_fixture):
+    user, jwt = data_fixture.create_user_and_token()
+    workspace = data_fixture.create_workspace(user=user)
+    tokens = obtain_tokens(client, api_client, jwt, workspace)
+    # A known app whose document is due to be read again still works without that.
+    Application.objects.update(cimd_expires_at=timezone.now() - timedelta(days=1))
+    with patch(FETCH) as fetch:
+        assert _token_request(client, "1.1.1.1").status_code == 401
+        unknown = "https://unknown.example/client.json"
+        assert _refresh(client, "nope", unknown, "1.1.1.1").status_code == 401
+        assert _revoke_request(client, "1.1.1.1").status_code == 401
+        refreshed = _refresh(
+            client, tokens["refresh_token"], tokens["client_id"], "1.1.1.1"
+        )
+        assert refreshed.status_code == 200, refreshed.content
+        revoked = client.post(
+            "/oauth/revoke_token/",
+            {
+                "token": refreshed.json()["refresh_token"],
+                "client_id": tokens["client_id"],
+            },
+        )
+        assert revoked.status_code == 200
+    fetch.assert_not_called()
+    assert not Application.objects.filter(client_id=unknown).exists()

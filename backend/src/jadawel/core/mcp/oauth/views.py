@@ -22,7 +22,13 @@ from .throttling import (
     MCPOAuthTokenRateThrottle,
     rate_limited,
 )
-from .validators import MCP_SCOPE, is_storable_text, legacy_resource_key
+from .tokens import basic_client_id
+from .validators import (
+    MCP_SCOPE,
+    MCPTokenEndpointValidator,
+    is_storable_text,
+    legacy_resource_key,
+)
 
 # The consent page shows its own text for these codes. Re-adding the server
 # registers an unknown client again; a rejected CIMD client fails the same way
@@ -55,7 +61,8 @@ def _consent_error_url(request, oauthlib_error) -> str:
 
 def _malformed_form(request) -> JsonResponse | None:
     """
-    The OAuth error for a form the libraries or the database can't handle, else None.
+    The OAuth error for a form or Basic header the libraries or the database can't
+    handle, else None.
     """
 
     try:
@@ -65,10 +72,18 @@ def _malformed_form(request) -> JsonResponse | None:
             is_storable_text(name) and all(map(is_storable_text, values))
             for name, values in request.POST.lists()
         )
-        for name in ("client_id", "redirect_uri", "resource"):
-            for value in request.POST.getlist(name):
-                # Reading the port is what checks it.
-                urlparse(value).port
+        addresses = [
+            value
+            for name in ("client_id", "redirect_uri", "resource")
+            for value in request.POST.getlist(name)
+        ]
+        basic = basic_client_id(request)
+        if basic is not None:
+            ok = ok and is_storable_text(basic)
+            addresses.append(basic)
+        for address in addresses:
+            # Reading the port is what checks it.
+            urlparse(address).port
     except ValueError:
         ok = False
     if ok:
@@ -148,6 +163,8 @@ class MCPTokenView(TokenView):
     refresh every user's token from a few IPs.
     """
 
+    validator_class = MCPTokenEndpointValidator
+
     def post(self, request, *args, **kwargs):
         malformed = _malformed_form(request)
         if malformed is not None:
@@ -164,9 +181,11 @@ class MCPTokenView(TokenView):
 
 class MCPRevokeTokenView(RevokeTokenView):
     """
-    The library's revocation endpoint, rate-limited. It loads the client before
-    checking the token, which fetches and stores a CIMD client.
+    The library's revocation endpoint, rate-limited. Every call counts, because it
+    answers the same whether the token existed or not.
     """
+
+    validator_class = MCPTokenEndpointValidator
 
     def post(self, request, *args, **kwargs):
         malformed = _malformed_form(request)

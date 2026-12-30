@@ -47,7 +47,7 @@ How AI apps sign in to `/mcp`. Nothing has to be set. See `docs/MCP_SIGN_IN.md`.
 | `JADAWEL_MCP_OAUTH_CIMD_ENABLED` | Accepts apps that describe themselves in a document at an `https` address, which the server fetches. Turn it off when the server cannot reach the internet; those apps then register themselves. | `true` |
 | `JADAWEL_MCP_OAUTH_CIMD_ALLOWED_HOSTS` | Comma-separated hosts such documents may come from, or `*` for any public host. | `*` |
 | `JADAWEL_MCP_OAUTH_DCR_ENABLED` | Accepts apps that register themselves. Cursor and most desktop apps need it. | `true` |
-| `JADAWEL_MCP_OAUTH_TOKEN_RATE_LIMITS` | Failed token requests, comma-separated (`s`, `m` or `h`), or `off`. A code or refresh token that exists counts by itself, everything else per client IP, so the failures of others never block a valid one. The client IP needs `JADAWEL_NUM_PROXIES` and, behind another proxy, `JADAWEL_CADDY_TRUSTED_PROXIES`. | `30/m,300/h` |
+| `JADAWEL_MCP_OAUTH_TOKEN_RATE_LIMITS` | Failed token requests, comma-separated (`s`, `m` or `h`), or `off`. A code or refresh token that exists, sent by the app it belongs to, counts by itself, everything else per client IP, so the failures of others never block a valid one. The client IP needs `JADAWEL_NUM_PROXIES` and, behind another proxy, `JADAWEL_CADDY_TRUSTED_PROXIES`. | `30/m,300/h` |
 | `JADAWEL_MCP_OAUTH_AUTHORIZE_RATE_LIMITS` | Sign-in requests per client IP, same format. | `30/m,300/h` |
 | `JADAWEL_MCP_OAUTH_REGISTRATION_RATE_LIMITS` | App registrations per client IP, same format. | `10/m,60/h` |
 

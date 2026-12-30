@@ -159,12 +159,12 @@ class MCPOAuthRateThrottle(BaseThrottle):
 
 class MCPOAuthTokenRateThrottle(MCPOAuthRateThrottle):
     """
-    Limits calls to the OAuth token endpoint. A code or refresh token that exists is
-    counted by itself and everything else per client IP. So the failures of others
-    never stop a valid one, not even when all callers seem to have the same IP, as
-    behind a proxy that isn't in `JADAWEL_CADDY_TRUSTED_PROXIES`. There is no ceiling
-    over both, because reaching it would do just that; looking a token up is one
-    indexed query.
+    Limits calls to the OAuth token endpoint. A code or refresh token that exists,
+    sent for the app it was issued to, is counted by itself and everything else per
+    client IP. So the failures of others never stop a valid one, not even when all
+    callers seem to have the same IP, as behind a proxy that isn't in
+    `JADAWEL_CADDY_TRUSTED_PROXIES`. There is no ceiling over both, because reaching it
+    would do just that; looking a token up is one indexed query.
     """
 
     scope = "mcp_oauth_token"

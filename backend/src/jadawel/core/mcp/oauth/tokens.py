@@ -1,5 +1,7 @@
+import base64
 import hashlib
 from datetime import timedelta
+from urllib.parse import unquote_plus
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
@@ -12,24 +14,57 @@ from jadawel.core.mcp.models import MCPEndpoint
 from .validators import endpoint_id_from_scopes
 
 
+def basic_client_id(request) -> str | None:
+    """
+    The client id in the request's Basic header, read like the library does, or None
+    without such a header.
+
+    :raises ValueError: When the header can't be read.
+    """
+
+    scheme, _, credentials = request.META.get("HTTP_AUTHORIZATION", "").partition(" ")
+    if scheme != "Basic" or not credentials:
+        return None
+    client_id, separator, _ = base64.b64decode(credentials).decode().partition(":")
+    if not separator:
+        raise ValueError("Basic credentials without a colon")
+    return unquote_plus(client_id)
+
+
+def _submitted_client_id(request) -> str | None:
+    """The one app the request says it comes from, or None when it isn't clear."""
+
+    client_ids = set(request.POST.getlist("client_id"))
+    basic = basic_client_id(request)
+    if basic is not None:
+        client_ids.add(basic)
+    return client_ids.pop() if len(client_ids) == 1 else None
+
+
 def known_credential(request) -> str | None:
     """
     A key for the authorization code, refresh token or access token a request to the
-    token or revocation endpoint carries, or None when no such credential was issued.
-    A used refresh token is still known, so using it again counts against itself.
+    token or revocation endpoint carries, or None when no such credential was issued
+    to the app the request says it comes from. Otherwise every old token would be
+    another set of attempts for any other app. A used refresh token is still known, so
+    using it again counts against itself.
     """
 
+    client_id = _submitted_client_id(request)
+    if not client_id:
+        return None
+    lookup = {"application__client_id": client_id}
     code = request.POST.get("code")
-    if code and Grant.objects.filter(code=code).exists():
+    if code and Grant.objects.filter(code=code, **lookup).exists():
         return f"code:{hashlib.sha256(code.encode()).hexdigest()}"
     for name in ("refresh_token", "token"):
         token = request.POST.get(name)
         if not token:
             continue
-        checksum = hashlib.sha256(token.encode()).hexdigest()
+        lookup["token_checksum"] = hashlib.sha256(token.encode()).hexdigest()
         models = (RefreshToken, AccessToken) if name == "token" else (RefreshToken,)
-        if any(m.objects.filter(token_checksum=checksum).exists() for m in models):
-            return f"token:{checksum}"
+        if any(model.objects.filter(**lookup).exists() for model in models):
+            return f"token:{lookup['token_checksum']}"
     return None
 
 
