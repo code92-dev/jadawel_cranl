@@ -2321,6 +2321,8 @@ gave the idea of one formula; nothing was copied.
 | `web-frontend/modules/automation/components/workflow/sidePanels/WorkflowHistory.vue` | The stop link is shown for every run that can be stopped | Same as the first history row |
 | `backend/src/jadawel/contrib/automation/history/{handler,service,exceptions}.py`, `api/history/{views,urls,errors}.py`, `api/workflows/{views,serializers}.py` | The list of runs can leave out their steps; the steps of a run come in pages, and a result is loaded on its own (the addresses are those of Baserow 3). Without `node_histories=false` the list still has them, with limits | Every result of up to 100 runs was loaded at once |
 | `web-frontend/modules/automation/services/history.js`, `store/automationHistory.js`, `components/workflow/sidePanels/{WorkflowHistory,NodeHistory}.vue` | The steps are loaded when a run is opened (`arabase/automation/components/RunSteps.vue`), and a result when it's opened | Same |
+| `backend/src/jadawel/contrib/integrations/local_jadawel/service_types.py` | Every service that returns rows, a trigger too, leaves out the fields hidden from its authorized user, and a summary of such a field is refused | When that user had become a guest, a workflow could mail them values they may not see |
+| `backend/src/jadawel/core/services/dispatch_context.py`, `contrib/automation/automation_dispatch_context.py`, `contrib/integrations/local_jadawel/service_types.py` | `requires_active_account`: in a workflow, no table step works with the account of a deactivated user | The steps went on reading, changing and deleting rows with it |
 
 ### Dashboard filters (docs/DASHBOARD_FILTERS.md)
 

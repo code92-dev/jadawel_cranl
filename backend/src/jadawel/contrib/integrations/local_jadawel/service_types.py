@@ -7,6 +7,7 @@ from typing import (
     Generator,
     List,
     Optional,
+    Set,
     Tuple,
     Type,
     Union,
@@ -31,6 +32,7 @@ from jadawel.contrib.database.api.rows.serializers import (
     get_row_serializer_class,
 )
 from jadawel.contrib.database.api.utils import extract_field_ids_from_list
+from jadawel.contrib.database.api.views.utils import get_additional_hidden_field_ids
 from jadawel.contrib.database.fields.exceptions import (
     FieldDataConstraintException,
     FieldDoesNotExist,
@@ -368,7 +370,56 @@ class LocalJadawelTableServiceType(LocalJadawelServiceType):
                 "The selected table is trashed"
             )
 
+        user = self._get_authorized_user(service)
+        if (
+            dispatch_context.requires_active_account
+            and user is not None
+            and not user.is_active
+        ):
+            raise ServiceImproperlyConfiguredDispatchException(
+                "The account of the integration is deactivated. Choose an integration "
+                "of another user."
+            )
+
         return super().resolve_service_formulas(service, dispatch_context)
+
+    def _get_authorized_user(self, service: ServiceSubClass) -> Optional[AbstractUser]:
+        """Returns the user whose rights the service has."""
+
+        integration = service.integration and service.integration.specific
+        return getattr(integration, "authorized_user", None)
+
+    def _get_hidden_field_ids(self, service: ServiceSubClass) -> Set[int]:
+        """
+        Returns the fields of the table the authorized user may not see. Only a guest
+        has some.
+        """
+
+        user = self._get_authorized_user(service)
+        return get_additional_hidden_field_ids(user, service.table) if user else set()
+
+    def _get_visible_field_names(
+        self,
+        service: ServiceSubClass,
+        model: Type["GeneratedTableModel"],
+        field_names: Optional[List[str]] = None,
+    ) -> Optional[List[str]]:
+        """
+        Leaves the fields out that the authorized user may not see.
+
+        :param model: The model of the table.
+        :param field_names: The names of the fields to return, None for all of them.
+        :return: The names of those that may be returned, None for all of them.
+        """
+
+        hidden_field_ids = self._get_hidden_field_ids(service)
+        if not hidden_field_ids:
+            return field_names
+
+        if field_names is None:
+            field_names = [fo["name"] for fo in model.get_field_objects()]
+        hidden_names = {f"field_{field_id}" for field_id in hidden_field_ids}
+        return [name for name in field_names if name not in hidden_names]
 
     def import_property_name(
         self, property_name: Union[str, int], id_mapping: Dict[str, Any]
@@ -1145,7 +1196,9 @@ class LocalJadawelListRowsUserServiceType(
             "results": rows[:-1] if has_next_page else rows,
             "has_next_page": has_next_page,
             "jadawel_table_model": table_model,
-            "public_allowed_properties": only_field_names,
+            "public_allowed_properties": self._get_visible_field_names(
+                service, table_model, only_field_names
+            ),
         }
 
     def dispatch_transform(self, dispatch_data: Dict[str, Any]) -> DispatchResult:
@@ -1543,6 +1596,11 @@ class LocalJadawelAggregateRowsUserServiceType(
                 raise ServiceImproperlyConfiguredDispatchException(
                     f"The field with ID {service.field.id} is trashed."
                 )
+            if service.field_id in self._get_hidden_field_ids(service):
+                raise ServiceImproperlyConfiguredDispatchException(
+                    f"The user of the integration can't see the field with ID "
+                    f"{service.field_id}."
+                )
             field = service.field.specific
             model = self.get_table_model(service)
             model_field = model._meta.get_field(field.db_column)
@@ -1742,6 +1800,9 @@ class LocalJadawelGetRowUserServiceType(
         table_model = self.get_table_model(service)
 
         queryset = self.build_queryset(service, table, dispatch_context, table_model)
+        visible_field_names = self._get_visible_field_names(
+            service, table_model, only_field_names
+        )
 
         # If no row id is provided return the first item from the queryset
         # This is useful when we want to use filters to specifically choose one
@@ -1752,7 +1813,7 @@ class LocalJadawelGetRowUserServiceType(
             return {
                 "data": queryset.first(),
                 "jadawel_table_model": table_model,
-                "public_allowed_properties": only_field_names,
+                "public_allowed_properties": visible_field_names,
             }
 
         try:
@@ -1760,7 +1821,7 @@ class LocalJadawelGetRowUserServiceType(
             return {
                 "data": row,
                 "jadawel_table_model": table_model,
-                "public_allowed_properties": only_field_names,
+                "public_allowed_properties": visible_field_names,
             }
         except table_model.DoesNotExist:
             raise ServiceImproperlyConfiguredDispatchException(
@@ -2226,7 +2287,9 @@ class LocalJadawelUpsertRowServiceType(
         return {
             "data": row,
             "jadawel_table_model": model,
-            "public_formula_fields": used_field_names,
+            "public_formula_fields": self._get_visible_field_names(
+                service, model, used_field_names
+            ),
         }
 
     def dispatch_transform(self, dispatch_data: Dict[str, Any]) -> DispatchResult:
@@ -2417,8 +2480,14 @@ class LocalJadawelRowsSignalServiceType(
             # Make sure we have an up to date model
             local_model = model.jadawel_table.get_model()
 
+            field_names = self._get_visible_field_names(service, local_model)
+
             serializer = get_row_serializer_class(
-                local_model, RowSerializer, is_response=True, user_field_names=True
+                local_model,
+                RowSerializer,
+                is_response=True,
+                field_ids=field_names and extract_field_ids_from_list(field_names),
+                user_field_names=True,
             )
 
             data_to_process = {
