@@ -3,9 +3,9 @@
 A filter stores its links as ``[{"widget_id": 1, "field_id": 2}]``. They are checked
 every time they are used, never assumed: a linked field can be trashed, become another
 type or be hidden from the dashboard's authorised user, and a linked widget can be
-trashed or moved to another table, long after an editor saved the link. A link that no
-longer holds does nothing until it does again, so restoring a field from the trash
-brings its filters back.
+trashed or moved to another table, long after an editor saved the link. While a link
+does not hold, its widget shows no data as soon as the filter is set: unfiltered data
+would pass for filtered. Restoring a field from the trash brings its filters back.
 """
 
 from typing import Any, Dict, Iterable, List, Optional, Set
@@ -14,6 +14,7 @@ from django.db.models import QuerySet
 
 from rest_framework.exceptions import ValidationError
 
+from arabase.dashboard.filters.exceptions import DashboardFilterNotApplied
 from arabase.dashboard.filters.queries import filter_condition
 from arabase.dashboard.filters.types import (
     FILTER_TYPE_CHOICE,
@@ -34,16 +35,22 @@ from jadawel.core.services.models import Service
 MAX_LINKS = 50
 
 
-def get_link_state(filter_widget) -> Dict[str, Any]:
+def get_link_state(filter_widget, viewer=None) -> Dict[str, Any]:
     """
-    What a filter does right now, for the interface.
+    What a filter does right now for one viewer, for the interface.
 
-    `widget_ids` are the widgets it changes and `options` the choices it offers: the
-    options of the linked fields, merged by name.
+    `widget_ids` are the widgets it changes, `unavailable_widget_ids` those it is linked
+    to but cannot change, and `options` the choices it offers: the options of the
+    linked fields, merged by name.
+
+    :param viewer: The signed-in viewer, or None for a visitor of a public link.
     """
 
-    widget_ids, options = [], {}
-    for link, field in _get_working_links(filter_widget):
+    widget_ids, unavailable_widget_ids, options = [], [], {}
+    for link, field in _get_links(filter_widget, viewer):
+        if field is None:
+            unavailable_widget_ids.append(link["widget_id"])
+            continue
         widget_ids.append(link["widget_id"])
         if filter_widget.filter_type != FILTER_TYPE_CHOICE:
             continue
@@ -55,10 +62,19 @@ def get_link_state(filter_widget) -> Dict[str, Any]:
                 options.setdefault(
                     option.value, {"value": option.value, "color": option.color}
                 )
-    return {"widget_ids": widget_ids, "options": list(options.values())}
+    return {
+        "widget_ids": widget_ids,
+        "unavailable_widget_ids": unavailable_widget_ids,
+        "options": list(options.values()),
+    }
 
 
-def _get_working_links(filter_widget) -> List[tuple[dict, Any]]:
+def _get_links(filter_widget, viewer) -> List[tuple[dict, Any]]:
+    """
+    The links to widgets that are on the dashboard, each with the field it reads or None
+    if the link cannot be used.
+    """
+
     targets = filter_widget.targets or []
     if not targets:
         return []
@@ -97,20 +113,22 @@ def _get_working_links(filter_widget) -> List[tuple[dict, Any]]:
         )
     }
 
-    working = []
+    links = []
     for target in targets:
         widget = widgets.get(target["widget_id"])
-        service = services.get(widget.data_source_id) if widget else None
+        if widget is None:
+            continue
+        service = services.get(widget.data_source_id)
         field = fields.get(target["field_id"])
-        if (
+        works = (
             service is not None
             and field is not None
             and field.table_id == getattr(service, "table_id", None)
             and filter_type_for_field(field) == filter_widget.filter_type
-            and field.id not in _hidden_field_ids(service, field.table)
-        ):
-            working.append((target, field))
-    return working
+            and field.id not in _hidden_field_ids(service, field.table, viewer)
+        )
+        links.append((target, field if works else None))
+    return links
 
 
 def _hidden_field_ids(service, table, viewer=None) -> Set[int]:
@@ -140,6 +158,8 @@ def narrow_queryset(
     :param values: What the viewer sent, by filter widget id.
     :param viewer: The signed-in viewer, or None for a visitor of a public link.
     :raises InvalidDashboardFilterValue: When a value cannot be read.
+    :raises DashboardFilterNotApplied: When a filter that is set is linked to the widget
+        but cannot be applied.
     """
 
     from arabase.dashboard.widgets.models import FilterWidget
@@ -166,33 +186,37 @@ def narrow_queryset(
     hidden_field_ids = None
     for filter_widget in filter_widgets:
         for target in filter_widget.targets:
-            field_object = model._field_objects.get(target["field_id"])
-            if target["widget_id"] not in widget_ids or field_object is None:
+            if target["widget_id"] not in widget_ids:
                 continue
-            field = field_object["field"]
-            if filter_type_for_field(field) != filter_widget.filter_type:
-                continue
-            if hidden_field_ids is None:
-                hidden_field_ids = _hidden_field_ids(service, service.table, viewer)
-            if field.id in hidden_field_ids:
-                continue
-
             value = parse_filter_value(
                 filter_widget.filter_type,
                 filter_widget.operator,
                 values[filter_widget.id],
             )
-            if value is not None:
-                queryset = queryset.filter(
-                    filter_condition(
-                        model,
-                        field,
-                        filter_widget.filter_type,
-                        filter_widget.operator,
-                        value,
-                        tzinfo,
-                    )
+            if value is None:
+                continue
+
+            if hidden_field_ids is None:
+                hidden_field_ids = _hidden_field_ids(service, service.table, viewer)
+            field_object = model._field_objects.get(target["field_id"])
+            field = field_object["field"] if field_object else None
+            if (
+                field is None
+                or filter_type_for_field(field) != filter_widget.filter_type
+                or field.id in hidden_field_ids
+            ):
+                raise DashboardFilterNotApplied()
+
+            queryset = queryset.filter(
+                filter_condition(
+                    model,
+                    field,
+                    filter_widget.filter_type,
+                    filter_widget.operator,
+                    value,
+                    tzinfo,
                 )
+            )
     return queryset
 
 

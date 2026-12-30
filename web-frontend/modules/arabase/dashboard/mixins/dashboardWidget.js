@@ -49,6 +49,10 @@ export default {
     dataSourceMisconfigured() {
       return !!this.dataForDataSource?._error
     },
+    /** A filter is set that can't be applied here, so there is no data to show. */
+    filterNotApplied() {
+      return !!this.dataForDataSource?._filterNotApplied
+    },
     /**
      * Where the rows behind the widget live, for an "open the table" link.
      * Only a signed-in member has the database in their sidebar; the public

@@ -3,7 +3,7 @@ import core, {
 } from '@jadawel/modules/dashboard/store/dashboardApplication'
 import {
   dispatchBody,
-  linkedWidgetIds,
+  affectedWidgetIds,
   readAddress,
 } from '@jadawel/modules/arabase/dashboard/filters'
 import DashboardShareService from '@jadawel/modules/arabase/services/dashboardShare'
@@ -78,7 +78,7 @@ export const actions = {
     const widgetIds = Object.keys(getters.getFilterValues)
       .map((id) => getters.getWidgetById(Number(id)))
       .filter((widget) => widget.filter_type === 'date')
-      .flatMap(linkedWidgetIds)
+      .flatMap(affectedWidgetIds)
     await dispatch('dispatchWidgets', widgetIds)
   },
   async dispatchDataSource({ commit, state, getters }, dataSourceId) {

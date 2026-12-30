@@ -27,7 +27,10 @@ from arabase.api.dashboard_share.serializers import (
     PublicDashboardDataSourceSerializer,
     PublicDashboardSerializer,
 )
-from arabase.dashboard.filters.exceptions import InvalidDashboardFilterValue
+from arabase.dashboard.filters.exceptions import (
+    DashboardFilterNotApplied,
+    InvalidDashboardFilterValue,
+)
 from arabase.dashboard.filters.serializers import DispatchFiltersSerializer
 from arabase.dashboard.filters.values import read_viewer_filters
 from arabase.dashboard.share.dispatch_context import (
@@ -49,6 +52,7 @@ from jadawel.contrib.dashboard.api.data_sources.errors import (
     ERROR_DASHBOARD_DATA_DOES_NOT_EXIST,
     ERROR_DASHBOARD_DATA_SOURCE_DOES_NOT_EXIST,
     ERROR_DASHBOARD_DATA_SOURCE_IMPROPERLY_CONFIGURED,
+    ERROR_DASHBOARD_FILTER_NOT_APPLIED,
     ERROR_DASHBOARD_FILTER_VALUE_INVALID,
 )
 from jadawel.contrib.dashboard.api.widgets.serializers import WidgetSerializer
@@ -79,9 +83,13 @@ PUBLIC_ERRORS = {
 }
 
 
-def public_dashboard_payload(dashboard) -> dict:
+def public_dashboard_payload(dashboard, viewer=None) -> dict:
     """The dashboard, its widgets and its data sources as a link visitor sees
-    them. Also what a link saved to "My dashboards" returns (``saved``)."""
+    them. Also what a link saved to "My dashboards" returns (``saved``).
+
+    :param viewer: The visitor, if they are signed in: what a filter can do depends on
+        the fields they may see.
+    """
 
     # Both handlers return lists, so they can be read again below after the
     # allow-list is built from them.
@@ -94,7 +102,10 @@ def public_dashboard_payload(dashboard) -> dict:
         "dashboard": PublicDashboardSerializer(dashboard).data,
         "widgets": [
             widget_type_registry.get_serializer(
-                widget, WidgetSerializer, extra_params={"public": True}
+                widget,
+                WidgetSerializer,
+                context={"viewer": viewer},
+                extra_params={"public": True},
             ).data
             for widget in widgets
         ],
@@ -155,6 +166,7 @@ PUBLIC_DISPATCH_ERRORS = {
         ERROR_DASHBOARD_DATA_SOURCE_IMPROPERLY_CONFIGURED
     ),
     DoesNotExist: ERROR_DASHBOARD_DATA_DOES_NOT_EXIST,
+    DashboardFilterNotApplied: ERROR_DASHBOARD_FILTER_NOT_APPLIED,
     InvalidDashboardFilterValue: ERROR_DASHBOARD_FILTER_VALUE_INVALID,
 }
 
@@ -183,7 +195,7 @@ class PublicDashboardInfoView(APIView):
         share = DashboardShareHandler().get_public_share_by_slug(
             slug, get_public_authorization_token(request)
         )
-        return Response(public_dashboard_payload(share.dashboard))
+        return Response(public_dashboard_payload(share.dashboard, request.user))
 
 
 class PublicDashboardDispatchView(APIView):
@@ -210,6 +222,7 @@ class PublicDashboardDispatchView(APIView):
             400: get_error_schema(
                 [
                     "ERROR_DASHBOARD_DATA_SOURCE_IMPROPERLY_CONFIGURED",
+                    "ERROR_DASHBOARD_FILTER_NOT_APPLIED",
                     "ERROR_DASHBOARD_FILTER_VALUE_INVALID",
                 ]
             ),

@@ -35,3 +35,9 @@ ERROR_DASHBOARD_FILTER_VALUE_INVALID = (
     HTTP_400_BAD_REQUEST,
     "The value of a dashboard filter is invalid: {e}",
 )
+
+ERROR_DASHBOARD_FILTER_NOT_APPLIED = (
+    "ERROR_DASHBOARD_FILTER_NOT_APPLIED",
+    HTTP_400_BAD_REQUEST,
+    "A filter that is set can't be applied to this widget.",
+)

@@ -29,6 +29,8 @@ from arabase.integrations.local_jadawel.upcoming_rows import (
     LocalJadawelUpcomingRowsUserServiceType,
 )
 from arabase.saved_dashboards.models import SavedDashboard
+from arabase.table_access.constants import WORKSPACE_USER_PERMISSION_GUEST
+from arabase.table_access.models import TableAccessLevel, TableGrant
 from jadawel.contrib.dashboard.data_sources.service import DashboardDataSourceService
 from jadawel.contrib.dashboard.widgets.service import WidgetService
 from jadawel.contrib.dashboard.widgets.trash_types import WidgetTrashableItemType
@@ -172,6 +174,16 @@ class Board:
         response = self.dispatch({"filters": {str(filter_widget.id): value}, **extra})
         assert response.status_code == HTTP_200_OK, response.json()
         return [row["Name"].split(" ")[0] for row in response.json()["results"]]
+
+    def assert_refused(self, response):
+        """The widget gets no numbers at all, rather than unfiltered ones, and the
+        answer says neither why nor which field it is about."""
+
+        assert response.status_code == HTTP_400_BAD_REQUEST, response.json()
+        assert response.json() == {
+            "error": "ERROR_DASHBOARD_FILTER_NOT_APPLIED",
+            "detail": "A filter that is set can't be applied to this widget.",
+        }
 
     def patch(self, widget, values, token=None):
         return self.api_client.patch(
@@ -566,7 +578,7 @@ def test_an_editor_cannot_link_a_field_they_do_not_see(board, hide):
 
 
 @pytest.mark.django_db
-def test_a_field_hidden_from_the_authorised_user_filters_nothing(
+def test_a_filter_on_a_field_hidden_from_the_authorised_user_is_refused(
     board, hide, data_fixture
 ):
     salary = board.filter("number", board.salary, "at_least")
@@ -577,22 +589,117 @@ def test_a_field_hidden_from_the_authorised_user_filters_nothing(
     board.integration.save()
     hide(reader, board.salary)
 
-    assert board.names(salary, "250") == ALL
+    body = {"filters": {salary.id: "250"}}
+    board.assert_refused(board.dispatch(body))
     assert salary.get_link_state()["widget_ids"] == []
-    slug = board.share()
-    rows = board.public_dispatch(slug, {"filters": {salary.id: "250"}}).json()
-    assert len(rows["results"]) == 4
+    assert salary.get_link_state()["unavailable_widget_ids"] == [board.records.id]
+    board.assert_refused(board.public_dispatch(board.share(), body))
 
 
 @pytest.mark.django_db
-def test_a_field_hidden_from_the_viewer_filters_nothing(board, hide, data_fixture):
+def test_a_filter_on_a_field_hidden_from_the_viewer_is_refused(
+    board, hide, data_fixture
+):
     viewer, token = data_fixture.create_user_and_token(workspace=board.workspace)
     salary = board.filter("number", board.salary, "at_least")
     hide(viewer, board.salary)
 
     body = {"filters": {salary.id: "250"}}
-    assert len(board.dispatch(body, token=token).json()["results"]) == 4
+    board.assert_refused(board.dispatch(body, token=token))
     assert len(board.dispatch(body).json()["results"]) == 1
+    # Without a value there is nothing to apply.
+    for empty in ({}, {"filters": {salary.id: None}}, {"filters": {salary.id: ""}}):
+        assert len(board.dispatch(empty, token=token).json()["results"]) == 4
+
+    def link_state(token):
+        widgets = board.api_client.get(
+            reverse(
+                "api:dashboard:widgets:list",
+                kwargs={"dashboard_id": board.dashboard.id},
+            ),
+            HTTP_AUTHORIZATION=f"JWT {token}",
+        ).json()
+        return next(w for w in widgets if w["id"] == salary.id)["link_state"]
+
+    assert link_state(board.token)["widget_ids"] == [board.records.id]
+    assert link_state(token)["widget_ids"] == []
+    assert link_state(token)["unavailable_widget_ids"] == [board.records.id]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("source", ["public", "saved"])
+def test_a_guest_never_gets_unfiltered_rows_as_filtered(board, data_fixture, source):
+    """A count, rollup or formula over a table the guest wasn't granted is hidden from
+    them, while a visitor who isn't signed in reads it as the authorised user does."""
+
+    other = data_fixture.create_database_table(database=board.database)
+    board.create_field("text", "Name", table=other, primary=True)
+    link = board.create_field("link_row", "Clients", link_row_table=other)
+    count = board.create_field("count", "Number", through_field_id=link.id)
+    client = other.get_model().objects.create()
+    row = board.table.get_model().objects.first()
+    RowHandler().update_rows(
+        board.user, board.table, [{"id": row.id, link.db_column: [client.id]}]
+    )
+    guest, token = data_fixture.create_user_and_token()
+    TableGrant.objects.create(
+        workspace_user=data_fixture.create_user_workspace(
+            workspace=board.workspace,
+            user=guest,
+            permissions=WORKSPACE_USER_PERMISSION_GUEST,
+        ),
+        table=board.table,
+        level=TableAccessLevel.VIEWER,
+    )
+    linked = board.filter("number", count, "at_least")
+    status = board.filter("choice", board.status)
+    slug = board.share()
+    auth = {"HTTP_AUTHORIZATION": f"JWT {token}"}
+    if source == "public":
+        page = reverse("api:arabase:public_dashboard", kwargs={"slug": slug})
+        dispatch = reverse(
+            "api:arabase:public_dashboard_dispatch",
+            kwargs={"slug": slug, "data_source_id": board.records.data_source_id},
+        )
+    else:
+        saved = board.api_client.post(
+            reverse("api:arabase:my_dashboards_add_link"),
+            {
+                "url": f"{settings.PUBLIC_WEB_FRONTEND_URL}/public/dashboard/{slug}",
+                "password": "",
+            },
+            format="json",
+            **auth,
+        ).json()["id"]
+        page = reverse(
+            "api:arabase:my_dashboard_content", kwargs={"saved_dashboard_id": saved}
+        )
+        dispatch = reverse(
+            "api:arabase:my_dashboard_dispatch",
+            kwargs={
+                "saved_dashboard_id": saved,
+                "data_source_id": board.records.data_source_id,
+            },
+        )
+
+    def states(**headers):
+        widgets = board.api_client.get(page, **headers).json()["widgets"]
+        return {w["id"]: w["link_state"] for w in widgets if w["type"] == "filter"}
+
+    def send(filters, **headers):
+        return board.api_client.post(
+            dispatch, {"filters": filters}, format="json", **headers
+        )
+
+    board.assert_refused(send({linked.id: "1"}, **auth))
+    assert states(**auth)[linked.id]["widget_ids"] == []
+    assert states(**auth)[linked.id]["unavailable_widget_ids"] == [board.records.id]
+    # What the guest may read still filters.
+    assert states(**auth)[status.id]["widget_ids"] == [board.records.id]
+    assert len(send({status.id: ["Open"]}, **auth).json()["results"]) == 2
+    if source == "public":
+        assert len(send({linked.id: "1"}).json()["results"]) == 1
+        assert states()[linked.id]["widget_ids"] == [board.records.id]
 
 
 # --- the public link ----------------------------------------------------------
@@ -643,6 +750,7 @@ def test_the_public_page_does_not_name_the_linked_fields(board, api_client):
     assert "targets" not in widget
     assert widget["link_state"] == {
         "widget_ids": [board.records.id],
+        "unavailable_widget_ids": [],
         "options": [
             {"value": "Open", "color": "blue"},
             {"value": "Closed", "color": "red"},
@@ -719,6 +827,17 @@ def test_filters_are_passed_on_to_another_server(data_fixture, api_client):
     api_client.post(url, {**body, "secret": "x"}, format="json", **auth)
     assert json.loads(responses.calls[-1].request.body) == body
 
+    # What that server says about a filter reaches the widget too.
+    refusal = {
+        "error": "ERROR_DASHBOARD_FILTER_NOT_APPLIED",
+        "detail": "Anything the other server says",
+    }
+    responses.replace(responses.POST, f"{api}dispatch/11/", json=refusal, status=400)
+    refused = api_client.post(url, body, format="json", **auth)
+    assert refused.status_code == HTTP_400_BAD_REQUEST
+    assert refused.json()["error"] == "ERROR_DASHBOARD_FILTER_NOT_APPLIED"
+    assert "Anything" not in refused.json()["detail"]
+
     calls = len(responses.calls)
     bad = api_client.post(url, {"filters": "x"}, format="json", **auth)
     assert bad.status_code == HTTP_400_BAD_REQUEST
@@ -729,12 +848,17 @@ def test_filters_are_passed_on_to_another_server(data_fixture, api_client):
 
 
 @pytest.mark.django_db
-def test_a_trashed_field_stops_filtering_until_it_is_restored(board):
+def test_a_filter_on_a_trashed_field_is_refused_until_it_is_restored(board):
     status = board.filter("choice", board.status)
     FieldHandler().delete_field(board.user, board.status)
 
-    assert board.names(status, ["Open"]) == ALL
-    assert status.get_link_state() == {"widget_ids": [], "options": []}
+    board.assert_refused(board.dispatch({"filters": {status.id: ["Open"]}}))
+    assert board.names(status, []) == ALL
+    assert status.get_link_state() == {
+        "widget_ids": [],
+        "unavailable_widget_ids": [board.records.id],
+        "options": [],
+    }
     # Saving something else keeps the link.
     response = board.patch(status, {"title": "State", "targets": status.targets})
     assert response.status_code == HTTP_200_OK, response.json()
@@ -745,20 +869,22 @@ def test_a_trashed_field_stops_filtering_until_it_is_restored(board):
 
 
 @pytest.mark.django_db
-def test_a_field_of_another_type_stops_filtering(board):
+def test_a_filter_on_a_field_of_another_type_is_refused(board):
     status = board.filter("choice", board.status)
     FieldHandler().update_field(board.user, board.status, new_type_name="text")
-    assert board.names(status, ["Open"]) == ALL
+    board.assert_refused(board.dispatch({"filters": {status.id: ["Open"]}}))
     assert status.get_link_state()["widget_ids"] == []
 
 
 @pytest.mark.django_db
-def test_a_widget_on_another_table_stops_filtering(board, data_fixture):
+def test_a_filter_on_a_widget_that_moved_to_another_table_is_refused(
+    board, data_fixture
+):
     status = board.filter("choice", board.status)
     other = data_fixture.create_database_table(database=board.database)
     board.create_field("text", "Name", table=other, primary=True)
     board.configure(board.records, "local_jadawel_list_rows", table=other)
-    assert board.names(status, ["Open"]) == []
+    board.assert_refused(board.dispatch({"filters": {status.id: ["Open"]}}))
     assert status.get_link_state()["widget_ids"] == []
 
 
@@ -767,6 +893,7 @@ def test_trashed_widgets_and_filters_do_nothing(board):
     status = board.filter("choice", board.status)
     WidgetService().delete_widget(board.user, board.records.id)
     assert status.get_link_state()["widget_ids"] == []
+    assert status.get_link_state()["unavailable_widget_ids"] == []
     TrashHandler.restore_item(
         board.user, WidgetTrashableItemType.type, board.records.id
     )

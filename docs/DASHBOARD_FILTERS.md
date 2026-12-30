@@ -51,9 +51,16 @@ choices, `from..to` for a range.
   from the saved widget.
 - A filter only adds conditions. The widget's own filters and its view's still hold.
 - An editor can only link a field they can see, on a table the linked widget reads.
-- A link does nothing while its field is in the trash, is of another type, belongs to
+- A link cannot be used while its field is in the trash, is of another type, belongs to
   another table, or is hidden from the integration's authorised user or from the viewer.
   It works again when that ends. The settings mark such a link.
+- A widget never shows unfiltered data as if it were filtered. If a filter is set and its
+  link to a widget cannot be used, the server refuses that widget's data
+  (`ERROR_DASHBOARD_FILTER_NOT_APPLIED`) and the widget says so. The answer gives no
+  reason, because that could name a hidden field.
+- `link_state` tells each viewer which linked widgets the filter changes for them and
+  which it cannot. A filter that can change none is switched off and holds no value, also
+  when the address has one.
 - A value that cannot be read is refused (`ERROR_DASHBOARD_FILTER_VALUE_INVALID`).
   Ignoring it would show everything, which looks like a filter that worked.
 - A public link gets the ids of the linked widgets and the names of the choices, not

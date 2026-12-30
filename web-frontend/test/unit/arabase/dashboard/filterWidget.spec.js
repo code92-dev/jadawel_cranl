@@ -5,6 +5,7 @@ import DashboardCanvasToolbar from '@jadawel/modules/arabase/dashboard/component
 import FilterDayInput from '@jadawel/modules/arabase/dashboard/components/widget/FilterDayInput'
 import FilterWidget from '@jadawel/modules/arabase/dashboard/components/widget/FilterWidget'
 import FilterWidgetSettings from '@jadawel/modules/arabase/dashboard/components/widget/FilterWidgetSettings'
+import WidgetFrame from '@jadawel/modules/arabase/dashboard/components/widget/WidgetFrame'
 
 const dashboard = { id: 9, workspace: { id: 1 } }
 
@@ -66,6 +67,19 @@ describe('FilterWidget', () => {
       link_state: { widget_ids: [], options: [] },
     })
     expect(wrapper.find('input').attributes('disabled')).toBeDefined()
+    const title = () =>
+      wrapper.find('.widget-filter__control').attributes('title')
+    expect(title()).toBe('filterWidget.notLinked')
+    await wrapper.setProps({
+      widget: widget({
+        link_state: {
+          widget_ids: [],
+          unavailable_widget_ids: [1],
+          options: [],
+        },
+      }),
+    })
+    expect(title()).toBe('filterWidget.unavailable')
   })
 
   test('a number is used once it can be read', async () => {
@@ -111,6 +125,24 @@ describe('FilterWidget', () => {
     })
     wrapper.vm.pick(new Date(2026, 1, 5))
     expect(wrapper.emitted('update:modelValue')).toEqual([['2026-02-05']])
+  })
+})
+
+describe('WidgetFrame with a filter that is not applied', () => {
+  test('says so instead of showing data or blaming the settings', async () => {
+    const wrapper = await mountSuspended(WidgetFrame, {
+      props: {
+        widget: { title: 'Total' },
+        misconfigured: true,
+        misconfiguredMessage: 'Fix it',
+        filterNotApplied: true,
+      },
+      slots: { default: () => '60' },
+    })
+    expect(wrapper.text()).toContain('widgetFrame.filterNotApplied')
+    expect(wrapper.text()).not.toContain('60')
+    expect(wrapper.text()).not.toContain('Fix it')
+    expect(wrapper.text()).not.toContain('widget.fixConfiguration')
   })
 })
 

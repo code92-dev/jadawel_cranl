@@ -27,7 +27,7 @@
     <div
       class="widget-filter__control"
       :class="{ 'widget-filter__control--range': isRange }"
-      :title="isLinked ? null : $t('filterWidget.notLinked')"
+      :title="offReason"
       role="group"
       :aria-labelledby="labelId"
     >
@@ -98,6 +98,7 @@ import debounce from 'lodash/debounce'
 import isEqual from 'lodash/isEqual'
 import FilterDayInput from '@jadawel/modules/arabase/dashboard/components/widget/FilterDayInput'
 import {
+  affectedWidgetIds,
   isRange,
   linkedWidgetIds,
   parseNumber,
@@ -149,6 +150,15 @@ export default {
     },
     isLinked() {
       return linkedWidgetIds(this.widget).length > 0
+    },
+    /** Why the control is off, or null while it can be used. */
+    offReason() {
+      if (this.isLinked) {
+        return null
+      }
+      return affectedWidgetIds(this.widget).length > 0
+        ? this.$t('filterWidget.unavailable')
+        : this.$t('filterWidget.notLinked')
     },
     isMultiple() {
       return this.widget.operator !== 'is'

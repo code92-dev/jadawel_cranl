@@ -17,7 +17,7 @@
             {{ title }}
           </h3>
           <Badge
-            v-if="misconfigured && !loading"
+            v-if="misconfigured && !filterNotApplied && !loading"
             color="red"
             size="small"
             indicator
@@ -44,6 +44,19 @@
         <span class="widget-frame__skeleton-line"></span>
         <span class="widget-frame__skeleton-line"></span>
         <span class="widget-frame__skeleton-line"></span>
+      </div>
+      <div
+        v-else-if="filterNotApplied"
+        class="widget-frame__state"
+        role="status"
+      >
+        <i
+          class="iconoir-filter-alt widget-frame__state-icon"
+          aria-hidden="true"
+        ></i>
+        <p class="widget-frame__state-text">
+          {{ $t('widgetFrame.filterNotApplied') }}
+        </p>
       </div>
       <div v-else-if="misconfigured" class="widget-frame__state">
         <i
@@ -109,6 +122,11 @@ export default {
       default: false,
     },
     misconfigured: {
+      type: Boolean,
+      default: false,
+    },
+    /** Shown instead of data that a filter in use should have narrowed. */
+    filterNotApplied: {
       type: Boolean,
       default: false,
     },

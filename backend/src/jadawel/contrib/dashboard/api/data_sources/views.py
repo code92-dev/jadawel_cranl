@@ -6,7 +6,10 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from arabase.dashboard.filters.exceptions import InvalidDashboardFilterValue
+from arabase.dashboard.filters.exceptions import (
+    DashboardFilterNotApplied,
+    InvalidDashboardFilterValue,
+)
 from arabase.dashboard.filters.serializers import DispatchFiltersSerializer
 from arabase.dashboard.filters.values import read_viewer_filters
 from jadawel.api.decorators import map_exceptions, validate_data_custom_fields
@@ -48,6 +51,7 @@ from .errors import (
     ERROR_DASHBOARD_DATA_SOURCE_CANNOT_USE_SERVICE_TYPE,
     ERROR_DASHBOARD_DATA_SOURCE_DOES_NOT_EXIST,
     ERROR_DASHBOARD_DATA_SOURCE_IMPROPERLY_CONFIGURED,
+    ERROR_DASHBOARD_FILTER_NOT_APPLIED,
     ERROR_DASHBOARD_FILTER_VALUE_INVALID,
     ERROR_SERVICE_CONFIGURATION_NOT_ALLOWED,
 )
@@ -230,6 +234,7 @@ class DispatchDashboardDataSourceView(APIView):
             400: get_error_schema(
                 [
                     "ERROR_DASHBOARD_DATA_SOURCE_IMPROPERLY_CONFIGURED",
+                    "ERROR_DASHBOARD_FILTER_NOT_APPLIED",
                     "ERROR_DASHBOARD_FILTER_VALUE_INVALID",
                 ]
             ),
@@ -243,6 +248,7 @@ class DispatchDashboardDataSourceView(APIView):
             DashboardDataSourceImproperlyConfigured: ERROR_DASHBOARD_DATA_SOURCE_IMPROPERLY_CONFIGURED,
             ServiceImproperlyConfiguredDispatchException: ERROR_DASHBOARD_DATA_SOURCE_IMPROPERLY_CONFIGURED,
             DoesNotExist: ERROR_DASHBOARD_DATA_DOES_NOT_EXIST,
+            DashboardFilterNotApplied: ERROR_DASHBOARD_FILTER_NOT_APPLIED,
             InvalidDashboardFilterValue: ERROR_DASHBOARD_FILTER_VALUE_INVALID,
         }
     )
