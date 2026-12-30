@@ -145,6 +145,10 @@ export function populateView(view, registry) {
   return type.populate(view)
 }
 
+// The composables need the app of the store. A store in a test doesn't have one.
+const runInAppOfStore = (store, callback) =>
+  store.runWithContext ? store.runWithContext(callback) : callback()
+
 export const state = () => ({
   types: {},
   loading: false,
@@ -425,7 +429,11 @@ export const actions = {
       commit('SET_LOADING', false)
 
       // Get the default view for the table.
-      const defaultViewId = readDefaultViewIdFromCookie(table.id)
+      // The cookies are those of the current app, which after an `await` can be the
+      // one of another visitor on the server.
+      const defaultViewId = await runInAppOfStore(this, () =>
+        readDefaultViewIdFromCookie(table.id)
+      )
       if (defaultViewId !== null) {
         commit('SET_DEFAULT_VIEW_ID', defaultViewId)
       }
@@ -691,7 +699,7 @@ export const actions = {
     commit('SET_DEFAULT_VIEW_ID', view.id)
 
     // Set the default view for the table.
-    saveDefaultViewIdInCookie(view, $config)
+    runInAppOfStore(this, () => saveDefaultViewIdInCookie(view, $config))
 
     dispatch(
       'undoRedo/updateCurrentScopeSet',

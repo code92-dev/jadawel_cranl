@@ -36,15 +36,19 @@ def matches_nothing_for_visitor(formula, resolved_value, dispatch_context) -> bo
         return False
 
     if not str(resolved_value).strip():
-        return _depends_on_visitor(formula, page, set())
+        return bool(_find_visitor_formulas(formula, page))
 
     if visitor.is_authenticated:
         return False
 
     # A formula that checks whether someone is signed in has a value of its own for
     # when nobody is.
-    details = _user_details(formula)
-    return bool(details) and "is_authenticated" not in details
+    if "is_authenticated" in _user_details(formula):
+        return False
+    return any(
+        "is_authenticated" not in _user_details(visitor_formula)
+        for visitor_formula in _find_visitor_formulas(formula, page)
+    )
 
 
 def _text(formula) -> str:
@@ -58,35 +62,34 @@ def _user_details(formula) -> set[str]:
     return set(_USER_REGEX.findall(_text(formula)))
 
 
-def _depends_on_visitor(formula, page, seen: set[int]) -> bool:
+def _find_visitor_formulas(formula, page) -> list:
     """
-    Whether the formula reads the visitor, or a data source that does. The latter finds
-    nothing for a signed-out visitor, so what is read from it is empty as well.
+    The formulas that read the visitor: this one, or those of the data sources that it
+    reads. Such a data source finds nothing for a signed-out visitor, so what is read
+    from it is empty as well.
     """
 
     from jadawel.contrib.builder.data_sources.exceptions import DataSourceDoesNotExist
     from jadawel.contrib.builder.data_sources.handler import DataSourceHandler
 
-    if _user_details(formula):
-        return True
+    found, seen, todo = [], set(), [formula]
+    while todo:
+        formula = todo.pop()
+        if _user_details(formula):
+            found.append(formula)
 
-    for data_source_id in map(int, _DATA_SOURCE_REGEX.findall(_text(formula))):
-        if data_source_id in seen:
-            continue
-        seen.add(data_source_id)
-        try:
-            data_source = DataSourceHandler().get_data_source_with_cache(
-                page, data_source_id
-            )
-        except DataSourceDoesNotExist:
-            continue
-        if not data_source.service_id:
-            continue
-        service = data_source.service.specific
-        if any(
-            _depends_on_visitor(used_formula, page, seen)
-            for used_formula in service.get_type().formula_generator(service)
-        ):
-            return True
+        for data_source_id in map(int, _DATA_SOURCE_REGEX.findall(_text(formula))):
+            if data_source_id in seen:
+                continue
+            seen.add(data_source_id)
+            try:
+                data_source = DataSourceHandler().get_data_source_with_cache(
+                    page, data_source_id
+                )
+            except DataSourceDoesNotExist:
+                continue
+            if data_source.service_id:
+                service = data_source.service.specific
+                todo.extend(service.get_type().formula_generator(service))
 
-    return False
+    return found

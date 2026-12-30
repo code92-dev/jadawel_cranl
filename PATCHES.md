@@ -69,6 +69,8 @@ The server renders the pages of every visitor in one process. Tests are in
 | `web-frontend/modules/{automation,builder}/store/*.js`, `core/store/{integration,userSource}.js` (16 stores) | The state is a function, as in Baserow 3.0.2 | It was one object for the whole server: what one visitor loaded was sent along in the pages of the others, the login page included |
 | `web-frontend/modules/automation/store/{automationHistory,automationWorkflowNode}.js`, `builder/store/publicBuilder.js` | Requests use `this.$client` instead of `useNuxtApp().$client` | After an `await` that is the client, and the session, of whichever visitor the server is busy with |
 | `web-frontend/modules/builder/store/elementContent.js` | The requests in progress are kept per store | One visitor's request aborted the one of another |
+| `web-frontend/modules/database/store/view/grid.js` | The requests that are shared or cancelled are kept per store | Two visitors who opened the same grouped grid at the same moment shared one answer: a guest received the rows of the admin, hidden fields included |
+| `web-frontend/modules/{core/plugins/clientHandler.js,builder/pages/publicPage.vue,database/store/view.js}` | The error page, the redirect and the default view cookie use the app of the visitor (`runWithContext`) | After an `await` they could be applied to another visitor |
 
 **Component upgrades**
 

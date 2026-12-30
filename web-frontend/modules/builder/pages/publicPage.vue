@@ -50,6 +50,9 @@ const nuxtApp = useNuxtApp()
 
 const { $registry, $i18n } = nuxtApp
 
+// After an `await` the current app can be the one of another visitor on the server.
+const redirect = (...args) => nuxtApp.runWithContext(() => navigateTo(...args))
+
 const requestHostname = useRequestURL().hostname
 
 const {
@@ -132,7 +135,7 @@ const {
             await logOffAndReturnToLogin({
               builder,
               store,
-              redirect: navigateTo,
+              redirect,
             })
           } else {
             throw error
@@ -230,7 +233,7 @@ const {
       if (error.response?.status === 401) {
         // this case can happen if the site has been published with changes in the
         // user source. In this case we want to unlog the user.
-        await logOffAndReturnToLogin({ builder, store, redirect: navigateTo })
+        await logOffAndReturnToLogin({ builder, store, redirect })
       } else if (
         error.response?.status === 404 &&
         error.response?.data?.error === 'ERROR_PAGE_DOES_NOT_EXIST'

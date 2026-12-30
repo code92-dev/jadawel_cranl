@@ -601,7 +601,11 @@ export default defineNuxtPlugin({
 
     client.interceptors.response.use(
       null,
-      makeErrorResponseInterceptor(store, nuxtApp, clientErrorMap, showError)
+      // The error page is the one of the current app, which by the time of the response
+      // can be the one of another visitor on the server.
+      makeErrorResponseInterceptor(store, nuxtApp, clientErrorMap, (error) =>
+        nuxtApp.runWithContext(() => showError(error))
+      )
     )
 
     const shouldInterceptRequest = () =>
