@@ -156,6 +156,10 @@ Terms introduced by the Excel/ODS import and export features. Keep "Excel",
 | English | Arabic | Notes |
 |---------|--------|-------|
 | Protected field | حقل محمي | A field whose non-empty values are replaced with mask tokens at its MCP endpoint boundary. Do not use حقل مشفّر. |
+| Connected assistant | مساعد متصل | pl. المساعدون المتصلون. An outside AI app (Claude, ChatGPT…) a person let into a workspace by signing in. Not Sanad, which is المساعد الذكي. The consent page says التطبيق. |
+| Allow / Don't allow (consent) | السماح / عدم السماح | The two answers of the page where an app asks for access. |
+| Disconnect | قطع الاتصال | Ends an app's access at once. |
+| Key address | عنوان يحتوي على مفتاح | The older way to connect: an address that is itself the secret. |
 | Endpoint protection policy | سياسة حماية الحقول | The protected fields selected for one MCP endpoint. |
 | Mask token | رمز إخفاء | An opaque reference returned through MCP instead of a protected value. |
 | Protected derivative | مشتق محمي | A value that would reproduce or expose information from a protected field. |

@@ -55,6 +55,7 @@ export default defineNuxtModule({
     nuxt.options.css.push(resolve('./assets/scss/admin_backup.scss'))
     nuxt.options.css.push(resolve('./assets/scss/html_page_view.scss'))
     nuxt.options.css.push(resolve('./assets/scss/mcp_protection.scss'))
+    nuxt.options.css.push(resolve('./assets/scss/mcp_connections.scss'))
     nuxt.options.css.push(resolve('./assets/scss/row_coloring.scss'))
     nuxt.options.css.push(resolve('./assets/scss/kanban.scss'))
     nuxt.options.css.push(resolve('./assets/scss/table_access.scss'))

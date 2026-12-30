@@ -2,8 +2,15 @@
   <div>
     <template v-if="page === 'list'">
       <h2 class="box__title">{{ $t('mcpEndpointSettings.title') }}</h2>
+      <McpConnections :applications="applications" />
+      <h3 class="mcp-connections__title">
+        {{ $t('mcpConnections.olderTitle') }}
+      </h3>
+      <p class="mcp-connections__text" data-test="mcp-older-way">
+        {{ $t('mcpConnections.olderDescription') }}
+      </p>
       <div class="align-right">
-        <button class="button button--primary" @click="page = 'create'">
+        <button class="button button--secondary" @click="page = 'create'">
           {{ $t('mcpEndpointSettings.createEndpoint') }}
           <i class="iconoir-plus"></i>
         </button>
@@ -12,7 +19,7 @@
       <div v-if="listLoading" class="loading"></div>
       <div v-else>
         <p v-if="endpoints.length === 0" class="margin-top-3">
-          {{ $t('mcpEndpointSettings.noEndpointsMessage') }}
+          {{ $t('mcpConnections.olderEmpty') }}
         </p>
         <div
           v-for="endpoint in endpoints"
@@ -86,13 +93,19 @@ import { mapState } from 'vuex'
 import error from '@jadawel/modules/core/mixins/error'
 import McpEndpoint from '@jadawel/modules/core/components/settings/McpEndpoint'
 import McpEndpointService from '@jadawel/modules/core/services/mcpEndpoint'
+import McpConnections from '@jadawel/modules/arabase/mcp/components/McpConnections'
 import McpProtectionFlow from '@jadawel/modules/arabase/mcp/components/McpProtectionFlow'
 import McpProtectionPolicyEditor from '@jadawel/modules/arabase/mcp/components/McpProtectionPolicyEditor'
 import ProtectionPolicyService from '@jadawel/modules/arabase/mcp/services/protectionPolicy'
 
 export default {
   name: 'McpProtectedEndpointSettings',
-  components: { McpEndpoint, McpProtectionFlow, McpProtectionPolicyEditor },
+  components: {
+    McpConnections,
+    McpEndpoint,
+    McpProtectionFlow,
+    McpProtectionPolicyEditor,
+  },
   mixins: [error],
   data() {
     return {

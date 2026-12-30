@@ -38,6 +38,19 @@ variable and the two should always be set together.
 | `JADAWEL_SANAD_MONTHLY_TURN_LIMIT` | Messages Sanad answers per workspace per calendar month (UTC), for workspaces without their own limit. Read at call time; empty, `0` or not a number means no limit. See `docs/SANAD_AI_ASSISTANT.md#budget`. | unlimited |
 | `JADAWEL_SANAD_MONTHLY_TOKEN_LIMIT` | Model tokens (input plus output) Sanad may use per workspace per calendar month, for workspaces without their own limit. Same rules as above. | unlimited |
 
+### MCP sign-in
+
+How AI apps sign in to `/mcp`. Nothing has to be set. See `docs/MCP_SIGN_IN.md`.
+
+| Variable | Description | Default |
+|---|---|---|
+| `JADAWEL_MCP_OAUTH_CIMD_ENABLED` | Accepts apps that describe themselves in a document at an `https` address, which the server fetches. Turn it off when the server cannot reach the internet; those apps then register themselves. | `true` |
+| `JADAWEL_MCP_OAUTH_CIMD_ALLOWED_HOSTS` | Comma-separated hosts such documents may come from, or `*` for any public host. | `*` |
+| `JADAWEL_MCP_OAUTH_DCR_ENABLED` | Accepts apps that register themselves. Cursor and most desktop apps need it. | `true` |
+| `JADAWEL_MCP_OAUTH_TOKEN_RATE_LIMITS` | Failed token requests, comma-separated (`s`, `m` or `h`), or `off`. A code or refresh token that exists counts by itself, everything else per client IP, so the failures of others never block a valid one. The client IP needs `JADAWEL_NUM_PROXIES` and, behind another proxy, `JADAWEL_CADDY_TRUSTED_PROXIES`. | `30/m,300/h` |
+| `JADAWEL_MCP_OAUTH_AUTHORIZE_RATE_LIMITS` | Sign-in requests per client IP, same format. | `30/m,300/h` |
+| `JADAWEL_MCP_OAUTH_REGISTRATION_RATE_LIMITS` | App registrations per client IP, same format. | `10/m,60/h` |
+
 ### MCP protected fields
 
 These settings are backend-only. Never expose the Redis credential or fingerprint
@@ -134,8 +147,13 @@ only after measuring both steady-state memory and p95 document latency.
 | Variable | Description | Default |
 |---|---|---|
 | `JADAWEL_CADDY_MAX_HEADER_SIZE` | Largest request line plus headers Caddy accepts, for example `128KiB`. Longer requests get a `431`. Links that carry many view filters need more than Caddy's own default of about 16 KiB. | `64KiB` |
-| `JADAWEL_CADDY_GLOBAL_CONF` | Extra text for the Caddyfile's global options block. If it holds a `servers {` block without an address, the size above no longer applies: add `max_header_size` to that block yourself. A block with an address, such as `servers :443 {`, takes over for that address only. | — |
+| `JADAWEL_CADDY_GLOBAL_CONF` | Extra text for the Caddyfile's global options block. If it holds a `servers {` block without an address, the size above no longer applies: add `max_header_size`, and behind another proxy also `trusted_proxies`, `trusted_proxies_strict` and `client_ip_headers`, to that block yourself. A block with an address, such as `servers :443 {`, takes over for that address only. | — |
 | `JADAWEL_CADDY_DEFAULT_SERVERS_LISTENER` | Listener the shipped `servers` block applies to; empty means all. The all-in-one image sets it to `off` when `JADAWEL_CADDY_GLOBAL_CONF` has its own `servers {` block, because Caddy does not start with two. With the separate Caddy image, set it to `off` yourself in that case. | — |
+| `JADAWEL_CADDY_TRUSTED_PROXIES` | Address ranges of the proxies in front of Caddy, separated by spaces, or `private_ranges`. Only they may say who the client is. Empty is right when clients connect to Caddy directly: what they claim about their address is then ignored. Behind another proxy or a hosting edge, empty makes all visitors share one address and so one rate limit. Never list ranges from which clients connect themselves, because they could then choose their own address. Caddy also passes on the `X-Forwarded-Proto` and `X-Forwarded-Host` of a trusted proxy. | — |
+| `JADAWEL_CADDY_CLIENT_IP_HEADER` | Header of a trusted proxy that holds the client's address. In `X-Forwarded-For` the last address that is not a trusted proxy counts. Only choose another one if the proxy always overwrites it. | `X-Forwarded-For` |
+
+Caddy tells the backend one address, the client's, however many proxies are in front of
+it. Behind the shipped Caddyfile `JADAWEL_NUM_PROXIES` therefore stays `1`.
 
 ### General object cache
 

@@ -36,6 +36,24 @@ class MCPTool(Instance):
     enabled: bool = True
     """Whether the tool is available to MCP clients."""
 
+    title: str | None = None
+    """Short English label. The frontend translates it when it knows the tool."""
+
+    group: str = "other"
+    """The group the tool is listed under when choosing what an assistant may do."""
+
+    read_only: bool = False
+    """Whether the tool never changes anything. False unless a tool says so, because
+    read-only tools are the ones chosen by default for a new connection."""
+
+    destructive: bool | None = None
+    """Whether the tool deletes or replaces existing data. None is unknown, which an
+    MCP client treats as a yes."""
+
+    @property
+    def display_title(self) -> str:
+        return self.title or self.type.replace("_", " ").capitalize()
+
     @property
     def name(self) -> str:
         """MCP tool name, derived from ``type``."""
@@ -53,6 +71,7 @@ class MCPTool(Instance):
         ``input_schema``. Override for custom behaviour.
         """
         from mcp import Tool
+        from mcp.types import ToolAnnotations
 
         schema = (
             self.input_schema.model_json_schema()
@@ -62,7 +81,19 @@ class MCPTool(Instance):
         description = self.__class__.__doc__
         if description:
             description = " ".join(description.split())
-        return [Tool(name=self.type, description=description, inputSchema=schema)]
+        return [
+            Tool(
+                name=self.type,
+                title=self.display_title,
+                description=description,
+                inputSchema=schema,
+                annotations=ToolAnnotations(
+                    readOnlyHint=self.read_only,
+                    destructiveHint=self.destructive,
+                    openWorldHint=False,
+                ),
+            )
+        ]
 
     async def call(
         self,
@@ -138,14 +169,34 @@ class MCPToolRegistry(Registry[MCPTool]):
         return self._call_interceptor
 
     async def list_all_tools(self, endpoint: MCPEndpoint) -> List["Tool"]:
-        """Return only *enabled* tools available to the given endpoint user."""
+        """Return only the tools the given endpoint may use."""
         all_tools: List["Tool"] = []
-        for mcp in self.registry.values():
-            if not mcp.enabled:
-                continue
+        for mcp in self.get_allowed_tools(endpoint):
             tools = await mcp.list(endpoint)
             all_tools.extend(tools)
         return all_tools
+
+    def get_enabled_tools(self) -> List[MCPTool]:
+        """Return every tool that can be offered to MCP clients."""
+        return [tool for tool in self.registry.values() if tool.enabled]
+
+    def is_allowed(self, endpoint: MCPEndpoint, tool: MCPTool) -> bool:
+        """
+        Whether the endpoint may use the tool. An OAuth grant only has the tools the
+        user chose, so one without a list has none.
+        """
+
+        if not tool.enabled:
+            return False
+        if endpoint.allowed_tools is None:
+            return endpoint.oauth_client_id is None
+        return tool.type in endpoint.allowed_tools
+
+    def get_allowed_tools(self, endpoint: MCPEndpoint) -> List[MCPTool]:
+        """Return the enabled tools the endpoint may use."""
+        return [
+            tool for tool in self.registry.values() if self.is_allowed(endpoint, tool)
+        ]
 
     def match_by_name(self, name: str) -> Optional[MCPTool]:
         """Return the tool registered under ``name``, or None."""

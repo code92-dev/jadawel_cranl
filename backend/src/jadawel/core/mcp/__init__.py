@@ -3,7 +3,9 @@ import json
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from asgiref.sync import sync_to_async
+from django.db import close_old_connections
+
+from asgiref.sync import ThreadSensitiveContext, sync_to_async
 from loguru import logger
 
 from jadawel.core.mcp.errors import (
@@ -17,7 +19,26 @@ if TYPE_CHECKING:
     from mcp.types import Tool
     from starlette.applications import Starlette
 
+    from jadawel.core.mcp.models import MCPEndpoint
+
 current_key: contextvars.ContextVar[str] = contextvars.ContextVar("current_key")
+# Set by `/mcp` to the endpoint its bearer resolved to, membership already checked for
+# this request. Takes precedence over `current_key`, which the SSE transport uses.
+current_endpoint: contextvars.ContextVar["MCPEndpoint | None"] = contextvars.ContextVar(
+    "current_endpoint", default=None
+)
+
+
+def _is_sse_disconnect_teardown_error(exc: BaseException) -> bool:
+    """
+    True if `exc` is only the benign "response already completed" RuntimeError
+    raised while the SSE stream tears down on client disconnect. anyio wraps
+    child-task errors in an ExceptionGroup, so unwrap before checking.
+    """
+
+    if isinstance(exc, BaseExceptionGroup):
+        return all(_is_sse_disconnect_teardown_error(e) for e in exc.exceptions)
+    return isinstance(exc, RuntimeError) and "already completed" in str(exc)
 
 
 def _safe_tool_error(code: MCPErrorCode, *, retryable: bool, correlation_id: UUID):
@@ -94,6 +115,9 @@ class JadawelMCPServer:
         from jadawel.core.mcp.models import MCPEndpoint
         from jadawel.core.subjects import UserSubjectType
 
+        endpoint = current_endpoint.get()
+        if endpoint is not None:
+            return endpoint
         key = current_key.get()
         try:
             endpoint = await MCPEndpoint.objects.select_related(
@@ -121,12 +145,13 @@ class JadawelMCPServer:
                 correlation_id=uuid4(),
             )
         tool = mcp_tool_registry.match_by_name(name)
-        # `enabled` has to be checked here and not only in `list_tools`: a client
-        # is free to skip `tools/list` and call a name it already knows, so
-        # filtering the listing alone leaves every disabled tool reachable. The
-        # answer is deliberately the same as for an unknown name — whether a tool
-        # exists but is switched off is not information a caller needs.
-        if not tool or not tool.enabled:
+        # Whether the endpoint may use the tool has to be checked here and not only
+        # in `list_tools`: a client is free to skip `tools/list` and call a name it
+        # already knows, so filtering the listing alone leaves every disabled tool,
+        # and every tool the user didn't choose, reachable. The answer is
+        # deliberately the same as for an unknown name — whether a tool exists but
+        # is switched off is not information a caller needs.
+        if not tool or not mcp_tool_registry.is_allowed(endpoint, tool):
             return _safe_tool_error(
                 MCPErrorCode.TOOL_NOT_FOUND,
                 retryable=False,
@@ -172,17 +197,146 @@ class JadawelMCPServer:
             return []
         return await mcp_tool_registry.list_all_tools(endpoint)
 
+    async def _handle_streamable_http(self, scope, receive, send) -> None:
+        """
+        Serves one Streamable HTTP request with its own stateless transport, like
+        `StreamableHTTPSessionManager._handle_stateless_request`. The session manager
+        itself needs an ASGI lifespan, which Channels' ProtocolTypeRouter does not
+        forward.
+        """
+
+        import anyio
+        from mcp.server.streamable_http import StreamableHTTPServerTransport
+
+        transport = StreamableHTTPServerTransport(
+            mcp_session_id=None, is_json_response_enabled=True
+        )
+
+        async def run_server(*, task_status=anyio.TASK_STATUS_IGNORED):
+            async with transport.connect() as (read_stream, write_stream):
+                task_status.started()
+                try:
+                    await self._mcp_server.run(
+                        read_stream,
+                        write_stream,
+                        self._mcp_server.create_initialization_options(),
+                        stateless=True,
+                    )
+                except Exception:
+                    logger.error("Stateless MCP request failed")
+
+        async with anyio.create_task_group() as tg:
+            await tg.start(run_server)
+            try:
+                await transport.handle_request(scope, receive, send)
+            finally:
+                await transport.terminate()
+
+    async def _answer_streamable_http(self, scope, receive, send) -> None:
+        """
+        Resolves the bearer of one `/mcp` request and answers it, or tells the client
+        how to sign in when there is no valid one.
+        """
+
+        from starlette.requests import ClientDisconnect, Request
+        from starlette.responses import JSONResponse
+
+        from jadawel.core.mcp.auth import (
+            INSUFFICIENT_SCOPE,
+            INVALID_TOKEN,
+            resolve_bearer,
+            www_authenticate,
+        )
+
+        request = Request(scope, receive)
+        scheme, _, value = request.headers.get("authorization", "").partition(" ")
+        value = value.strip()
+        endpoint, error = None, None
+        has_bearer = scheme.lower() == "bearer" and bool(value)
+        if has_bearer:
+            endpoint, error = await resolve_bearer(value)
+
+        if endpoint is None:
+            # RFC 6750 section 3.1: no error code when no credentials were sent.
+            body = (
+                {"error": error or INVALID_TOKEN}
+                if has_bearer
+                else {"detail": "Authentication required."}
+            )
+            response = JSONResponse(
+                body,
+                status_code=403 if error == INSUFFICIENT_SCOPE else 401,
+                headers={"WWW-Authenticate": www_authenticate(error)},
+            )
+            await response(scope, receive, send)
+            return
+
+        # Read here, because the transport logs a client that hangs up halfway
+        # through sending its request as a server error.
+        try:
+            body = await request.body()
+        except ClientDisconnect:
+            logger.debug("MCP client disconnected before sending the full body.")
+            return
+
+        body_sent = False
+
+        async def replay():
+            # The transport gets the body again; afterwards the real `receive` is
+            # used so it still sees `http.disconnect`.
+            nonlocal body_sent
+            if not body_sent:
+                body_sent = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            return await receive()
+
+        endpoint_ctx = current_endpoint.set(endpoint)
+        try:
+            await self._handle_streamable_http(scope, replay, send)
+        finally:
+            current_endpoint.reset(endpoint_ctx)
+
     def sse_app(self) -> "Starlette":
         """
-        Returns an ASGI application that can handle MCP SSE connections.
+        Returns the ASGI application behind `/mcp`: Streamable HTTP on `/mcp` itself,
+        and the older SSE connections on the address of a single endpoint.
 
-        return: Starlette: The ASGI application for handling MCP SSE connections.
+        return: Starlette: The ASGI application for handling MCP connections.
         """
 
         from starlette.applications import Starlette
         from starlette.requests import Request
         from starlette.responses import Response
         from starlette.routing import Mount, Route
+
+        server = self
+
+        class StreamableHTTPApp:
+            """
+            Stateless Streamable HTTP. A class so Starlette's `Route` treats it as a
+            raw ASGI app instead of a `func(request)` endpoint.
+            """
+
+            async def __call__(self, scope, receive, send) -> None:
+                # `/mcp` is served next to Django, so what Django does around each
+                # request happens here: a thread of its own, or every MCP request of
+                # this process would wait for the same one, and no database
+                # connection that went stale since the previous request.
+                async with ThreadSensitiveContext():
+                    await sync_to_async(close_old_connections)()
+                    try:
+                        await server._answer_streamable_http(scope, receive, send)
+                    finally:
+                        await sync_to_async(close_old_connections)()
+
+        class AlreadyStreamedResponse(Response):
+            """
+            Sends nothing, because the SSE transport already sent a response. A normal
+            one would make Starlette start a second response, which is an error.
+            """
+
+            async def __call__(self, scope, receive, send) -> None:
+                return
 
         sse_path = "/mcp/{key}/sse"
         messages_path = "/mcp/messages/"
@@ -196,30 +350,38 @@ class JadawelMCPServer:
             if not endpoint:
                 # If there is no endpoint, then there is no need to start a
                 # connection. It's valid to immediately respond with a 401 error.
+                current_key.reset(key_ctx)
                 return Response("Endpoint not found.", status_code=401)
+
+            response_started = False
+            send = request._send  # type: ignore[reportPrivateUsage]
+
+            async def tracking_send(message):
+                nonlocal response_started
+                if message["type"] == "http.response.start":
+                    response_started = True
+                await send(message)
 
             try:
                 async with sse.connect_sse(
                     request.scope,
                     request.receive,
-                    request._send,  # type: ignore[reportPrivateUsage]
+                    tracking_send,
                 ) as streams:
                     await self._mcp_server.run(
                         streams[0],
                         streams[1],
                         self._mcp_server.create_initialization_options(),
                     )
-                return Response()
+                return AlreadyStreamedResponse() if response_started else Response()
             except Exception as exc:
                 # This is a known issue in FastMCP
                 # (https://github.com/jlowin/fastmcp/issues/671) that is not causing any
                 # critical issues in practice, but it does cause some noise in the logs.
-                if isinstance(
-                    exc, RuntimeError
-                ) and "after response already completed" in str(exc):
-                    return Response(status_code=204)
-
-                logger.error("MCP SSE connection failed")
+                if not _is_sse_disconnect_teardown_error(exc):
+                    logger.error("MCP SSE connection failed")
+                if response_started:
+                    return AlreadyStreamedResponse()
                 return Response("MCP server error", status_code=500)
             finally:
                 # Reset the context variable when done
@@ -232,13 +394,23 @@ class JadawelMCPServer:
         # for compatibility reasons. If anything changes in the Python SDK, which seems
         # to be active development, then we should remain close in terms of
         # compatibility.
-        return Starlette(
+        streamable_http_app = StreamableHTTPApp()
+        app = Starlette(
             debug=False,
             routes=[
+                # Only POST: a stateless server has no stream to offer on GET, and
+                # the spec allows answering that with 405.
+                Route("/mcp", endpoint=streamable_http_app, methods=["POST"]),
+                Route("/mcp/", endpoint=streamable_http_app, methods=["POST"]),
                 Route(sse_path, endpoint=handle_sse),
+                # Used to be redirected here, which redirect_slashes no longer does.
+                Route(f"{sse_path}/", endpoint=handle_sse),
                 Mount(messages_path, app=sse.handle_post_message),
             ],
         )
+        # The redirect would point clients to an http:// URL behind a TLS proxy.
+        app.router.redirect_slashes = False
+        return app
 
 
 _jadawel_mcp = None

@@ -196,6 +196,58 @@ redirects to `/signup` permanently, with no way in through the UI.
 Skipping step 2 or 3 redeploys the same image. Set any new environment variable
 in CranL and press Redeploy once the image is live.
 
+## MCP sign-in
+
+AI apps connect to `<JADAWEL_PUBLIC_URL>/mcp` and sign the person in through the browser.
+**Nothing needs configuring**; the routes are in the image's Caddyfile. After a deploy
+that carries it, `curl -i -X POST https://<domain>/mcp` answers `401` with a
+`WWW-Authenticate` header, and
+`https://<domain>/.well-known/oauth-protected-resource/mcp` answers JSON whose `resource`
+is the public address. A wrong `resource` means `JADAWEL_PUBLIC_URL` is wrong, and no app
+can connect. Details: `docs/MCP_SIGN_IN.md`.
+
+### Rate limits per visitor
+
+Signing in works without this, but until it is done **all visitors share one limit** for
+starting a sign-in and registering an app: someone who sends 30 bad requests a minute
+keeps others from starting one. Apps that are already connected are not affected. The
+same goes for the contact form and the password of shared dashboards.
+
+The reason is that Caddy in the container is reached through CranL's edge and does not
+trust anybody to say who the visitor is. How that edge reaches the container is not
+documented here because it has not been measured. Set, then check:
+
+1. In CranL set `JADAWEL_CADDY_TRUSTED_PROXIES=private_ranges` and leave
+   `JADAWEL_NUM_PROXIES` unset or `1`. Press Redeploy.
+2. From one network, use the limit up. The last answers must be `429`:
+
+   ```
+   for i in $(seq 35); do curl -s -o /dev/null -w '%{http_code} ' \
+     'https://<domain>/oauth/authorize/?client_id=check'; done
+   ```
+
+3. Within the same minute, send one such request from another network (a phone without
+   Wi-Fi). It must **not** be `429`. Repeat both a few times, because an edge has several
+   servers.
+4. While the first network still gets `429`, send the request from there with
+   `-H "X-Forwarded-For: 203.0.113.7"`, and with `-H "X-Real-IP: 203.0.113.7"`. It must
+   **stay** `429`. If not, visitors can choose their own address: empty the setting again.
+
+If step 3 fails, one of these is the cause. CranL support can say which:
+
+- The proxy in front of the container has a public address. Use its ranges instead of
+  `private_ranges`.
+- The last address in `X-Forwarded-For` is a server of the CDN, not the visitor. Either
+  add the CDN's published ranges after `private_ranges`, or set
+  `JADAWEL_CADDY_CLIENT_IP_HEADER` to the header in which the CDN puts the visitor's
+  address, if it overwrites what a visitor sends.
+- The proxy in front of the container replaces `X-Forwarded-For`. Then only such a header
+  helps.
+
+Ask CranL as well whether the app can be reached without passing the CDN, for example at
+the ingress address or from other customers' containers. With a header of the CDN,
+whoever can do that can choose their own address.
+
 ## MCP protected fields: the mask-token vault
 
 An MCP endpoint can protect fields (national ID, phone, email). A row read that

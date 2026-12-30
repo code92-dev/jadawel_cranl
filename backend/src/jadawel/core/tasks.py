@@ -10,6 +10,11 @@ from .last_viewed.tasks import (
     mark_item_viewed,
     setup_periodic_last_viewed_tasks,
 )
+from .mcp.oauth.tasks import (
+    clear_expired_mcp_oauth_tokens,
+    delete_unused_mcp_oauth_clients,
+    setup_periodic_mcp_oauth_tasks,
+)
 from .snapshots.tasks import delete_expired_snapshots
 from .telemetry.tasks import initialize_otel
 from .trash.tasks import (
@@ -50,4 +55,7 @@ __all__ = [
     "mark_item_viewed",
     "clean_up_stale_last_viewed_items",
     "setup_periodic_last_viewed_tasks",
+    "clear_expired_mcp_oauth_tokens",
+    "delete_unused_mcp_oauth_clients",
+    "setup_periodic_mcp_oauth_tasks",
 ]

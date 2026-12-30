@@ -114,6 +114,8 @@ INSTALLED_APPS = [
     # Jadawel fork: our additive backend code. Sub-apps (arabase.sso, arabase.audit,
     # arabase.rbac, ...) are added here as each phase implements them.
     "arabase",
+    # The sign-in for MCP clients, see `OAUTH2_PROVIDER` below.
+    "oauth2_provider",
 ]
 
 
@@ -221,6 +223,7 @@ CELERY_TASK_ROUTES = {
     },
     "jadawel.core.trash.tasks.permanently_delete_marked_trash": {"queue": "export"},
     "jadawel.core.usage.tasks": {"queue": JADAWEL_GROUP_STORAGE_USAGE_QUEUE},
+    "jadawel.core.mcp.oauth.tasks.*": {"queue": "export"},
     "jadawel.contrib.database.table.tasks.run_row_count_job": {"queue": "export"},
     "jadawel.core.jobs.tasks.clean_up_jobs": {"queue": "export"},
 }
@@ -843,6 +846,131 @@ else:
     PUBLIC_WEB_FRONTEND_URL = os.getenv(
         "PUBLIC_WEB_FRONTEND_URL", "http://localhost:3000"
     )
+
+
+def _canonical_url(url: str) -> str:
+    """
+    Lowercases the scheme and host and drops a default port, like a browser URL.
+    MCP SDK clients send the resource normalized this way, and it's compared as a
+    string.
+    """
+
+    parsed = urlparse(url.rstrip("/"))
+    scheme = parsed.scheme.lower()
+    host = (parsed.hostname or "").lower()
+    if ":" in host:
+        host = f"[{host}]"
+    port = parsed.port
+    if port is not None and (scheme, port) not in (("https", 443), ("http", 80)):
+        host = f"{host}:{port}"
+    return parsed._replace(scheme=scheme, netloc=host).geturl()
+
+
+def _rate_limits_from_env(name: str, default: str) -> tuple[RateLimit, ...]:
+    """
+    Reads a comma separated list of rate limits. An empty value is the default, and
+    `off` turns the limit off.
+    """
+
+    value = (os.getenv(name) or default).strip()
+    if value.lower() == "off":
+        return ()
+    try:
+        return tuple(
+            RateLimit.from_string(rate.strip())
+            for rate in value.split(",")
+            if rate.strip()
+        )
+    except ValueError as exc:
+        raise ImproperlyConfigured(
+            f"{name} is invalid. It must be a comma separated list of rate limits, "
+            f"for example '{default}', or 'off'. {exc}"
+        ) from exc
+
+
+# Sign-in for MCP clients at `/mcp`, see docs/MCP_SIGN_IN.md. The addresses always
+# come from the public URL and never from the request's Host header.
+MCP_AUTHORIZATION_SERVER_URL = _canonical_url(PUBLIC_BACKEND_URL)
+MCP_RESOURCE_URL = f"{MCP_AUTHORIZATION_SERVER_URL}/mcp"
+# An app that wasn't used for this long has to sign in again.
+MCP_REFRESH_TOKEN_EXPIRE_SECONDS = 60 * 60 * 24 * 30
+MCP_OAUTH_UNUSED_CLIENT_DAYS = 30
+MCP_OAUTH_UNUSED_CIMD_CLIENT_DAYS = 1
+JADAWEL_MCP_OAUTH_CIMD_ENABLED = str_to_bool(
+    os.getenv("JADAWEL_MCP_OAUTH_CIMD_ENABLED") or "true"
+)
+JADAWEL_MCP_OAUTH_CIMD_ALLOWED_HOSTS = [
+    host.strip()
+    for host in (os.getenv("JADAWEL_MCP_OAUTH_CIMD_ALLOWED_HOSTS") or "*").split(",")
+    if host.strip()
+]
+JADAWEL_MCP_OAUTH_DCR_ENABLED = str_to_bool(
+    os.getenv("JADAWEL_MCP_OAUTH_DCR_ENABLED") or "true"
+)
+JADAWEL_MCP_OAUTH_TOKEN_RATE_LIMITS = _rate_limits_from_env(
+    "JADAWEL_MCP_OAUTH_TOKEN_RATE_LIMITS", "30/m,300/h"
+)
+JADAWEL_MCP_OAUTH_AUTHORIZE_RATE_LIMITS = _rate_limits_from_env(
+    "JADAWEL_MCP_OAUTH_AUTHORIZE_RATE_LIMITS", "30/m,300/h"
+)
+JADAWEL_MCP_OAUTH_REGISTRATION_RATE_LIMITS = _rate_limits_from_env(
+    "JADAWEL_MCP_OAUTH_REGISTRATION_RATE_LIMITS", "10/m,60/h"
+)
+
+# django-oauth-toolkit's migrations declare swappable dependencies on these settings,
+# and `migrate` resolves them when it checks for model changes, so they must exist.
+OAUTH2_PROVIDER_APPLICATION_MODEL = "oauth2_provider.Application"
+OAUTH2_PROVIDER_ACCESS_TOKEN_MODEL = "oauth2_provider.AccessToken"
+OAUTH2_PROVIDER_REFRESH_TOKEN_MODEL = "oauth2_provider.RefreshToken"
+OAUTH2_PROVIDER_ID_TOKEN_MODEL = "oauth2_provider.IDToken"
+OAUTH2_PROVIDER_GRANT_MODEL = "oauth2_provider.Grant"
+OAUTH2_PROVIDER_DEVICE_GRANT_MODEL = "oauth2_provider.DeviceGrant"
+
+OAUTH2_PROVIDER = {
+    "OAUTH2_VALIDATOR_CLASS": "jadawel.core.mcp.oauth.validators.MCPOAuth2Validator",
+    "SCOPES": {
+        "mcp": "Use Jadawel through an MCP endpoint",
+        "offline_access": "Ask for a refresh token (always issued)",
+    },
+    "DEFAULT_SCOPES": ["mcp"],
+    "PKCE_REQUIRED": True,
+    "COMPLIANT_BCP_RFC9700_PKCE_METHOD": True,
+    "COMPLIANT_BCP_RFC9700_AUTHZ_RESPONSE_ISS": True,
+    "COMPLIANT_BCP_RFC9700_PASSWORD_GRANT": True,
+    "COMPLIANT_BCP_RFC9700_IMPLICIT_GRANT": True,
+    "ROTATE_REFRESH_TOKEN": True,
+    # Store token hashes only; `/mcp` already looks tokens up by checksum.
+    "COMPLIANT_BCP_RFC9700_TOKEN_STORAGE": True,
+    "REFRESH_TOKEN_EXPIRE_SECONDS": MCP_REFRESH_TOKEN_EXPIRE_SECONDS,
+    # OAuth 2.1 requires detecting refresh token replay for public clients.
+    "REFRESH_TOKEN_REUSE_PROTECTION": True,
+    "ACCESS_TOKEN_EXPIRE_SECONDS": 3600,
+    # The management endpoint isn't mounted, so registration tokens are never used;
+    # expiring them lets the cleanup task delete them.
+    "DCR_REGISTRATION_TOKEN_EXPIRE_SECONDS": 3600,
+    "ALLOW_LOCALHOST_LOOPBACK": True,
+    "ALLOWED_REDIRECT_URI_SCHEMES": ["http", "https"],
+    "OIDC_ISS_ENDPOINT": MCP_AUTHORIZATION_SERVER_URL,
+    # Registration only accepts public clients.
+    "OAUTH2_TOKEN_ENDPOINT_AUTH_METHODS_SUPPORTED": ["none"],
+    "OAUTH2_GRANT_TYPES_SUPPORTED": ["authorization_code", "refresh_token"],
+    "OAUTH2_RESPONSE_TYPES_SUPPORTED": ["code"],
+    "OAUTH2_PROTECTED_RESOURCE_IDENTIFIER": MCP_RESOURCE_URL,
+    "OAUTH2_PROTECTED_RESOURCE_AUTHORIZATION_SERVERS": [MCP_AUTHORIZATION_SERVER_URL],
+    "OAUTH2_PROTECTED_RESOURCE_NAME": "Jadawel MCP",
+    "DCR_ENABLED": JADAWEL_MCP_OAUTH_DCR_ENABLED,
+    # MCP clients register before the user signs in, so registration is open.
+    # MCPRegistrationView rate-limits it and restricts redirect URIs.
+    "DCR_REGISTRATION_PERMISSION_CLASSES": (
+        "oauth2_provider.dcr.AllowAllDCRPermission",
+    ),
+    "CIMD_ENABLED": JADAWEL_MCP_OAUTH_CIMD_ENABLED,
+    "CIMD_REGISTRATION_PERMISSION_CLASSES": (
+        "oauth2_provider.cimd.HostAllowlistCIMDPermission",
+    ),
+    "CIMD_ALLOWED_HOSTS": JADAWEL_MCP_OAUTH_CIMD_ALLOWED_HOSTS,
+    "CIMD_METADATA_FETCHER": "jadawel.core.mcp.oauth.cimd.MCPMetadataFetcher",
+}
 
 JADAWEL_EMBEDDED_SHARE_URL = os.getenv("JADAWEL_EMBEDDED_SHARE_URL")
 if not JADAWEL_EMBEDDED_SHARE_URL:

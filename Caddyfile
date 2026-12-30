@@ -14,6 +14,17 @@
     # by itself. Empty means every listener.
     servers {$JADAWEL_CADDY_DEFAULT_SERVERS_LISTENER} {
         max_header_size {$JADAWEL_CADDY_MAX_HEADER_SIZE:64KiB}
+
+        # Which proxies in front of this server may say who the client is. Nobody by
+        # default, so on a direct install the client is whoever connects and can't
+        # pretend to be someone else. Behind another proxy or a hosting edge every
+        # request then seems to come from that proxy, and all visitors share one
+        # rate limit until its address ranges are set here. `strict` reads the
+        # list from the right, so what a client wrote itself is never believed.
+        # See docs/CONFIGURATION.md.
+        trusted_proxies static {$JADAWEL_CADDY_TRUSTED_PROXIES}
+        trusted_proxies_strict
+        client_ip_headers {$JADAWEL_CADDY_CLIENT_IP_HEADER:X-Forwarded-For}
     }
 
     {$JADAWEL_CADDY_GLOBAL_CONF}
@@ -134,8 +145,10 @@ EOF
     # `'self'` rather than `'none'`: clickjacking needs a third-party page to do
     # the framing, and the application builder previews pages in a same-origin
     # iframe, which `'none'` would break.
+    #
+    # `/mcp-authorize` is where a person lets an AI app in, so it gets `'none'` below.
     @app_only {
-        not path /form/* /public/* /media/* /api/webhooks/*
+        not path /form/* /public/* /media/* /api/webhooks/* /mcp-authorize /mcp-authorize/*
     }
     # `>` replaces the field instead of adding to it. Django sends its own
     # `X-Frame-Options: DENY` on API responses, and without this a request that
@@ -144,6 +157,12 @@ EOF
     header @app_only {
         >Content-Security-Policy "frame-ancestors 'self'"
         >X-Frame-Options "SAMEORIGIN"
+    }
+
+    @mcp_consent path /mcp-authorize /mcp-authorize/*
+    header @mcp_consent {
+        >Content-Security-Policy "frame-ancestors 'none'"
+        >X-Frame-Options "DENY"
     }
 
     # A workflow's Response step answers on `/api/webhooks/*` with a body and
@@ -233,9 +252,17 @@ EOF
     }
 
     handle @is_jadawel_tool {
-        @backend_routes path /api/* /ws/* /mcp/* /assistant/* {$JADAWEL_CADDY_BACKEND_EXTRA_ROUTES:}
+        # `/mcp` without a wildcard behind it, because `/mcp-authorize` is a page of
+        # the web-frontend. The two well-known documents also exist with the `/mcp`
+        # suffix of the address they describe.
+        @backend_routes path /api/* /ws/* /mcp /mcp/* /oauth/* /.well-known/oauth-authorization-server /.well-known/oauth-authorization-server/* /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/* /assistant/* {$JADAWEL_CADDY_BACKEND_EXTRA_ROUTES:}
         handle @backend_routes {
-            reverse_proxy {$PRIVATE_BACKEND_URL:localhost:8000}
+            reverse_proxy {$PRIVATE_BACKEND_URL:localhost:8000} {
+                # Only the client's own address, so the backend always has exactly
+                # one hop to count (JADAWEL_NUM_PROXIES=1) however many proxies there
+                # are in front.
+                header_up X-Forwarded-For {client_ip}
+            }
         }
 
         import jadawel_media_files

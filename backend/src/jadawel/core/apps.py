@@ -527,6 +527,7 @@ class CoreConfig(AppConfig):
             patch_user_model_str()
 
         import jadawel.core.last_viewed.receivers  # noqa: F401
+        import jadawel.core.mcp.receivers  # noqa: F401
         import jadawel.core.receivers  # noqa: F401
         from jadawel.core.telemetry.telemetry import setup_logging
 
