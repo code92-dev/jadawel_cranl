@@ -16,6 +16,7 @@ from arabase.api.dashboard_share.public import (
     public_dashboard_payload,
 )
 from arabase.api.dashboard_share.serializers import PublicDashboardSerializer
+from arabase.dashboard.filters.values import read_viewer_filters
 from arabase.saved_dashboards.handler import SavedDashboardHandler
 from arabase.saved_dashboards.models import SavedDashboard, SavedDashboardSource
 from jadawel.contrib.dashboard.api.data_sources.serializers import (
@@ -87,7 +88,9 @@ def dispatch_saved_data_source(
             raise DashboardDataSourceDoesNotExist()
         with transaction.atomic():
             return DashboardDataSourceService().dispatch_data_source(
-                request.user, data_source_id, DashboardDispatchContext(request)
+                request.user,
+                data_source_id,
+                DashboardDispatchContext(request, **read_viewer_filters(request.data)),
             )
     if saved.source == SavedDashboardSource.LINK:
         with transaction.atomic():
@@ -96,5 +99,23 @@ def dispatch_saved_data_source(
             )
     # No transaction around another server's answer: it may take seconds.
     return handler.call_remote(
-        saved, lambda client, token: client.dispatch(token, data_source_id)
+        saved,
+        lambda client, token: client.dispatch(
+            token, data_source_id, _viewer_filters_body(request.data)
+        ),
     )
+
+
+def _viewer_filters_body(data: Any) -> dict:
+    """The viewer's filters as the other server's dispatch reads them, and nothing
+    else of what the browser sent.
+
+    :raises InvalidDashboardFilterValue: when they are not filters at all.
+    """
+
+    if not read_viewer_filters(data).get("viewer_filters"):
+        return {}
+    body = {"filters": data["filters"]}
+    if isinstance(data.get("timezone"), str):
+        body["timezone"] = data["timezone"][:64]
+    return body

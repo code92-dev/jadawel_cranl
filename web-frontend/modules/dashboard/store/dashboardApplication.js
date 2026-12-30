@@ -3,6 +3,13 @@ import WidgetService from '@jadawel/modules/dashboard/services/widget'
 import DataSourceService from '@jadawel/modules/dashboard/services/dataSource'
 import IntegrationService from '@jadawel/modules/core/services/integration'
 import debounce from 'lodash/debounce'
+import {
+  dispatchBody,
+  isFilterWidget,
+  linkedWidgetIds,
+  readAddress,
+  usableValue,
+} from '@jadawel/modules/arabase/dashboard/filters'
 
 export const state = () => ({
   dashboardId: null,
@@ -16,9 +23,38 @@ export const state = () => ({
   // returned as a result of dispatching
   // a data source. The keys are data source ids.
   data: {},
+  // Jadawel fork: what this viewer picked in the filters, by widget id. Read it
+  // through `getFilterValues`, which leaves out what no longer fits its filter.
+  filterValues: {},
+  // How often each data source was dispatched, to tell a late answer from the last.
+  dispatchCounts: {},
 })
 
 let debouncedWidgetUpdate = null
+
+/**
+ * Jadawel fork: loads one data source's result for this store and its public and saved
+ * variants. While somebody types in a filter several requests are on their way, and
+ * they don't have to come back in order: only the last one may fill the widget.
+ */
+export const loadDataSource = async (
+  { commit, state },
+  dataSourceId,
+  request
+) => {
+  commit('COUNT_DISPATCH', dataSourceId)
+  const count = state.dispatchCounts[dataSourceId]
+  commit('UPDATE_DATA', { dataSourceId, values: null })
+  let values
+  try {
+    values = (await request()).data
+  } catch (error) {
+    values = { _error: true }
+  }
+  if (state.dispatchCounts[dataSourceId] === count) {
+    commit('UPDATE_DATA', { dataSourceId, values })
+  }
+}
 
 export const mutations = {
   RESET(state) {
@@ -29,6 +65,7 @@ export const mutations = {
     state.dataSources = []
     state.integrations = []
     state.data = {}
+    state.filterValues = {}
   },
   SET_DASHBOARD_ID(state, dashboardId) {
     state.dashboardId = dashboardId
@@ -56,6 +93,13 @@ export const mutations = {
       ...state.data,
       [dataSourceId]: { ...values },
     }
+  },
+  SET_FILTER_VALUES(state, values) {
+    state.filterValues = values
+  },
+  COUNT_DISPATCH(state, dataSourceId) {
+    state.dispatchCounts[dataSourceId] =
+      (state.dispatchCounts[dataSourceId] || 0) + 1
   },
   ADD_INTEGRATION(state, integration) {
     state.integrations.push(integration)
@@ -98,7 +142,7 @@ export const actions = {
   selectWidget({ commit }, widgetId) {
     commit('SELECT_WIDGET', widgetId)
   },
-  updateWidget({ commit }, { widgetId, values, originalValues }) {
+  updateWidget({ commit, dispatch }, { widgetId, values, originalValues }) {
     return new Promise((resolve, reject) => {
       const { $client } = this
       commit('UPDATE_WIDGET', { widgetId, values })
@@ -136,7 +180,11 @@ export const actions = {
           )
           // Refresh the local values from the response — e.g. the exact
           // `order` the backend computed after a drag.
-          commit('UPDATE_WIDGET', { widgetId, values: data })
+          dispatch('applySavedWidget', {
+            widgetId,
+            values: data,
+            before: previousOriginalValues,
+          })
           settlers.forEach((settler) => settler.resolve())
         } catch (error) {
           commit('UPDATE_WIDGET', {
@@ -161,8 +209,8 @@ export const actions = {
       debounced()
     })
   },
-  handleWidgetUpdated({ commit }, widget) {
-    commit('UPDATE_WIDGET', { widgetId: widget.id, values: widget })
+  async handleWidgetUpdated({ dispatch }, widget) {
+    await dispatch('applySavedWidget', { widgetId: widget.id, values: widget })
   },
   async updateDataSource(
     { commit, dispatch },
@@ -180,7 +228,9 @@ export const actions = {
     }
     await dispatch('handleDataSourceUpdated', data)
   },
-  async handleDataSourceUpdated({ commit, dispatch }, dataSource) {
+  async handleDataSourceUpdated({ commit, dispatch, getters }, dataSource) {
+    // Jadawel fork: another table under a widget changes the filters linked to it.
+    const tableId = getters.getDataSourceById(dataSource.id)?.table_id
     commit('UPDATE_DATA_SOURCE', {
       dataSourceId: dataSource.id,
       values: dataSource,
@@ -193,8 +243,14 @@ export const actions = {
         values: { _error: true },
       })
     }
+    if (tableId !== dataSource.table_id) {
+      await dispatch('refreshFilterWidgets')
+    }
   },
-  async fetchInitial({ commit, dispatch }, { dashboardId, forEditing }) {
+  async fetchInitial(
+    { commit, dispatch },
+    { dashboardId, forEditing, filterQuery }
+  ) {
     const { $client } = this
     commit('RESET')
     commit('SET_DASHBOARD_ID', dashboardId)
@@ -202,6 +258,7 @@ export const actions = {
     data.forEach((widget) => {
       commit('ADD_WIDGET', widget)
     })
+    commit('SET_FILTER_VALUES', readAddress(data, filterQuery))
     await dispatch('setLoading', false)
     await dispatch('fetchNewDataSources', dashboardId)
 
@@ -249,7 +306,7 @@ export const actions = {
     dispatch('selectWidget', createdWidget.id)
     await dispatch('fetchNewDataSources', createdWidget.dashboard_id)
   },
-  async dispatchDataSource({ commit, getters }, dataSourceId) {
+  async dispatchDataSource({ commit, state, getters }, dataSourceId) {
     const dataSource = getters.getDataSourceById(dataSourceId)
     const isGroupedAggregateWithoutSeries =
       dataSource?.type === 'local_jadawel_grouped_aggregate_rows' &&
@@ -272,21 +329,142 @@ export const actions = {
     }
 
     const { $client } = this
-    commit('UPDATE_DATA', { dataSourceId, values: null })
-    try {
-      const { data } = await DataSourceService($client).dispatch(dataSourceId)
-      commit('UPDATE_DATA', { dataSourceId, values: data })
-    } catch (error) {
-      commit('UPDATE_DATA', { dataSourceId, values: { _error: true } })
-    }
+    await loadDataSource({ commit, state }, dataSourceId, () =>
+      DataSourceService($client).dispatch(
+        dataSourceId,
+        dispatchBody(getters.getFilterValues)
+      )
+    )
   },
   async deleteWidget({ dispatch }, widgetId) {
     const { $client } = this
     await WidgetService($client).delete(widgetId)
     dispatch('handleWidgetDeleted', widgetId)
   },
-  handleWidgetDeleted({ commit }, widgetId) {
+  async handleWidgetDeleted({ commit, dispatch, getters }, widgetId) {
+    const widget = getters.getWidgetById(widgetId)
+    if (!widget) {
+      return
+    }
+    const wasFiltering = getters.getFilterValues[widgetId] !== undefined
     commit('DELETE_WIDGET', widgetId)
+    if (wasFiltering) {
+      await dispatch('dispatchWidgets', linkedWidgetIds(widget))
+    }
+  },
+  /**
+   * Jadawel fork: a widget somebody else added, or that an undo brought back.
+   */
+  async handleWidgetCreated({ commit, dispatch, getters }, widget) {
+    if (!getters.getWidgetById(widget.id)) {
+      commit('ADD_WIDGET', widget)
+    }
+    await dispatch('fetchNewDataSources', widget.dashboard_id)
+    await dispatch('refreshFilterWidgets')
+  },
+  /**
+   * Jadawel fork: applies a widget as the server has it now. When that changes what a
+   * filter in use does, the widgets it changed before or changes now are read again.
+   *
+   * @param before The values the server had, if the widget already shows the new ones.
+   */
+  async applySavedWidget(
+    { commit, dispatch, getters, state },
+    { widgetId, values, before = {} }
+  ) {
+    const widget = getters.getWidgetById(widgetId)
+    if (!widget) {
+      return
+    }
+    if (!isFilterWidget(widget)) {
+      commit('UPDATE_WIDGET', { widgetId, values })
+      return
+    }
+    const old = { ...widget, ...before }
+    const effect = (filter) => {
+      const value = usableValue(filter, state.filterValues[widgetId])
+      return value === null
+        ? null
+        : JSON.stringify([
+            value,
+            filter.operator,
+            filter.targets,
+            linkedWidgetIds(filter),
+          ])
+    }
+    const effectBefore = effect(old)
+    commit('UPDATE_WIDGET', { widgetId, values })
+    const saved = getters.getWidgetById(widgetId)
+    if (effectBefore !== effect(saved)) {
+      await dispatch('dispatchWidgets', [
+        ...linkedWidgetIds(old),
+        ...linkedWidgetIds(saved),
+      ])
+    }
+  },
+  /**
+   * Jadawel fork: a filter's links depend on the tables of the widgets it is linked to,
+   * so the filters are read again after one of those changed.
+   */
+  async refreshFilterWidgets({ dispatch, getters, state }) {
+    if (!state.widgets.some(isFilterWidget)) {
+      return
+    }
+    const { $client } = this
+    let widgets = []
+    try {
+      const { data } = await WidgetService($client).getAllWidgets(
+        state.dashboardId
+      )
+      widgets = data.filter(isFilterWidget)
+    } catch (error) {
+      // The server still applies the links as they are; only this page's picture of
+      // them is older until it is opened again.
+      error.handler?.handled()
+    }
+    for (const widget of widgets) {
+      if (getters.getWidgetById(widget.id)) {
+        await dispatch('applySavedWidget', {
+          widgetId: widget.id,
+          values: { link_state: widget.link_state },
+        })
+      }
+    }
+  },
+  async setFilterValue(
+    { commit, dispatch, getters, state },
+    { widgetId, value }
+  ) {
+    const widget = getters.getWidgetById(widgetId)
+    const before = JSON.stringify(getters.getFilterValues[widgetId])
+    const values = { ...state.filterValues }
+    const usable = usableValue(widget, value)
+    if (usable === null) {
+      delete values[widgetId]
+    } else {
+      values[widgetId] = usable
+    }
+    commit('SET_FILTER_VALUES', values)
+    if (JSON.stringify(getters.getFilterValues[widgetId]) !== before) {
+      await dispatch('dispatchWidgets', linkedWidgetIds(widget))
+    }
+  },
+  async clearFilters({ commit, dispatch, getters }) {
+    const widgetIds = Object.keys(getters.getFilterValues).flatMap((id) =>
+      linkedWidgetIds(getters.getWidgetById(Number(id)))
+    )
+    commit('SET_FILTER_VALUES', {})
+    await dispatch('dispatchWidgets', widgetIds)
+  },
+  async dispatchWidgets({ dispatch, getters }, widgetIds) {
+    const dataSourceIds = widgetIds
+      .map((id) => getters.getWidgetById(id)?.data_source_id)
+      .filter(Boolean)
+    await Promise.all(
+      [...new Set(dataSourceIds)].map((id) =>
+        dispatch('dispatchDataSource', id)
+      )
+    )
   },
 }
 
@@ -325,6 +503,17 @@ export const getters = {
   },
   getDataForDataSource: (state, getters) => (dataSourceId) => {
     return state.data[dataSourceId]
+  },
+  /** What each filter in use narrows by, by widget id. */
+  getFilterValues(state) {
+    const values = {}
+    state.widgets.filter(isFilterWidget).forEach((widget) => {
+      const value = usableValue(widget, state.filterValues[widget.id])
+      if (value !== null) {
+        values[widget.id] = value
+      }
+    })
+    return values
   },
   getIntegrations(state) {
     return state.integrations

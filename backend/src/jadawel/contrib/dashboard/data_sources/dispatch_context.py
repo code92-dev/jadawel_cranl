@@ -1,4 +1,5 @@
-from typing import TYPE_CHECKING, Optional
+from datetime import tzinfo
+from typing import TYPE_CHECKING, Any, Dict, Optional
 
 from django.http import HttpRequest
 
@@ -11,15 +12,21 @@ if TYPE_CHECKING:
 class DashboardDispatchContext(DispatchContext):
     own_properties = [
         "widget",
+        "viewer_filters",
+        "viewer_timezone",
     ]
 
     def __init__(
         self,
         request: HttpRequest,
         widget: Optional["Widget"] = None,
+        viewer_filters: Optional[Dict[int, Any]] = None,
+        viewer_timezone: Optional[tzinfo] = None,
     ):
         self.request = request
         self.widget = widget
+        self.viewer_filters = viewer_filters or {}
+        self.viewer_timezone = viewer_timezone
 
         super().__init__()
 
@@ -52,3 +59,28 @@ class DashboardDispatchContext(DispatchContext):
         return None
 
     def validate_filter_search_sort_fields(self): ...
+
+    def narrow_queryset(self, service, model, queryset):
+        """
+        Jadawel fork: applies the values the viewer picked in the dashboard's filters.
+        """
+
+        if not self.viewer_filters:
+            return queryset
+
+        from arabase.dashboard.filters.links import narrow_queryset
+
+        return narrow_queryset(
+            service,
+            model,
+            queryset,
+            self.viewer_filters,
+            self.viewer_timezone,
+            self.viewer,
+        )
+
+    @property
+    def viewer(self):
+        """The user looking at the dashboard, who may see less than its data source."""
+
+        return getattr(self.request, "user", None)

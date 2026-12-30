@@ -1,6 +1,13 @@
 from django.db import models
 
+from arabase.dashboard.filters.types import (
+    FILTER_TYPE_CHOICE,
+    FILTER_TYPE_CHOICES,
+    OPERATOR_ANY_OF,
+    OPERATOR_CHOICES,
+)
 from jadawel.contrib.dashboard.widgets.models import Widget
+from jadawel.core.constants import DATE_FORMAT_CHOICES
 
 CHART_TYPE_BAR = "bar"
 CHART_TYPE_HORIZONTAL_BAR = "horizontal_bar"
@@ -180,3 +187,45 @@ class TextWidget(Widget):
         db_default=TEXT_STYLE_NOTE,
         help_text="A section heading, a note card or a highlighted callout.",
     )
+
+
+class FilterWidget(Widget):
+    """
+    A control the person viewing the dashboard sets, which narrows what the linked
+    widgets show. It stores no value: each viewer's choice lives in their own page.
+    """
+
+    filter_type = models.CharField(
+        max_length=16,
+        choices=FILTER_TYPE_CHOICES,
+        default=FILTER_TYPE_CHOICE,
+        db_default=FILTER_TYPE_CHOICE,
+        help_text="What the viewer picks: a choice, a text, a number or a date.",
+    )
+    operator = models.CharField(
+        max_length=16,
+        choices=OPERATOR_CHOICES,
+        default=OPERATOR_ANY_OF,
+        db_default=OPERATOR_ANY_OF,
+        help_text="How the value is compared. Which ones are allowed depends on the "
+        "filter type.",
+    )
+    targets = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="The widgets the filter changes, each with the field it reads: "
+        "`[{widget_id, field_id}]`.",
+    )
+    date_format = models.CharField(
+        max_length=32,
+        choices=DATE_FORMAT_CHOICES,
+        default="ISO",
+        db_default="ISO",
+        help_text="How a date filter writes its days: EU (20/02/2020), US (02/20/2020) "
+        "or ISO (2020-02-20).",
+    )
+
+    def get_link_state(self) -> dict:
+        from arabase.dashboard.filters.links import get_link_state
+
+        return get_link_state(self)

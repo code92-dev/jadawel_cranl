@@ -191,7 +191,7 @@ def _widget_values(widget_type: str, settings: WidgetSettings) -> dict:
     values = {
         name: getattr(settings, name)
         for name in ("title", "description", "width", "height")
-        + WIDGET_FIELDS[widget_type]
+        + WIDGET_FIELDS.get(widget_type, ())
         if getattr(settings, name) is not None
     }
     if settings.appearance is not None:

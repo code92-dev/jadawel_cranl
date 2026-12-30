@@ -732,6 +732,79 @@
     "body": "Text",
     "bodyHelp": "Plain text. Line breaks are kept."
   },
+  "filterWidget": {
+    "name": "Filter",
+    "names": {
+      "choice": "Choice filter",
+      "text": "Text filter",
+      "number": "Number filter",
+      "date": "Date filter"
+    },
+    "descriptions": {
+      "choice": "Pick one or more options to narrow the widgets by.",
+      "text": "Type a word to narrow the widgets by.",
+      "number": "Narrow the widgets by a number or a range.",
+      "date": "Narrow the widgets by a day or a period."
+    },
+    "all": "All",
+    "from": "From",
+    "to": "To",
+    "placeholder": {
+      "text": "Type to filter",
+      "is": "Exactly",
+      "at_least": "At least",
+      "at_most": "At most"
+    },
+    "boolean": {
+      "true": "Yes",
+      "false": "No"
+    },
+    "clear": "Clear",
+    "clearNamed": "Clear the filter “{name}”",
+    "notLinked": "This filter is not linked to any widget",
+    "linkHint": "Choose the widgets it changes in the filter's settings",
+    "errors": {
+      "number": "Not a number",
+      "date": "Not a valid date",
+      "order": "The start is after the end"
+    }
+  },
+  "filterWidgetSettings": {
+    "filter": "Filter",
+    "type": "Type",
+    "operator": "Shows rows whose value",
+    "operators": {
+      "any_of": "is one of several choices",
+      "is": "is exactly",
+      "contains": "contains",
+      "between": "is in a range",
+      "at_least": "is at least",
+      "at_most": "is at most"
+    },
+    "dateFormat": "Date format",
+    "dateFormats": {
+      "EU": "European (20/02/2026)",
+      "US": "US (02/20/2026)",
+      "ISO": "ISO (2026-02-20)"
+    },
+    "widgets": "Linked widgets",
+    "widgetsHelp": "For each widget, choose the field this filter looks at. A widget with no field chosen does not change.",
+    "noWidgets": "There is no widget with data on this dashboard yet. Add one, then link it here.",
+    "noTable": "Choose a table in this widget's settings first.",
+    "noFields": {
+      "choice": "Its table has no select or checkbox field.",
+      "text": "Its table has no text field.",
+      "number": "Its table has no number field.",
+      "date": "Its table has no date field."
+    },
+    "chooseField": "Not linked",
+    "notLinked": "Not linked",
+    "broken": "This link does nothing now: its field was deleted, changed type or is hidden from the user the dashboard reads its data as.",
+    "spread": "Use “{field}” for all widgets on this table",
+    "unsupported": "Text widgets and other filters show no data, so they cannot be linked. Links to other tables, files, people, durations and lookups cannot be filtered by.",
+    "privacyTitle": "Before you share this dashboard",
+    "privacy": "Anyone who can open the dashboard, also through its public link, can use a linked field to work out its values, even when no widget shows that field. Link only fields they may know."
+  },
   "widgetAppearance": {
     "title": "Appearance",
     "color": "Accent colour",
@@ -766,6 +839,7 @@
       "numbers": "Numbers",
       "charts": "Charts",
       "lists": "Lists",
+      "filters": "Filters",
       "text": "Text and layout"
     },
     "description": {
@@ -789,7 +863,8 @@
     "editHint": "Drag widgets to move them, drag a corner to resize",
     "addWidget": "Add widget",
     "updated": "Updated {time}",
-    "refresh": "Refresh the data"
+    "refresh": "Refresh the data",
+    "clearFilters": "Clear filters"
   },
   "dashboardEmpty": {
     "title": "Build your dashboard",

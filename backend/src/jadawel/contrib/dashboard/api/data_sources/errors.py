@@ -29,3 +29,9 @@ ERROR_SERVICE_CONFIGURATION_NOT_ALLOWED = (
     HTTP_400_BAD_REQUEST,
     "The provided configuration is not allowed.",
 )
+
+ERROR_DASHBOARD_FILTER_VALUE_INVALID = (
+    "ERROR_DASHBOARD_FILTER_VALUE_INVALID",
+    HTTP_400_BAD_REQUEST,
+    "The value of a dashboard filter is invalid: {e}",
+)

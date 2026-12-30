@@ -199,15 +199,21 @@ class DashboardApplicationType(ApplicationType):
             )
             data_source_progress.increment()
 
+        imported_widgets = []
         for serialized_widget in serialized_widgets:
-            WidgetHandler().import_widget(
-                cast(Dashboard, application),
-                serialized_widget,
-                id_mapping,
-                files_zip,
-                storage,
-                self.cache,
+            imported_widgets.append(
+                WidgetHandler().import_widget(
+                    cast(Dashboard, application),
+                    serialized_widget,
+                    id_mapping,
+                    files_zip,
+                    storage,
+                    self.cache,
+                )
             )
             widgets_progress.increment()
+
+        for widget in imported_widgets:
+            widget.get_type().after_widgets_imported(widget, id_mapping)
 
         return application

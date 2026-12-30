@@ -196,9 +196,10 @@ class PublicDashboardDispatchContext(DashboardDispatchContext):
         request: Optional[HttpRequest] = None,
         widget: Optional["Widget"] = None,
         allowed_properties: Optional[Dict[int, Iterable[str]]] = None,
+        **kwargs,
     ):
         self.allowed_properties = allowed_properties or {}
-        super().__init__(request, widget=widget)
+        super().__init__(request, widget=widget, **kwargs)
 
     @property
     def public_allowed_properties(self) -> Dict[str, Dict[int, List[str]]]:
@@ -211,6 +212,8 @@ class PublicDashboardDispatchContext(DashboardDispatchContext):
             "request": self.request,
             "widget": self.widget,
             "allowed_properties": self.allowed_properties,
+            "viewer_filters": self.viewer_filters,
+            "viewer_timezone": self.viewer_timezone,
             **kwargs,
         }
         new_context = self.__class__(**new_values)

@@ -116,6 +116,7 @@ class WidgetService:
         widget_type_from_registry = widget_type_registry.get(widget_type)
 
         widget_type_from_registry.before_create(user, dashboard)
+        kwargs = widget_type_from_registry.prepare_values(kwargs, user, dashboard)
 
         new_widget = self.handler.create_widget(
             widget_type_from_registry,
@@ -155,6 +156,9 @@ class WidgetService:
             context=widget,
         )
 
+        kwargs = widget.get_type().prepare_values(
+            kwargs, user, widget.dashboard, instance=widget
+        )
         updated_widget = self.handler.update_widget(widget, **kwargs)
         updated_widget = updated_widget.widget.get_type().after_update(
             updated_widget, **kwargs

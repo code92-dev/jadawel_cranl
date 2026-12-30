@@ -166,3 +166,16 @@ class DispatchContext(RuntimeFormulaContext, ABC):
         :param fields: The fields to validate.
         :param refinement: The refinement to validate.
         """
+
+    def narrow_queryset(self, service: Service, model, queryset):
+        """
+        Jadawel fork: lets the place the service is dispatched for narrow its rows
+        further, on top of the service's own filters. By default nothing does.
+
+        :param service: The service that is dispatched.
+        :param model: The model of the table the rows come from.
+        :param queryset: The rows, with the filters of the service applied.
+        :return: The rows to use.
+        """
+
+        return queryset
