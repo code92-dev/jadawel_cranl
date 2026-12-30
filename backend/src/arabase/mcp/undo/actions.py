@@ -203,6 +203,7 @@ class UpdateMcpPageViewActionType(UndoableActionType):
             html=html,
             protected_field_ids=[],
             pending_view_values=params.previous_values,
+            restoring=True,
         )
         params.html_digest = sha256_text(view.html)
         params.previous_revision_id = cls._latest_revision_id(view, current_html)
