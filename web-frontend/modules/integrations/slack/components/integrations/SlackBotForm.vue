@@ -1,7 +1,7 @@
 <template>
   <div>
     <FormGroup
-      required
+      :required="!hasToken"
       :label="$t('slackBotForm.tokenLabel')"
       small-label
       class="margin-bottom-3"
@@ -9,7 +9,13 @@
     >
       <FormInput
         v-model="values.token"
-        :placeholder="$t('slackBotForm.tokenPlaceholder')"
+        type="password"
+        autocomplete="new-password"
+        :placeholder="
+          hasToken
+            ? $t('slackBotForm.tokenKeepPlaceholder')
+            : $t('slackBotForm.tokenPlaceholder')
+        "
       />
     </FormGroup>
     <hr />
@@ -98,7 +104,7 @@
 <script>
 import form from '@jadawel/modules/core/mixins/form'
 import { useVuelidate } from '@vuelidate/core'
-import { required, helpers } from '@vuelidate/validators'
+import { requiredIf, helpers } from '@vuelidate/validators'
 
 export default {
   mixins: [form],
@@ -117,11 +123,25 @@ export default {
       allowedValues: ['token'],
     }
   },
+  computed: {
+    // The API never returns the token itself, only whether one is saved.
+    hasToken() {
+      return this.defaultValues.has_token === true
+    },
+  },
+  methods: {
+    getFormValues(deep = false) {
+      const { token, ...values } = form.methods.getFormValues.call(this, deep)
+      // Omitted, the saved token is kept.
+      // `has_token` is read-only in the API, but the store keeps the submitted values.
+      return token ? { ...values, token, has_token: true } : values
+    },
+  },
   validations() {
     return {
       values: {
         token: {
-          required,
+          required: requiredIf(() => !this.hasToken),
           startsWith: helpers.withMessage(
             this.$t('slackBotForm.tokenMustStartWith'),
             (value) => !value || value.startsWith('xoxb-')

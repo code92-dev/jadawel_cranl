@@ -104,7 +104,11 @@ class BuilderDispatchContext(DispatchContext):
 
         serializer = DynamicMetadataSerializer(
             data=getattr(self.request, "data", {}).get("metadata", {}),
-            context={"page": self.page},
+            context={
+                "page": self.page,
+                "user": getattr(self.request, "user", None),
+                "workflow_action": self.workflow_action,
+            },
         )
         serializer.is_valid(raise_exception=True)
 

@@ -161,6 +161,22 @@ class AutomationNodeType(
         values["workflow"] = node.workflow_id
         return values
 
+    def export_serialized(self, instance, import_export_config=None, **kwargs):
+        """
+        `serialize_property` doesn't know the export configuration, so the sensitive
+        data of the service, like the webhook uid of a trigger, is left out here.
+        """
+
+        serialized = super().export_serialized(
+            instance, import_export_config=import_export_config, **kwargs
+        )
+        if serialized.get("service") and getattr(
+            import_export_config, "exclude_sensitive_data", False
+        ):
+            for name in self.get_service_type().sensitive_fields:
+                serialized["service"][name] = None
+        return serialized
+
     def serialize_property(
         self,
         node: AutomationNode,

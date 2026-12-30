@@ -70,13 +70,14 @@
                 v$.values.ai_settings?.[providerType.type]?.[setting.key]
                   ?.$errors[0]?.$message
               "
-              :required="!setting.optional"
+              :required="isSettingRequired(providerType.type, setting)"
               class="margin-bottom-2"
             >
               <FormInput
                 v-model.trim="
                   v$.values.ai_settings[providerType.type][setting.key].$model
                 "
+                v-bind="getInputProps(providerType.type, setting)"
                 @blur="
                   v$.values.ai_settings[providerType.type][setting.key].$touch()
                 "
@@ -94,7 +95,7 @@
 </template>
 
 <script>
-import { required } from '@vuelidate/validators'
+import { requiredIf } from '@vuelidate/validators'
 import { useVuelidate } from '@vuelidate/core'
 import form from '@jadawel/modules/core/mixins/form'
 import { clone } from '@jadawel/modules/core/utils/object'
@@ -161,6 +162,9 @@ export default {
           type,
           this.values.ai_settings[type]
         )
+        if ('api_key' in parsedValues) {
+          parsedValues.api_key = ''
+        }
         this.values.ai_settings[type] = parsedValues
       }
     })
@@ -173,6 +177,39 @@ export default {
     getProviderSettings(providerType) {
       const modelType = this.$registry.get('generativeAIModel', providerType)
       return modelType ? modelType.getSettings() : []
+    },
+    /**
+     * Mirrors the backend: the saved key is only kept while every setting that may
+     * decide where it's sent is unchanged. The API never returns the key itself, only
+     * whether one is saved.
+     */
+    canKeepApiKey(providerType) {
+      const saved = this.defaultValues.ai_settings?.[providerType]
+      if (!saved?.has_api_key) {
+        return false
+      }
+      const current = this.values.ai_settings[providerType] || {}
+      return this.getProviderSettings(providerType)
+        .filter(({ key }) => !['api_key', 'models'].includes(key))
+        .every(({ key }) => (current[key] || '') === (saved[key] || ''))
+    },
+    isSettingRequired(providerType, setting) {
+      return (
+        !setting.optional &&
+        !(setting.key === 'api_key' && this.canKeepApiKey(providerType))
+      )
+    },
+    getInputProps(providerType, setting) {
+      if (setting.key !== 'api_key') {
+        return {}
+      }
+      return {
+        type: 'password',
+        autocomplete: 'new-password',
+        placeholder: this.canKeepApiKey(providerType)
+          ? this.$t('aiForm.apiKeyKeepPlaceholder')
+          : '',
+      }
     },
     isProviderOverridden(providerType) {
       return this.providerOverrides[providerType] || false
@@ -204,9 +241,17 @@ export default {
 
           settings.forEach((setting) => {
             const value = this.values.ai_settings[type][setting.key]
-            if (value !== undefined) {
+            // Omitted, the saved key is kept.
+            const keepsApiKey = setting.key === 'api_key' && !value
+            if (value !== undefined && !keepsApiKey) {
               const serialize = setting.serialize || ((value) => value)
               serializedSettings[type][setting.key] = serialize(value)
+            }
+            if (setting.key === 'api_key') {
+              // It's read-only in the API, but the store keeps the submitted values,
+              // and it's needed when the form is opened again.
+              serializedSettings[type].has_api_key =
+                !!value || this.canKeepApiKey(type)
             }
           })
         }
@@ -232,9 +277,10 @@ export default {
         const settings = this.getProviderSettings(type)
         const providerValidations = {}
         settings.forEach((setting) => {
-          providerValidations[setting.key] = setting.optional
-            ? {}
-            : { required }
+          // Evaluated on each change, because the saved key can become required again.
+          providerValidations[setting.key] = {
+            required: requiredIf(() => this.isSettingRequired(type, setting)),
+          }
         })
 
         validations.values.ai_settings[type] = providerValidations

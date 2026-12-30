@@ -21,13 +21,32 @@ class DispatchDataSourceDataSourceContextSerializer(serializers.Serializer):
     def validate(self, data):
         """
         Responsible for validating the data source dispatch request. Ensures that
-        the dispatched element belongs to the same page as the data source.
+        the dispatched element belongs to the same page as the data source, and that
+        the visitor can see it: the element decides which properties can be filtered,
+        sorted and searched.
+
+        The element of the workflow action being dispatched is left to the permission
+        to dispatch that action.
         """
+
+        from jadawel.contrib.builder.elements.permission_manager import (
+            ElementVisibilityPermissionManager,
+            get_visibility_actor,
+        )
 
         page = self.context.get("page")
         element = data.get("element")
         if element:
-            if (
+            user = self.context.get("user")
+            workflow_action = self.context.get("workflow_action")
+            is_hidden = (
+                user is not None
+                and getattr(workflow_action, "element_id", None) != element.id
+                and not ElementVisibilityPermissionManager().actor_can_view_element(
+                    get_visibility_actor(user, element.page.builder), element
+                )
+            )
+            if is_hidden or (
                 element.page_id != page.id
                 and element.page.builder.shared_page.id != page.id
             ):

@@ -16,7 +16,7 @@ export class SlackBotIntegrationType extends IntegrationType {
   }
 
   getSummary(integration) {
-    if (!integration.token) {
+    if (!integration.has_token) {
       return this.app.$i18n.t('slackBotIntegrationType.slackBotNoToken')
     }
     return this.app.$i18n.t('slackBotIntegrationType.slackBotSummary')

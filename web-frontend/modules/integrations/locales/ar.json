@@ -85,6 +85,7 @@
   "slackBotForm": {
     "tokenLabel": "رمز مستخدم الروبوت",
     "tokenPlaceholder": "اكسوكسب-1234-...",
+    "tokenKeepPlaceholder": "محفوظ. اكتب لاستبداله",
     "tokenMustStartWith": "يجب أن يبدأ الرمز المميز بـ \"xoxb-\"",
     "supportHeading": "بحاجة الى مساعدة؟",
     "supportDescription": "إذا كنت بحاجة إلى أي مساعدة فيما يتعلق بالاقتران بتطبيق Slack، فيرجى الرجوع إلى الخطوات أدناه.",
@@ -129,7 +130,9 @@
     "username": "اسم المستخدم",
     "usernamePlaceholder": "your-email{'@'}example.com",
     "password": "كلمة المرور",
-    "passwordPlaceholder": "كلمة المرور الخاصة بك"
+    "passwordPlaceholder": "كلمة المرور الخاصة بك",
+    "passwordKeepPlaceholder": "محفوظة. اكتب لاستبدالها",
+    "passwordRequiredAgain": "أدخل كلمة المرور مرة أخرى، لأن إعدادات الخادم تغيّرت."
   },
   "localJadawelTableServiceConditionalForm": {
     "addFilter": "إضافة عامل تصفية إضافي",
@@ -193,7 +196,8 @@
     "workspaceSettingsDescription": "يرث هذا التكامل إعدادات موفر الذكاء الاصطناعي من مساحة العمل الخاصة بك افتراضيًا. يمكنك تجاوز مقدمي خدمات محددين أدناه.",
     "overrideWorkspaceSettings": "تجاوز إعدادات مساحة العمل لهذا الموفر",
     "inherited": "موروثة",
-    "overridden": "تم تجاوزه"
+    "overridden": "تم تجاوزه",
+    "apiKeyKeepPlaceholder": "محفوظ. اكتب لاستبداله"
   },
   "aiAgentServiceForm": {
     "integrationLabel": "اندماج",

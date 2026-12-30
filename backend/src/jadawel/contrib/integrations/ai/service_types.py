@@ -204,7 +204,7 @@ class AIAgentServiceType(ServiceType):
 
         # Always get provider settings (which handles fallback to workspace settings).
         # This ensures that published workflows can access settings correctly.
-        provider_settings = integration_type.get_provider_settings(
+        provider_settings = integration_type.get_dispatch_settings(
             integration, service.ai_generative_ai_type
         )
 

@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 import pytest
+from rest_framework.exceptions import ValidationError
 
 from jadawel.contrib.automation.nodes.exceptions import (
     AutomationNodeDoesNotExist,
@@ -845,3 +846,42 @@ def test_delete_node_updates_workflow_dirty_cache(data_fixture):
     AutomationNodeService().delete_node(user, node.id)
 
     assert global_cache.get(cache_key, default=False) is True
+
+
+@pytest.mark.django_db
+def test_node_cannot_use_an_integration_of_another_application(data_fixture: Fixtures):
+    """
+    A node runs with the credentials of its integration, so an integration of another
+    workspace would let its user act with somebody else's account.
+    """
+
+    user = data_fixture.create_user()
+    workflow = data_fixture.create_automation_workflow(user)
+    own = data_fixture.create_local_jadawel_integration(application=workflow.automation)
+    foreign = data_fixture.create_local_jadawel_integration(
+        application=data_fixture.create_automation_application()
+    )
+    node_type = automation_node_type_registry.get("local_jadawel_create_row")
+    position = {
+        "reference_node_id": workflow.get_trigger().id,
+        "position": "south",
+        "output": "",
+    }
+    service = AutomationNodeService()
+
+    with pytest.raises(ValidationError):
+        service.create_node(
+            user,
+            node_type,
+            workflow,
+            service={"integration_id": foreign.id},
+            **position,
+        )
+
+    node = service.create_node(user, node_type, workflow, **position)
+    with pytest.raises(ValidationError):
+        service.update_node(user, node.id, service={"integration_id": foreign.id})
+
+    service.update_node(user, node.id, service={"integration_id": own.id})
+    node.service.refresh_from_db()
+    assert node.service.integration_id == own.id

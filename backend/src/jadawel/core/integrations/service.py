@@ -154,7 +154,9 @@ class IntegrationService:
             context=integration,
         )
 
-        prepared_values = integration.get_type().prepare_values(kwargs, user)
+        prepared_values = integration.get_type().prepare_values_for_update(
+            kwargs, user, integration
+        )
 
         integration = self.handler.update_integration(
             integration.get_type(), integration, **prepared_values

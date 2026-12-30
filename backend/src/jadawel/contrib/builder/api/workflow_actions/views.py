@@ -174,7 +174,7 @@ class BuilderWorkflowActionsView(APIView):
         }
     )
     def get(self, request, page_id: int):
-        page = PageHandler().get_page(page_id)
+        page = PageHandler().get_editor_page(page_id)
 
         workflow_actions = BuilderWorkflowActionService().get_workflow_actions(
             request.user, page

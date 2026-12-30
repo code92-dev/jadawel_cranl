@@ -1,5 +1,5 @@
 from unittest.mock import MagicMock
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from django.test import override_settings
 
@@ -11,6 +11,7 @@ from jadawel.contrib.integrations.core.exceptions import (
 )
 from jadawel.contrib.integrations.core.service_types import CoreHTTPTriggerServiceType
 from jadawel.core.registries import ImportExportConfig
+from jadawel.core.services.handler import ServiceHandler
 from jadawel.test_utils.pytest_conftest import fake_import_formula
 
 
@@ -192,12 +193,64 @@ def test_import_serialized_sets_is_public(data_fixture, is_publishing):
 
 
 @pytest.mark.django_db
-def test_export_prepared_values_casts_uid_to_str(data_fixture):
-    trigger_node = data_fixture.create_http_trigger_node()
-    service = trigger_node.service
+@pytest.mark.parametrize(
+    "config_kwargs,keeps_uid",
+    [
+        ({"is_publishing": True}, True),
+        ({"is_duplicate": True}, False),
+        ({}, False),
+    ],
+)
+def test_import_serialized_keeps_the_uid_only_when_publishing(
+    data_fixture, config_kwargs, keeps_uid
+):
+    """
+    The newest public service with a uid receives that URL's requests, so an import
+    that kept the uid could take over the webhook of the exported workflow.
+    """
 
-    assert isinstance(service.uid, UUID)
+    service = data_fixture.create_http_trigger_node().service
+    service_type = CoreHTTPTriggerServiceType()
+    serialized_service = service_type.export_serialized(service)
 
-    values = CoreHTTPTriggerServiceType().export_prepared_values(service)
+    instance = service_type.import_serialized(
+        None,
+        {**serialized_service, "is_public": True},
+        {},
+        ImportExportConfig(include_permission_data=False, **config_kwargs),
+        import_formula=fake_import_formula,
+    )
 
-    assert values["uid"] == str(service.uid)
+    assert (str(instance.uid) == str(service.uid)) is keeps_uid
+    assert instance.is_public is keeps_uid
+
+
+@pytest.mark.django_db
+def test_uid_is_left_out_of_exports_without_sensitive_data(data_fixture):
+    service = data_fixture.create_http_trigger_node().service
+    service_type = CoreHTTPTriggerServiceType()
+
+    def export(**kwargs):
+        return service_type.export_serialized(
+            service, ImportExportConfig(include_permission_data=False, **kwargs)
+        )
+
+    assert export(exclude_sensitive_data=True)["uid"] is None
+    assert export(exclude_sensitive_data=False)["uid"] == str(service.uid)
+
+
+@pytest.mark.django_db
+def test_uid_cannot_be_chosen_by_the_client(data_fixture):
+    victim = data_fixture.create_http_trigger_node().service
+    service = data_fixture.create_http_trigger_node().service.specific
+    uid = service.uid
+    service_type = CoreHTTPTriggerServiceType()
+
+    request_serializer = service_type.get_serializer_class(request_serializer=True)
+    assert "uid" not in request_serializer().fields
+    assert "uid" in service_type.get_serializer_class()().fields
+
+    ServiceHandler().update_service(service_type, service, uid=str(victim.uid))
+
+    service.refresh_from_db()
+    assert service.uid == uid

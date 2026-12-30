@@ -61,12 +61,16 @@ from jadawel.contrib.builder.data_sources.exceptions import (
     DataSourceRefinementForbidden,
 )
 from jadawel.contrib.builder.data_sources.handler import DataSourceHandler
+from jadawel.contrib.builder.data_sources.operations import (
+    DispatchDataSourceOperationType,
+)
 from jadawel.contrib.builder.data_sources.service import DataSourceService
 from jadawel.contrib.builder.elements.exceptions import ElementDoesNotExist
 from jadawel.contrib.builder.pages.exceptions import PageDoesNotExist
 from jadawel.contrib.builder.pages.handler import PageHandler
 from jadawel.contrib.builder.pages.models import Page
 from jadawel.core.exceptions import PermissionException
+from jadawel.core.handler import CoreHandler
 from jadawel.core.services.exceptions import (
     DoesNotExist,
     InvalidContextContentDispatchException,
@@ -125,7 +129,7 @@ class DataSourcesView(APIView):
         user has access to that page.
         """
 
-        page = PageHandler().get_page(page_id)
+        page = PageHandler().get_editor_page(page_id)
 
         data_sources = DataSourceService().get_data_sources(request.user, page)
 
@@ -510,6 +514,10 @@ class DispatchDataSourceView(APIView):
 
         data_source = DataSourceHandler().get_data_source(data_source_id)
 
+        # This endpoint returns every property, so it's only for the draft.
+        if data_source.page.builder.workspace_id is None:
+            raise PermissionException()
+
         dispatch_context = BuilderDispatchContext(
             request,
             data_source.page,
@@ -561,7 +569,7 @@ class DispatchDataSourcesView(APIView):
         Call the given data_source related service dispatch method.
         """
 
-        page = PageHandler().get_page(page_id)
+        page = PageHandler().get_editor_page(page_id)
         dispatch_context = BuilderDispatchContext(
             request, page, only_expose_public_allowed_properties=False
         )
@@ -650,6 +658,14 @@ class GetRecordNamesView(APIView):
     def get(self, request, data_source_id: int):
         # Find the data source corresponding to the given id
         data_source = DataSourceHandler().get_data_source(data_source_id)
+
+        CoreHandler().check_permissions(
+            request.user,
+            DispatchDataSourceOperationType.type,
+            workspace=data_source.page.builder.workspace,
+            context=data_source,
+        )
+
         service = data_source.service.specific
         service_type = service.get_type()
 

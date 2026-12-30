@@ -101,14 +101,13 @@ def test_smtp_integration_partial_update(data_fixture):
     updated_integration = IntegrationService().update_integration(
         user,
         integration,
-        host="smtp.newhost.com",
-        port=465,
+        username="newuser@example.com",
     )
 
-    assert updated_integration.host == "smtp.newhost.com"
-    assert updated_integration.port == 465
+    assert updated_integration.host == "smtp.example.com"  # unchanged
+    assert updated_integration.port == 587  # unchanged
     assert updated_integration.use_tls is True  # unchanged
-    assert updated_integration.username == "user@example.com"  # unchanged
+    assert updated_integration.username == "newuser@example.com"
     assert updated_integration.password == "password123"  # unchanged
 
 
@@ -117,7 +116,11 @@ def test_smtp_integration_serializer_field_names(data_fixture):
     integration_type = SMTPIntegrationType()
 
     expected_fields = ["host", "port", "use_tls", "username", "password"]
-    assert integration_type.serializer_field_names == expected_fields
+    # The password is write-only.
+    assert integration_type.serializer_field_names == [
+        *expected_fields[:-1],
+        "has_password",
+    ]
     assert integration_type.allowed_fields == expected_fields
     assert integration_type.request_serializer_field_names == expected_fields
 

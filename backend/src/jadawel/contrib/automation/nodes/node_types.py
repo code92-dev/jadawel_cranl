@@ -398,6 +398,12 @@ class AutomationNodeTriggerType(AutomationNodeType):
                     | Q(workflow__simulate_until_node__isnull=False)
                 ),
             )
+            # A published automation has no workspace of its own, so it isn't
+            # excluded by the trash manager when the workspace it was published
+            # from is trashed.
+            .exclude(
+                workflow__automation__published_from__automation__workspace__trashed=True
+            )
             .select_related("workflow__automation__workspace")
         )
 

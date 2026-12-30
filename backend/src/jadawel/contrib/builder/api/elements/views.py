@@ -104,7 +104,7 @@ class ElementsView(APIView):
         has access to that page.
         """
 
-        page = PageHandler().get_page(page_id)
+        page = PageHandler().get_editor_page(page_id)
 
         elements = ElementService().get_elements(request.user, page)
 

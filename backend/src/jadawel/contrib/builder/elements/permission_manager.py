@@ -1,9 +1,10 @@
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, AnonymousUser
 from django.db.models import Q, QuerySet
 
 from jadawel.contrib.builder.elements.operations import ListElementsPageOperationType
 from jadawel.contrib.builder.pages.models import Page
+from jadawel.contrib.builder.workflow_actions.models import EventTypes
 from jadawel.contrib.builder.workflow_actions.operations import (
     DispatchBuilderWorkflowActionOperationType,
     ListBuilderWorkflowActionsPageOperationType,
@@ -24,6 +25,23 @@ User = get_user_model()
 MAX_ELEMENT_NESTING_DEPTH = 3
 
 
+def get_visibility_actor(user, builder):
+    """
+    Returns the actor whose permissions and visibility apply to a dispatch on the
+    builder. No Jadawel account has a role on a published application, its editors
+    use the draft instead, so there such an account is a logged-out visitor.
+
+    :param user: The actor of the request.
+    :param builder: The builder that is used.
+    :return: The actor to use for the checks.
+    """
+
+    if builder.workspace_id is None and isinstance(user, User):
+        return AnonymousUser()
+
+    return user
+
+
 class ElementVisibilityPermissionManager(PermissionManagerType):
     """This permission manager handle the element visibility permissions."""
 
@@ -35,7 +53,7 @@ class ElementVisibilityPermissionManager(PermissionManagerType):
 
     def auth_user_can_view_element(self, user, element):
         """
-        Note: This method is currently only used by `check_multiple_permissions()`
+        Note: This method is currently only used by `actor_can_view_element()`
         to check the user's permissions when dispatching a workflow action.
 
         Return True if the user should be allowed to view the element.
@@ -72,6 +90,75 @@ class ElementVisibilityPermissionManager(PermissionManagerType):
         # Return False by default for safety
         return False
 
+    def actor_can_view_page(self, actor, page) -> bool:
+        """Return True if the actor is allowed to view the page."""
+
+        if isinstance(actor, User):
+            return True
+
+        if page.visibility != Page.VISIBILITY_TYPES.LOGGED_IN:
+            return True
+
+        if not getattr(actor, "is_authenticated", False):
+            return False
+
+        if page.role_type == Page.ROLE_TYPES.ALLOW_ALL:
+            return True
+        elif page.role_type == Page.ROLE_TYPES.ALLOW_ALL_EXCEPT:
+            return actor.role not in page.roles
+        elif page.role_type == Page.ROLE_TYPES.DISALLOW_ALL_EXCEPT:
+            return actor.role in page.roles
+
+        return False
+
+    def actor_can_view_element(self, actor, element) -> bool:
+        """
+        Return True if the actor is allowed to view the element, taking the
+        visibility of its page and of its parent elements into account.
+        """
+
+        if isinstance(actor, User):
+            return True
+
+        if not self.actor_can_view_page(actor, element.page):
+            return False
+
+        while element is not None:
+            if getattr(actor, "is_authenticated", False):
+                if element.visibility == Element.VISIBILITY_TYPES.NOT_LOGGED:
+                    return False
+                if not self.auth_user_can_view_element(actor, element):
+                    return False
+            elif element.visibility == Element.VISIBILITY_TYPES.LOGGED_IN:
+                return False
+            element = element.parent_element
+
+        return True
+
+    def actor_can_dispatch_workflow_action(self, actor, workflow_action) -> bool:
+        """
+        Return True if the actor is allowed to dispatch the workflow action. An
+        action of an element follows the visibility of the element, an action of the
+        page itself follows the visibility of the page.
+
+        An after-login action is dispatched by the user who has just logged in, and
+        who can no longer see a `not-logged` login form. It's therefore also allowed
+        when a logged-out visitor can see the element.
+        """
+
+        element = workflow_action.element
+        if element is None:
+            return self.actor_can_view_page(actor, workflow_action.page)
+
+        if self.actor_can_view_element(actor, element):
+            return True
+
+        return (
+            workflow_action.event == EventTypes.AFTER_LOGIN
+            and getattr(actor, "is_authenticated", False)
+            and self.actor_can_view_element(AnonymousUser(), element)
+        )
+
     def check_multiple_permissions(
         self,
         checks,
@@ -86,23 +173,13 @@ class ElementVisibilityPermissionManager(PermissionManagerType):
         result = {}
 
         for check in checks:
-            if check.operation_name == DispatchBuilderWorkflowActionOperationType.type:
-                if getattr(check.actor, "is_authenticated", False):
-                    if (
-                        check.context.element.visibility
-                        == Element.VISIBILITY_TYPES.NOT_LOGGED
-                    ):
-                        result[check] = False
-                    elif not self.auth_user_can_view_element(
-                        check.actor, check.context.element
-                    ):
-                        result[check] = False
-                else:
-                    if (
-                        check.context.element.visibility
-                        == Element.VISIBILITY_TYPES.LOGGED_IN
-                    ):
-                        result[check] = False
+            if (
+                check.operation_name == DispatchBuilderWorkflowActionOperationType.type
+                and not self.actor_can_dispatch_workflow_action(
+                    check.actor, check.context
+                )
+            ):
+                result[check] = False
 
         return result
 

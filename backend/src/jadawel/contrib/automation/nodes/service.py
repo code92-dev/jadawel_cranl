@@ -175,6 +175,9 @@ class AutomationNodeService:
 
         node_type.before_create(workflow, reference_node, position, output)
 
+        node_type.get_service_type().check_integration_in_application(
+            workflow.automation, kwargs.get("service") or {}
+        )
         prepared_values = node_type.prepare_values(kwargs, user)
 
         # Preselect first integration if exactly one exists
@@ -241,6 +244,10 @@ class AutomationNodeService:
         # will be changing the service first, and then `update_node`
         # will be change the node itself.
         original_node_values = node_type.export_prepared_values(node)
+
+        node_type.get_service_type().check_integration_in_application(
+            node.workflow.automation, kwargs.get("service") or {}
+        )
 
         # Prepare the node's values, which handles service updates too.
         prepared_values = node_type.prepare_values(kwargs, user, node)

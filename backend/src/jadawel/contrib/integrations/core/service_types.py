@@ -924,13 +924,20 @@ class CoreSMTPEmailServiceType(CoreServiceType):
                 )
 
             smtp_integration = service.integration.specific
+            if not smtp_integration.host:
+                # The email backend would use the server of the instance instead.
+                raise ServiceImproperlyConfiguredDispatchException(
+                    "The host of the SMTP integration is missing"
+                )
             from_email = (
                 f"{resolved_values['from_name']} <{resolved_values['from_email']}>"
                 if resolved_values["from_name"]
                 else resolved_values["from_email"]
             )
             connection = get_connection(
-                backend="django.core.mail.backends.smtp.EmailBackend",
+                backend=(
+                    "jadawel.contrib.integrations.core.smtp.IntegrationEmailBackend"
+                ),
                 host=smtp_integration.host,
                 port=smtp_integration.port,
                 username=smtp_integration.username,
@@ -966,6 +973,10 @@ class CoreSMTPEmailServiceType(CoreServiceType):
         except SMTPNotSupportedError as e:
             raise ServiceImproperlyConfiguredDispatchException(
                 "TLS not supported by server"
+            ) from e
+        except UnacceptableAddressException as e:
+            raise ServiceImproperlyConfiguredDispatchException(
+                f"The host {smtp_host}:{smtp_port} can't point to a private address"
             ) from e
         except socket.gaierror as e:
             raise ServiceImproperlyConfiguredDispatchException(
@@ -1884,8 +1895,10 @@ class CoreHTTPTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
     type = "http_trigger"
     model_class = CoreHTTPTriggerService
 
+    # The uid is deliberately not writable: the newest public service with a uid
+    # receives that URL's requests, so a client-chosen uid could take over the
+    # webhook of another workspace.
     allowed_fields = [
-        "uid",
         "exclude_get",
         "is_public",
         "wait_for_response",
@@ -1899,11 +1912,12 @@ class CoreHTTPTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         "response_timeout_seconds",
     ]
     request_serializer_field_names = [
-        "uid",
         "exclude_get",
         "wait_for_response",
         "response_timeout_seconds",
     ]
+    # Anyone who knows the uid can call the webhook of the exported trigger.
+    sensitive_fields = ["uid"]
 
     class SerializedDict(ServiceDict):
         uid: str
@@ -2101,16 +2115,18 @@ class CoreHTTPTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         **kwargs,
     ):
         """
-        Handle the is_public field during import based on publishing context.
+        Publishing keeps the uid, so the published URL is the one shown next to
+        the draft. Every other import (duplicating, installing a template,
+        importing an exported application) gets its own uid, since the newest
+        public service with a uid receives that URL's requests.
         """
 
-        if import_export_config:
-            if import_export_config.is_publishing:
-                serialized_values["is_public"] = True
-            if import_export_config.is_duplicate:
-                # Ensure that duplicating a service (e.g. installing a template)
-                # results in a new unique uuid.
-                serialized_values["uid"] = str(uuid.uuid4())
+        is_publishing = bool(
+            import_export_config and import_export_config.is_publishing
+        )
+        serialized_values = {**serialized_values, "is_public": is_publishing}
+        if not is_publishing:
+            serialized_values["uid"] = str(uuid.uuid4())
 
         return super().import_serialized(
             parent,
@@ -2119,14 +2135,6 @@ class CoreHTTPTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
             import_export_config=import_export_config,
             **kwargs,
         )
-
-    def export_prepared_values(
-        self, instance: CoreHTTPTriggerService
-    ) -> dict[str, Any]:
-        values = super().export_prepared_values(instance)
-        values["uid"] = str(values["uid"])
-
-        return values
 
 
 class CoreInboundEmailTriggerServiceType(TriggerServiceTypeMixin, ServiceType):

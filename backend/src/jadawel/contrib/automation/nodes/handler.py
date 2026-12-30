@@ -246,6 +246,7 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
         files_zip: Optional[ExportZipFile] = None,
         storage: Optional[Storage] = None,
         cache: Optional[Dict] = None,
+        import_export_config: Optional[ImportExportConfig] = None,
     ) -> AutomationNodeDict:
         """
         Serializes the given node.
@@ -254,11 +255,16 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
         :param files_zip: A zip file to store files in necessary.
         :param storage: Storage to use.
         :param cache: A cache dictionary to store intermediate results.
+        :param import_export_config: Whether sensitive data must be left out.
         :return: The serialized version.
         """
 
         return node.get_type().export_serialized(
-            node, files_zip=files_zip, storage=storage, cache=cache
+            node,
+            import_export_config=import_export_config,
+            files_zip=files_zip,
+            storage=storage,
+            cache=cache,
         )
 
     def import_node(
