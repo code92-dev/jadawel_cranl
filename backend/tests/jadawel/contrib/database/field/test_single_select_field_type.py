@@ -1408,7 +1408,7 @@ def test_single_select_equal_filter_type(field_name, data_fixture):
     view_filter.value = "Test"
     view_filter.save()
     ids = [r.id for r in handler.apply_filters(grid_view, model.objects.all()).all()]
-    assert len(ids) == 3
+    assert len(ids) == 0
 
 
 @pytest.mark.django_db

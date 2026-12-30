@@ -17,6 +17,7 @@ from rest_framework.status import (
 
 from arabase.mcp.page import services as page_services
 from arabase.mcp.protection.models import MCPProtectedField
+from arabase.sanad.tools import SanadEndpoint, get_sanad_tools
 from arabase.sanad.tools import page as sanad_page
 from arabase.table_access.constants import WORKSPACE_USER_PERMISSION_GUEST
 from arabase.table_access.models import TableAccessLevel, TableGrant
@@ -360,3 +361,38 @@ def test_notifications_name_the_row_by_a_visible_primary_field(data_fixture):
 
     recipient = NotificationRecipient.objects.get(recipient=setup.guest)
     assert recipient.notification.data["row_name"] == "first"
+
+
+# -- Sanad's form tool --------------------------------------------------------
+
+
+@pytest.mark.django_db
+def test_sanad_reads_a_form_to_a_guest_without_its_hidden_fields(data_fixture):
+    setup = Setup(data_fixture)
+    phone = setup.create_field("text", name="Phone")
+    form = data_fixture.create_form_view(table=setup.table)
+    for field in (setup.name, setup.link):
+        data_fixture.create_form_view_field_option(form, field, enabled=True)
+    option = data_fixture.create_form_view_field_option(
+        form, phone, enabled=True, show_when_matching_conditions=True
+    )
+    data_fixture.create_form_view_field_options_condition(
+        field_option=option, field=setup.link, type="link_row_has", value="1"
+    )
+    tool = next(tool for tool in get_sanad_tools() if tool.name == "get_form")
+
+    def read(user):
+        endpoint = SanadEndpoint(user=user, workspace=setup.workspace)
+        return tool.call(endpoint, {"view_id": form.id})
+
+    for_admin = read(setup.admin)
+    assert "Link" in json.dumps(for_admin)
+    assert "Formula" in json.dumps(for_admin)
+
+    for_guest = read(setup.guest)
+    assert {question["field_name"] for question in for_guest["questions"]} == {
+        "Name",
+        "Phone",
+    }
+    assert for_guest["not_asked"] == []
+    assert all(question["show_when"] == [] for question in for_guest["questions"])
