@@ -17,6 +17,7 @@ from django.db import transaction
 
 from pydantic import BaseModel, Field
 
+from arabase.mcp.page.schemas import APP_DESCRIPTION
 from arabase.sanad.tools.base import SanadEndpoint, SanadTool
 
 SKILL = "html-pages"
@@ -73,6 +74,11 @@ class EditPageViewInput(BaseModel):
         description="Replacements applied in order, each on the result of the "
         "previous one.",
     )
+
+
+class RequestPageAppInput(BaseModel):
+    view_id: int = Field(..., description="The Page view.")
+    app: dict = Field(..., description=APP_DESCRIPTION)
 
 
 class ListPageViewRevisionsInput(BaseModel):
@@ -151,8 +157,11 @@ def _rows(endpoint: SanadEndpoint, view, fields: list[dict]) -> tuple[int, list]
 
 
 def _summary(view) -> dict:
+    from arabase.views.app.handler import page_url
+
     return {
         "view_id": view.id,
+        "url": page_url(view),
         "name": view.name,
         "table_id": view.table_id,
         "table_name": view.table.name,
@@ -166,6 +175,9 @@ def _summary(view) -> dict:
 
 
 def _describe(endpoint: SanadEndpoint, view, include_html: bool) -> dict:
+    from arabase.mcp.page.kit_guide import KIT_GUIDE
+    from arabase.views.app.handler import app_status
+
     fields = _fields(endpoint, view)
     row_count, sample = _rows(endpoint, view, fields)
     result = {
@@ -175,6 +187,11 @@ def _describe(endpoint: SanadEndpoint, view, include_html: bool) -> dict:
         "truncated": row_count > view.row_limit,
         "row_sample": sample,
     }
+    app = app_status(endpoint.user, view)
+    if app is not None:
+        result["app"] = app
+        if app["requested"]["kit"] and KIT_GUIDE:
+            result["kit_guide"] = KIT_GUIDE
     if include_html:
         html = view.html
         result["html"] = html[:MAX_RETURNED_HTML]
@@ -191,6 +208,7 @@ def _describe(endpoint: SanadEndpoint, view, include_html: bool) -> dict:
 # ---------------------------------------------------------------------------
 
 _VALUE_NAME = re.compile(r"""values\s*\[\s*(['"`])((?:(?!\1).)+)\1\s*\]""")
+_TABLE_KEY = re.compile(r"""jadawel\s*\.\s*table\(\s*(['"`])([^'"`]+)\1\s*\)""")
 _NETWORK = re.compile(r"\bfetch\s*\(|XMLHttpRequest|new\s+WebSocket|EventSource")
 _STORAGE = re.compile(r"localStorage|sessionStorage|document\.cookie|indexedDB")
 _EXTERNAL = re.compile(
@@ -212,8 +230,14 @@ _ARABIC_DIGITS = re.compile(
 )
 
 
-def check_page_html(html: str, field_names: set[str], allow_external: bool) -> list:
-    """Problems that make a page render wrong or blank, in words a model acts on."""
+def check_page_html(
+    html: str, field_names: set[str], allow_external: bool, app: Optional[dict] = None
+) -> list:
+    """Problems that make a page render wrong or blank, in words a model acts on.
+
+    :param app: What an interactive page asked for. Its rows come from several
+        tables, so names are not compared with this one table's fields.
+    """
 
     warnings = []
     lowered = html.lower()
@@ -225,12 +249,19 @@ def check_page_html(html: str, field_names: set[str], allow_external: bool) -> l
     unknown = sorted(
         {match.group(2) for match in _VALUE_NAME.finditer(html)} - field_names
     )
-    if unknown:
+    asked = {table["key"] for table in app["tables"]} if app else set()
+    used = {match.group(2) for match in _TABLE_KEY.finditer(html)}
+    if used - asked:
+        warnings.append(
+            f"The page uses the table(s) {', '.join(map(repr, sorted(used - asked)))} "
+            "without asking for them: call request_page_app with these keys."
+        )
+    if unknown and not asked:
         warnings.append(
             f"row.values has no {', '.join(map(repr, unknown))}: those read as "
             f"undefined. The page's fields are {', '.join(sorted(field_names))}."
         )
-    if field_names and "onData" not in html:
+    if field_names and "onData" not in html and not used:
         warnings.append(
             "The page never calls window.jadawel.onData, so it shows no rows. "
             "Render inside window.jadawel.onData(({ fields, rows, view }) => …)."
@@ -271,7 +302,9 @@ def check_page_html(html: str, field_names: set[str], allow_external: bool) -> l
     return warnings
 
 
-def _write(endpoint: SanadEndpoint, view, values: dict) -> dict:
+def _write(
+    endpoint: SanadEndpoint, view, values: dict, restoring: bool = False
+) -> dict:
     """Save through the same route as the view's REST PATCH.
 
     ``handle_view_update`` sends a page under MCP artifact protection to its
@@ -287,7 +320,9 @@ def _write(endpoint: SanadEndpoint, view, values: dict) -> dict:
 
     view_type = HtmlPageViewType()
     with artifact_rest_boundary():
-        pending = view_type.handle_view_update(values, view, endpoint.user)
+        pending = view_type.handle_view_update(
+            values, view, endpoint.user, restoring=restoring
+        )
     if pending is not None:
         view.refresh_from_db()
         return {
@@ -301,14 +336,27 @@ def _write(endpoint: SanadEndpoint, view, values: dict) -> dict:
     if "html" in values and values["html"] != view.html:
         HtmlPageRevisionHandler().snapshot(view, endpoint.user)
     view = UpdateViewActionType.do(endpoint.user, view, **values)
+    return _saved(endpoint, view)
+
+
+def _saved(endpoint: SanadEndpoint, view) -> dict:
+    from arabase.views.app.handler import app_status
+
     field_names = {field["name"] for field in _fields(endpoint, view)}
-    return {
+    app = app_status(endpoint.user, view)
+    result = {
         **_summary(view),
         "status": "saved",
         "warnings": check_page_html(
-            view.html, field_names, view.allow_external_resources
+            view.html,
+            field_names,
+            view.allow_external_resources,
+            app["requested"] if app else None,
         ),
     }
+    if app is not None:
+        result["app"] = app
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -388,7 +436,29 @@ def restore_page_view_revision(
     view = _get_page_view(endpoint, args.view_id)
     revision = HtmlPageRevisionHandler().get_revision(view, args.revision_id)
     with transaction.atomic():
-        return _write(endpoint, view, {"html": revision.html})
+        result = _write(endpoint, view, {"html": revision.html}, restoring=True)
+        if result["status"] != "saved":
+            return result
+        if revision.app_manifest is not None:
+            _request_app(endpoint, view, revision.app_manifest, quiet=True)
+        return _saved(endpoint, _get_page_view(endpoint, args.view_id))
+
+
+def _request_app(endpoint: SanadEndpoint, view, manifest: dict, quiet=False) -> None:
+    from arabase.views.app.exceptions import InvalidPageAppManifest
+    from arabase.views.app.handler import PageAppHandler
+
+    try:
+        PageAppHandler().request(endpoint.user, view, manifest, via="sanad")
+    except InvalidPageAppManifest as exc:
+        if not quiet:
+            raise ValueError(str(exc)) from exc
+
+
+def request_page_app(endpoint: SanadEndpoint, args: RequestPageAppInput) -> dict:
+    view = _get_page_view(endpoint, args.view_id)
+    _request_app(endpoint, view, args.app)
+    return _saved(endpoint, view)
 
 
 def get_tools() -> list[SanadTool]:
@@ -424,6 +494,15 @@ def get_tools() -> list[SanadTool]:
             "edits, without rewriting all of it.",
             EditPageViewInput,
             edit_page_view,
+            skill=SKILL,
+        ),
+        SanadTool(
+            "request_page_app",
+            "Ask that a Page view may read and save rows in tables of this "
+            "workspace, and name its screens. Only a person can approve it, in the "
+            "page itself; until then the page stays view-only.",
+            RequestPageAppInput,
+            request_page_app,
             skill=SKILL,
         ),
         SanadTool(

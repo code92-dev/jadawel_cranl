@@ -11,6 +11,7 @@ from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 
 from arabase.mcp.page.contract import RUNTIME_CONTRACT
+from arabase.mcp.page.kit_guide import KIT_GUIDE
 from arabase.mcp.protection.artifact_boundary import (
     artifact_status_for_view,
     page_feed_field_ids,
@@ -21,6 +22,8 @@ from arabase.mcp.protection.artifact_boundary import (
 from arabase.mcp.protection.artifact_commands import submit_mcp_page_change
 from arabase.mcp.protection.egress import mask_table_rows
 from arabase.mcp.protection.policy_state import get_mcp_protection_policy_state
+from arabase.views.app.exceptions import InvalidPageAppManifest
+from arabase.views.app.handler import PageAppHandler, app_status, page_url
 from arabase.views.exceptions import HtmlPageViewDoesNotExist
 from arabase.views.handler import HtmlPageRevisionHandler
 from arabase.views.models import HtmlPageView
@@ -73,6 +76,7 @@ def _view_summary(view: HtmlPageView) -> dict:
     return {
         "view_id": view.id,
         "name": view.name,
+        "url": page_url(view),
         "table_id": view.table_id,
         "is_public": view.public,
         "public_slug": view.slug if view.public else None,
@@ -101,6 +105,7 @@ def _submit_page_change(
     protected_field_ids: Optional[list[int]],
     audience: str,
     pending_view_values: Optional[dict[str, Any]] = None,
+    restoring: bool = False,
 ) -> dict:
     """
     Route an MCP page write through the artifact boundary and merge the view
@@ -116,8 +121,30 @@ def _submit_page_change(
         protected_field_ids=protected_field_ids or [],
         audience=audience,
         pending_view_values=pending_view_values,
+        restoring=restoring,
     )
     return {**submit, **_view_summary(view)}
+
+
+def _with_app(
+    user: AbstractUser, view: HtmlPageView, result: dict, app: Optional[dict]
+) -> dict:
+    """Store what the page asks for, and tell the assistant where that stands.
+
+    A malformed request is reported in the result: an MCP error carries no text,
+    and the sentence only repeats what the caller sent.
+    """
+
+    view = HtmlPageView.objects.get(id=view.id)
+    if app is not None:
+        try:
+            PageAppHandler().request(user, view, app, via="mcp")
+        except InvalidPageAppManifest as exc:
+            result["app_error"] = str(exc)
+    status = app_status(user, view)
+    if status is not None:
+        result["app"] = status
+    return result
 
 
 def get_page_view(
@@ -166,8 +193,9 @@ def get_page_view(
         **_view_summary(view),
         "html": None if protected_output else view.html,
         "fields": fields,
-        "runtime_contract": RUNTIME_CONTRACT,
+        "runtime_contract": RUNTIME_CONTRACT + KIT_GUIDE,
         "artifact": artifact_status,
+        "app": app_status(user, view),
     }
 
     if include_rows and protected_query_dependency:
@@ -237,6 +265,7 @@ def create_page_view(
     endpoint,
     protected_field_ids: Optional[list[int]] = None,
     audience: str = "authenticated",
+    app: Optional[dict] = None,
 ) -> dict:
     table = get_table(user, workspace, table_id)
     view = ViewHandler().create_view(
@@ -246,11 +275,12 @@ def create_page_view(
         name=name,
         html="",
     )
+    result = _view_summary(view)
     if html is not None:
-        return _submit_page_change(
+        result = _submit_page_change(
             user, endpoint, view, html, protected_field_ids, audience
         )
-    return _view_summary(view)
+    return _with_app(user, view, result, app)
 
 
 @transaction.atomic
@@ -266,9 +296,36 @@ def update_page_view(
     endpoint,
     protected_field_ids: Optional[list[int]] = None,
     audience: str = "authenticated",
+    app: Optional[dict] = None,
 ) -> dict:
     view = _get_page_view(user, workspace, view_id)
+    result = _update_page_values(
+        user,
+        view,
+        html,
+        name,
+        allow_external_resources,
+        row_limit,
+        endpoint=endpoint,
+        protected_field_ids=protected_field_ids,
+        audience=audience,
+    )
+    # Also without a new request: new HTML can stop an approved page.
+    return _with_app(user, view, result, app)
 
+
+def _update_page_values(
+    user: AbstractUser,
+    view: HtmlPageView,
+    html: Optional[str],
+    name: Optional[str],
+    allow_external_resources: Optional[bool],
+    row_limit: Optional[int],
+    *,
+    endpoint,
+    protected_field_ids: Optional[list[int]],
+    audience: str,
+) -> dict:
     values: dict[str, Any] = {}
     if html is not None:
         values["html"] = html
@@ -295,6 +352,7 @@ def update_page_view(
             },
         )
 
+    PageAppHandler().carry_approval(user, view, values)
     updated = ViewHandler().update_view(user, view, **values)
     return _view_summary(updated.updated_view_instance)
 
@@ -331,6 +389,14 @@ def restore_page_revision(
     handler = HtmlPageRevisionHandler()
     revision = handler.get_revision(view, revision_id)
 
-    return _submit_page_change(
-        user, endpoint, view, revision.html, protected_field_ids, audience
+    result = _submit_page_change(
+        user,
+        endpoint,
+        view,
+        revision.html,
+        protected_field_ids,
+        audience,
+        restoring=True,
     )
+    # What that version asked for is asked for again, like any other request.
+    return _with_app(user, view, result, revision.app_manifest)

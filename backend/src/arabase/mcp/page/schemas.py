@@ -2,6 +2,16 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
+APP_DESCRIPTION = (
+    "Makes the page interactive: which tables it may read and save, and its screens. "
+    'Example: {"kit": true, "tables": [{"key": "customers", "table_id": 12, '
+    '"rights": ["read", "add", "edit"], "fields": [101, 102]}], "screens": '
+    '[{"key": "home", "title": "Home"}]}. Leave "fields" out for every field. '
+    "This only asks: a person has to approve it in Jadawel before it works, and no "
+    "tool can. It replaces the whole earlier request; send {} to make the page "
+    "view-only again. Ask for no more than the page uses."
+)
+
 
 class ListPageViewsInput(BaseModel):
     table_id: int = Field(..., description="The ID of the table to list page views of.")
@@ -42,6 +52,7 @@ class CreatePageViewInput(BaseModel):
         "authenticated",
         description="Approval audience: authenticated or public.",
     )
+    app: dict | None = Field(None, description=APP_DESCRIPTION)
 
 
 class UpdatePageViewInput(BaseModel):
@@ -81,6 +92,7 @@ class UpdatePageViewInput(BaseModel):
         "authenticated",
         description="Approval audience: authenticated or public.",
     )
+    app: dict | None = Field(None, description=APP_DESCRIPTION)
 
 
 class ListPageViewRevisionsInput(BaseModel):

@@ -216,7 +216,7 @@ def test_a_protected_page_is_left_to_its_approval_boundary(team, monkeypatch):
     ]
     seen = {}
 
-    def pending(self, values, view, user):
+    def pending(self, values, view, user, restoring=False):
         seen.update(values=values, user=user)
         return {"status": "pending"}
 

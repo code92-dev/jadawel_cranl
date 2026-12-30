@@ -302,7 +302,86 @@
   },
   "htmlPageView": {
     "emptyTitle": "This page has no content yet",
-    "emptyPublicDescription": "Nothing has been published here yet. Check back later."
+    "emptyPublicDescription": "Nothing has been published here yet. Check back later.",
+    "stoppedTitle": "This page was stopped",
+    "stoppedDescription": "It kept trying to open another address. Reload it, or ask whoever wrote it to check its code.",
+    "stoppedReload": "Reload page"
+  },
+  "pageApp": {
+    "errors": {
+      "not_allowed": "You do not have permission to do this.",
+      "conflict": "Someone else changed this row. Nothing was saved.",
+      "invalid": "Some values are not correct. Nothing was saved.",
+      "not_approved": "This page is waiting for approval in Jadawel.",
+      "rate_limited": "Too many requests. Wait a moment and try again.",
+      "offline": "No connection. Check your internet and try again.",
+      "failed": "Something went wrong. Try again.",
+      "row_not_found": "This row was not found.",
+      "request_reused": "This request was already used for another save.",
+      "changed": "The page changed after it was approved. It needs approval again.",
+      "stale": "A newer version of this page exists. Reload it to continue."
+    },
+    "fieldErrors": {
+      "unknown": "This field does not exist, or the page may not use it.",
+      "read_only": "This field cannot be changed.",
+      "invalid_filter": "This filter does not work on this field.",
+      "invalid_sort": "This field cannot be sorted.",
+      "invalid_value": "This value cannot be used here."
+    },
+    "reasons": {
+      "public": "Shared by a public link: view only.",
+      "off": "This page is view only.",
+      "not_approved": "Saving is off until someone approves this page in Jadawel.",
+      "changed": "The page changed after it was approved. It needs approval again.",
+      "not_allowed": "You can view this page, but you cannot save from it.",
+      "offline": "The page settings could not be loaded. Reload the page.",
+      "stale": "A newer version of this page exists. Reload it to continue."
+    }
+  },
+  "pageAppApproval": {
+    "title": "What this page may do",
+    "review": "Review",
+    "approve": "Approve",
+    "withdraw": "Withdraw approval",
+    "new": "New",
+    "status": {
+      "waiting": "This page asks to work with your tables. It is view only until someone approves it.",
+      "approver_gone": "The person who approved this page no longer has this access. Someone else has to approve it.",
+      "document_changed": "The page changed after it was approved, so it stopped working with your tables. Check it and approve it again.",
+      "asks_for_more": "This page asks for more than was approved. The approved part keeps working.",
+      "approved": "This page is approved.",
+      "nothing_asked": "This page does not ask for any table."
+    },
+    "sentence": "This page can {rights} in \"{table}\".",
+    "rights": {
+      "read": "read",
+      "add": "add rows",
+      "edit": "change rows"
+    },
+    "unknownTable": "a table you cannot see",
+    "fields": "Fields: {fields}.",
+    "newRights": "New since the last approval: {rights}.",
+    "newFields": "New fields since the last approval: {fields}.",
+    "protectedFields": "Protected fields left out: {count}. The page never receives them.",
+    "missingRights": "You do not have all of this access yourself, so you cannot approve it. Ask someone who does.",
+    "limits": "Everyone who uses the page still gets only what they may see and do themselves. The page cannot delete rows.",
+    "trustTitle": "Approve only if you trust who wrote it",
+    "trust": "The page is code. It runs for everyone who opens it, and it could send what it reads to another website.",
+    "notApproved": "Not approved",
+    "problems": {
+      "changed": "The page or its request changed while you were reading. Check it again.",
+      "missing_rights": "You do not have all of this access yourself. Ask someone who does.",
+      "stale": "This window shows an older version of the page. Reload it first, so you approve what you have seen."
+    },
+    "requested": {
+      "mcp": "Asked by {name} through a connected assistant on {date}.",
+      "sanad": "Asked by {name} through Sanad on {date}.",
+      "copy": "Copied from another page on {date}."
+    },
+    "approvedBy": "Approved by {name} on {date}.",
+    "someone": "someone",
+    "openToApprove": "This page is waiting for approval.",
+    "openInJadawel": "Open it in Jadawel to review"
   },
   "htmlPageOnboarding": {
     "title": "Design this page with your AI assistant",
@@ -326,7 +405,9 @@
     "refresh": "Refresh",
     "source": "Source",
     "settings": "Settings",
-    "truncated": "Showing {limit} of {count} rows."
+    "truncated": "Showing {limit} of {count} rows.",
+    "permissions": "Permissions",
+    "fullScreen": "Full screen"
   },
   "mcpArtifactApproval": {
     "label": "MCP page protection",

@@ -1,12 +1,13 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
 import { isReactive, reactive } from 'vue'
 
 import HtmlPageView from '@jadawel/modules/arabase/views/components/HtmlPageView'
 
 /**
  * The component's job is containment, so that is what is asserted: the frame is
- * sandboxed without same-origin, data goes out only by postMessage, and
- * messages arriving from anywhere other than the frame are ignored.
+ * sandboxed without same-origin, data goes out only on the port the document
+ * handed over, and messages from anywhere other than the frame are ignored.
  */
 describe('HtmlPageView', () => {
   const database = { id: 1, workspace: { id: 1 } }
@@ -51,13 +52,50 @@ describe('HtmlPageView', () => {
         mocks: {
           $store: { getters },
           $i18n: { locale: 'ar', localeProperties: { dir: 'rtl' } },
+          $hasPermission: () => true,
         },
         // The onboarding panel is covered by its own spec, and mounting it here
         // would drag in SettingsModal and the auth store with it.
-        stubs: { HtmlPageOnboarding: true },
+        stubs: { HtmlPageOnboarding: true, McpArtifactApprovalPanel: true },
       },
     })
   }
+
+  test('an MCP approval above the page refreshes it', async () => {
+    const wrapper = await mountView()
+    const panel = wrapper.findComponent({ name: 'McpArtifactApprovalPanel' })
+
+    expect(panel.props('readOnly')).toBe(false)
+    expect(panel.props('canUpdate')).toBe(true)
+    panel.vm.$emit('approved')
+    expect(wrapper.emitted('refresh')).toHaveLength(1)
+  })
+
+  test('only an interactive page fills the window instead of growing', async () => {
+    const wrapper = await mountView()
+    expect(wrapper.classes()).not.toContain('html-page-view--app')
+
+    await wrapper.setProps({
+      view: {
+        ...wrapper.props('view'),
+        page_app: {
+          enabled: true,
+          kit: false,
+          revision: 1,
+          content_digest: 'digest-1',
+        },
+      },
+    })
+    expect(wrapper.classes()).toContain('html-page-view--app')
+  })
+
+  test('a visitor is not shown the MCP approval', async () => {
+    const wrapper = await mountView({ readOnly: true })
+
+    expect(
+      wrapper.findComponent({ name: 'McpArtifactApprovalPanel' }).exists()
+    ).toBe(false)
+  })
 
   test('the frame is sandboxed and never gets same-origin back', async () => {
     const wrapper = await mountView()
@@ -196,21 +234,40 @@ describe('HtmlPageView', () => {
     }
   })
 
-  test('a height from the frame is applied but bounded', async () => {
-    const wrapper = await mountView()
+  /** A document that connects the way the runtime does. */
+  const connect = (wrapper, source) => {
     const frame = wrapper.vm.$refs.frame
-
+    // The test environment gives a detached iframe a null contentWindow, so it
+    // is stubbed rather than driven through a real frame.
+    if (!frame.contentWindow) {
+      Object.defineProperty(frame, 'contentWindow', {
+        value: {},
+        configurable: true,
+      })
+    }
+    const sent = []
+    const port = {
+      postMessage: (message) => sent.push(message),
+      close: vi.fn(),
+      onmessage: null,
+    }
     wrapper.vm.onMessage({
-      source: frame.contentWindow,
-      data: { type: 'jadawel:height', height: 500 },
+      source: source === undefined ? frame.contentWindow : source,
+      data: { type: 'jadawel:ready' },
+      ports: [port],
     })
+    return { frame, port, sent, say: (data) => port.onmessage?.({ data }) }
+  }
+  const ofType = (sent, type) => sent.filter((message) => message.type === type)
+
+  test('a height from the frame is applied but bounded', async () => {
+    const { frame, say } = connect(await mountView())
+
+    say({ type: 'jadawel:height', height: 500 })
     expect(frame.style.height).toBe('500px')
 
     // A page must not be able to stretch the app's layout without limit.
-    wrapper.vm.onMessage({
-      source: frame.contentWindow,
-      data: { type: 'jadawel:height', height: 10 ** 9 },
-    })
+    say({ type: 'jadawel:height', height: 10 ** 9 })
     expect(frame.style.height).toBe('20000px')
   })
 
@@ -230,31 +287,23 @@ describe('HtmlPageView', () => {
     // strings and stay plain through `.map()`, so a fixture of text and number
     // columns cannot fail this — it is object-valued cells (file, select,
     // link_row) that arrive as reactive Proxies and poison the whole payload.
-    const wrapper = await mountView({
-      fields: [...defaultFields, { id: 12, name: 'Photo', type: 'file' }],
-      rows: reactive([
-        {
-          id: 1,
-          order: '1',
-          field_10: 'Acme',
-          field_11: '42',
-          field_12: [{ url: 'https://files/a.png', visible_name: 'a.png' }],
-        },
-      ]),
-    })
-    const frame = wrapper.vm.$refs.frame
-    const posted = []
-    // The test environment gives a detached iframe a null contentWindow, so it
-    // is stubbed rather than driven through a real frame.
-    Object.defineProperty(frame, 'contentWindow', {
-      value: { postMessage: (message) => posted.push(message) },
-      configurable: true,
-    })
+    const { sent } = connect(
+      await mountView({
+        fields: [...defaultFields, { id: 12, name: 'Photo', type: 'file' }],
+        rows: reactive([
+          {
+            id: 1,
+            order: '1',
+            field_10: 'Acme',
+            field_11: '42',
+            field_12: [{ url: 'https://files/a.png', visible_name: 'a.png' }],
+          },
+        ]),
+      })
+    )
 
-    wrapper.vm.send()
-
-    expect(posted).toHaveLength(1)
-    const values = posted[0].payload.rows[0].values
+    const [data] = ofType(sent, 'jadawel:data')
+    const values = data.payload.rows[0].values
     expect(isReactive(values.Photo)).toBe(false)
     expect(isReactive(values.Photo[0])).toBe(false)
     expect(values.Photo).toEqual([
@@ -263,42 +312,319 @@ describe('HtmlPageView', () => {
     expect(values.Name).toBe('Acme')
   })
 
-  test('data is pushed on mount, without waiting for load or ready', async () => {
-    // Regression: the public page is server-rendered, so the frame can finish
-    // loading and post its `ready` before Vue hydrates and the component starts
-    // listening. Relying on `ready` or on `@load` alone left the page stuck on
-    // its placeholders in the real app, with no error anywhere to explain it.
-    const original = HtmlPageView.methods.send
-    const send = vi.fn(function (...args) {
-      return original.apply(this, args)
-    })
-    HtmlPageView.methods.send = send
+  test('a message from another window connects nothing', async () => {
+    const wrapper = await mountView()
+    const { sent, port } = connect(wrapper, window)
 
-    try {
-      await mountView()
-      expect(send).toHaveBeenCalled()
-    } finally {
-      HtmlPageView.methods.send = original
-    }
+    expect(sent).toEqual([])
+    expect(port.onmessage).toBeNull()
   })
 
-  test('a message from another window is ignored', async () => {
-    const wrapper = await mountView()
-    const frame = wrapper.vm.$refs.frame
+  test('a second document in the same frame gets no data and no calls', async () => {
+    // A document can send its frame to another address; the window stays the
+    // same one, now without our policy.
+    const wrapper = await mountView({ rows: [{ id: 1, field_10: 'Acme' }] })
+    const first = connect(wrapper)
+    expect(ofType(first.sent, 'jadawel:data')).toHaveLength(1)
 
-    // Establish a known height through the legitimate path first, so the
-    // assertion below distinguishes "rejected" from "never worked at all".
+    const second = connect(wrapper)
+    expect(second.sent).toEqual([])
+    expect(second.port.onmessage).toBeNull()
+  })
+
+  test('a frame that left gets our document back, then is stopped', async () => {
+    const wrapper = await mountView()
+    const { port } = connect(wrapper)
+    const first = wrapper.find('iframe').element
+
+    await wrapper.find('iframe').trigger('load')
+    expect(wrapper.find('iframe').element).toBe(first)
+
+    await wrapper.find('iframe').trigger('load')
+    expect(port.close).toHaveBeenCalled()
+    expect(wrapper.find('iframe').element).not.toBe(first)
+
+    for (let i = 0; i < 2; i++) {
+      await wrapper.find('iframe').trigger('load')
+      await wrapper.find('iframe').trigger('load')
+    }
+    expect(wrapper.find('iframe').exists()).toBe(false)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+  })
+
+  test('a page without settings is told it is view-only and may call nothing', async () => {
+    const wrapper = await mountView()
+    const { sent, say } = connect(wrapper)
+
+    const [state] = ofType(sent, 'jadawel:state')
+    expect(state.payload.app).toMatchObject({
+      canSave: false,
+      reason: 'off',
+      user: null,
+      screens: [],
+    })
+    expect(state.payload.tables).toEqual({})
+
+    say({
+      type: 'jadawel:call',
+      id: 1,
+      method: 'list',
+      table: 'customers',
+      params: {},
+    })
+    await flushPromises()
+    const [result] = ofType(sent, 'jadawel:result')
+    expect(result).toMatchObject({ id: 1, ok: false })
+    expect(result.error.code).toBe('not_approved')
+  })
+})
+
+describe('HtmlPageView with app settings', () => {
+  const runtime = {
+    can_save: true,
+    reason: null,
+    user: { name: 'Noura' },
+    screens: [
+      { key: 'home', title: 'Home' },
+      { key: 'invoices', title: 'Invoices' },
+    ],
+    tables: {
+      customers: {
+        name: 'Customers',
+        fields: [{ id: 10, name: 'Name', type: 'text' }],
+        can: { read: true, add: true, edit: true },
+      },
+    },
+  }
+
+  const mountApp = async ({
+    query = {},
+    client = {},
+    getters = {},
+    store = (getters) => getters,
+  } = {}) => {
+    const push = vi.fn()
+    const dispatch = vi.fn(() => Promise.resolve())
+    const wrapper = await mountSuspended(HtmlPageView, {
+      // `$route` cannot be mocked here; the real router is put on the address.
+      route: `/?${new URLSearchParams(query)}`,
+      props: {
+        database: { id: 1, workspace: { id: 1 } },
+        table: { id: 1 },
+        view: {
+          id: 3,
+          name: 'Shop',
+          type: 'html_page',
+          html: '<h1>hi</h1>',
+          content_security_policy: "default-src 'none'; connect-src 'none'",
+          field_options: {},
+          page_app: {
+            enabled: true,
+            kit: false,
+            revision: 1,
+            content_digest: 'digest-1',
+          },
+        },
+        fields: [],
+        storePrefix: '',
+      },
+      global: {
+        mocks: {
+          $store: {
+            getters: store({
+              'view/html_page/getLoading': false,
+              'view/html_page/getLoaded': true,
+              'view/html_page/getRows': [],
+              'view/html_page/getApp': { runtime, content_digest: 'digest-1' },
+              'view/html_page/getAppViewId': 3,
+              ...getters,
+            }),
+            dispatch,
+          },
+          $i18n: { locale: 'ar' },
+          $client: client,
+          $router: { push },
+          $hasPermission: () => true,
+        },
+        stubs: {
+          HtmlPageOnboarding: true,
+          McpArtifactApprovalPanel: true,
+          PageAppApprovalPanel: true,
+        },
+      },
+    })
+    const frame = wrapper.vm.$refs.frame
+    if (!frame.contentWindow) {
+      Object.defineProperty(frame, 'contentWindow', { value: {} })
+    }
+    const sent = []
+    const port = {
+      postMessage: (message) => sent.push(message),
+      close: () => {},
+      onmessage: null,
+    }
     wrapper.vm.onMessage({
       source: frame.contentWindow,
-      data: { type: 'jadawel:height', height: 400 },
+      data: { type: 'jadawel:ready' },
+      ports: [port],
     })
-    expect(frame.style.height).toBe('400px')
+    const say = (data) => port.onmessage({ data })
+    return { wrapper, frame, sent, say, push, dispatch }
+  }
+  const last = (sent, type) =>
+    sent.filter((message) => message.type === type).pop()
 
-    wrapper.vm.onMessage({
-      source: window,
-      data: { type: 'jadawel:height', height: 9000 },
+  test('the page learns its tables and screen, never a token or address', async () => {
+    const { sent } = await mountApp({
+      query: { screen: 'invoices', p_customer: '5', token: 'secret-token' },
+    })
+    const { payload } = last(sent, 'jadawel:state')
+
+    expect(payload.app).toMatchObject({
+      canSave: true,
+      user: { name: 'Noura' },
+    })
+    expect(payload.tables.customers.can.edit).toBe(true)
+    expect(payload.route).toEqual({
+      screen: 'invoices',
+      params: { customer: 5 },
+    })
+    expect(JSON.stringify(sent)).not.toContain('secret-token')
+  })
+
+  test("going to a screen changes only the page's part of the address", async () => {
+    const { say, push } = await mountApp({
+      query: { screen: 'home', p_old: '1', kept: 'x' },
     })
 
-    expect(frame.style.height).toBe('400px')
+    say({ type: 'jadawel:go', screen: 'invoices', params: { customer: 5 } })
+    expect(push).toHaveBeenCalledWith({
+      query: { screen: 'invoices', p_customer: '5', kept: 'x' },
+    })
+
+    // Not a screen of this page, nor any shape the router could take.
+    push.mockClear()
+    for (const screen of [
+      '/admin/users',
+      'https://example.com',
+      { name: 'login' },
+      ['invoices'],
+      null,
+    ]) {
+      say({ type: 'jadawel:go', screen, params: {} })
+    }
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  test('a page cannot flood the history', async () => {
+    const { say, push } = await mountApp()
+    for (let i = 1; i <= 100; i++) {
+      say({ type: 'jadawel:go', screen: 'invoices', params: { page: i } })
+    }
+    expect(push).toHaveBeenCalledTimes(20)
+  })
+
+  test('a save goes to the server, is announced and reloads the feed', async () => {
+    const post = vi.fn(() =>
+      Promise.resolve({ data: { id: 7, version: 'ab', raw: {} } })
+    )
+    const { say, sent, dispatch } = await mountApp({ client: { post } })
+
+    say({
+      type: 'jadawel:call',
+      id: 1,
+      method: 'create',
+      table: 'customers',
+      params: { values: { Name: 'Noura' }, requestId: 'request-1' },
+    })
+    await flushPromises()
+
+    expect(post).toHaveBeenCalledWith(
+      '/arabase/pages/3/app/tables/customers/rows/',
+      { values: { Name: 'Noura' }, request_id: 'request-1' },
+      { params: { document: 'digest-1' } }
+    )
+    expect(last(sent, 'jadawel:result')).toMatchObject({
+      id: 1,
+      ok: true,
+      value: { id: 7 },
+    })
+    expect(last(sent, 'jadawel:change').payload).toEqual({
+      table: 'customers',
+      reason: 'save',
+    })
+    expect(dispatch).toHaveBeenCalledWith(
+      'view/html_page/fetch',
+      expect.objectContaining({ view: expect.objectContaining({ id: 3 }) })
+    )
+  })
+
+  test('a window on an older document is told to reload and gets no tables', async () => {
+    const { sent } = await mountApp({
+      getters: {
+        'view/html_page/getApp': { runtime, content_digest: 'digest-2' },
+      },
+    })
+    const { payload } = last(sent, 'jadawel:state')
+    expect(payload.app).toMatchObject({ canSave: false, reason: 'stale' })
+    expect(payload.tables).toEqual({})
+  })
+
+  test('the page starts again when its rights change', async () => {
+    let current
+    const { wrapper } = await mountApp({
+      store: (getters) => (current = reactive(getters)),
+    })
+    const first = wrapper.find('iframe').element
+
+    // The same rights with a renamed table: nothing to start again for.
+    const renamed = structuredClone(runtime)
+    renamed.tables.customers.name = 'Clients'
+    current['view/html_page/getApp'] = {
+      runtime: renamed,
+      content_digest: 'digest-1',
+    }
+    await flushPromises()
+    expect(wrapper.find('iframe').element).toBe(first)
+
+    current['view/html_page/getApp'] = {
+      runtime: {
+        ...runtime,
+        can_save: false,
+        reason: 'not_approved',
+        tables: {},
+      },
+      content_digest: 'digest-1',
+    }
+    await flushPromises()
+    expect(wrapper.find('iframe').element).not.toBe(first)
+  })
+
+  test('the frame of an app keeps its own height', async () => {
+    const { frame, say, wrapper } = await mountApp()
+    say({ type: 'jadawel:height', height: 5000 })
+    expect(frame.style.height).toBe('')
+    expect(wrapper.classes()).toContain('html-page-view--app')
+  })
+
+  test('on a public link the settings are ignored', async () => {
+    const { sent, say } = await mountApp({
+      getters: { 'page/view/public/getIsPublic': true },
+    })
+    const { payload } = last(sent, 'jadawel:state')
+    expect(payload.app).toMatchObject({ canSave: false, reason: 'public' })
+    expect(payload.app.id).toBeNull()
+    expect(payload.app.screens).toEqual([])
+    expect(payload.tables).toEqual({})
+
+    say({
+      type: 'jadawel:call',
+      id: 1,
+      method: 'create',
+      table: 'customers',
+      params: { values: {}, requestId: 'request-1' },
+    })
+    await flushPromises()
+    expect(last(sent, 'jadawel:result').error.code).toBe('not_allowed')
   })
 })

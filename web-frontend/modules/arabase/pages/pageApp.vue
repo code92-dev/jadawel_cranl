@@ -1,0 +1,108 @@
+<template>
+  <div class="page-app-screen">
+    <Toasts></Toasts>
+    <p v-if="needsApproval" class="page-app-screen__notice" role="status">
+      {{ $t('pageAppApproval.openToApprove') }}
+      <nuxt-link :to="tableRoute" class="page-app-screen__link">
+        {{ $t('pageAppApproval.openInJadawel') }}
+      </nuxt-link>
+    </p>
+    <HtmlPageView
+      class="page-app-screen__page"
+      :database="database"
+      :table="table"
+      :view="view"
+      :fields="fields"
+      :read-only="false"
+      :full-screen="true"
+      store-prefix="page/"
+    ></HtmlPageView>
+  </div>
+</template>
+
+<script setup>
+import { computed, onBeforeUnmount } from 'vue'
+import { useRoute } from 'vue-router'
+import { createError, useAsyncData, useNuxtApp } from '#app'
+import { useHead } from '#imports'
+
+import Toasts from '@jadawel/modules/core/components/toasts/Toasts'
+import HtmlPageView from '@jadawel/modules/arabase/views/components/HtmlPageView'
+import { pageRouteQuery } from '@jadawel/modules/arabase/views/utils/pageRoute'
+import { HtmlPageViewType } from '@jadawel/modules/arabase/views/viewTypes'
+import FieldService from '@jadawel/modules/database/services/field'
+import ViewService from '@jadawel/modules/database/services/view'
+
+/**
+ * A page on an address of its own, without Jadawel's menus, for people with an
+ * account. Not the public link: this one needs a sign-in, and shows only what that
+ * person may see. Who may not open the page gets the same answer as for one that
+ * does not exist.
+ */
+definePageMeta({
+  middleware: ['settings', 'authenticated', 'workspacesAndApplications'],
+})
+
+const route = useRoute()
+const nuxtApp = useNuxtApp()
+const { $store } = nuxtApp
+
+const { data, error } = await useAsyncData(
+  `arabase-page-app-${route.params.viewId}`,
+  async () => {
+    const { $client, $registry } = nuxtApp
+    const notFound = () => createError({ statusCode: 404, fatal: true })
+    let view
+    let fields
+    try {
+      view = (await ViewService($client).get(route.params.viewId)).data
+      fields = (await FieldService($client).fetchAll(view.table_id)).data
+    } catch (e) {
+      if (!e.response) {
+        throw e
+      }
+      e.handler?.handled()
+      throw notFound()
+    }
+    const database = $store.getters['application/get'](view.table.database_id)
+    if (view.type !== HtmlPageViewType.getType() || !database) {
+      throw notFound()
+    }
+    await $registry
+      .get('view', view.type)
+      .fetch({ store: $store, app: nuxtApp }, database, view, fields, 'page/')
+    return { view, fields, databaseId: database.id }
+  }
+)
+
+if (error.value) {
+  throw error.value
+}
+
+const view = computed(() => data.value.view)
+const fields = computed(() => data.value.fields)
+const table = computed(() => view.value.table)
+const database = computed(() =>
+  $store.getters['application/get'](data.value.databaseId)
+)
+const needsApproval = computed(() =>
+  ['waiting', 'approver_gone', 'document_changed', 'asks_for_more'].includes(
+    $store.getters['page/view/html_page/getApp']?.approval?.status
+  )
+)
+const tableRoute = computed(() => ({
+  name: 'database-table',
+  params: {
+    databaseId: data.value.databaseId,
+    tableId: view.value.table_id,
+    viewId: view.value.id,
+  },
+  query: pageRouteQuery(route.query),
+}))
+
+useHead(() => ({ title: view.value.name }))
+
+onBeforeUnmount(() => {
+  $store.dispatch('page/view/html_page/reset')
+})
+</script>

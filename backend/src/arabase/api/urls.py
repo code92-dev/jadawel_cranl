@@ -1,4 +1,4 @@
-from django.urls import re_path
+from django.urls import include, re_path
 
 from arabase.api.backup.views import (
     AdminBackupRestoreView,
@@ -38,6 +38,7 @@ from arabase.api.mcp_protection.views import (
     MCPProtectionPolicyView,
     MCPProtectionReadinessView,
 )
+from arabase.api.page_app import urls as page_app_urls
 from arabase.api.sanad.views import (
     SanadBudgetView,
     SanadChatsView,
@@ -154,6 +155,7 @@ urlpatterns = [
         PublicDashboardDispatchView.as_view(),
         name="public_dashboard_dispatch",
     ),
+    re_path(r"^pages/", include(page_app_urls, namespace="page_app")),
     re_path(r"^my-dashboards/$", SavedDashboardsView.as_view(), name="my_dashboards"),
     re_path(
         r"^my-dashboards/available/$",

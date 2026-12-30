@@ -1,4 +1,5 @@
 import HtmlPageViewService from '@jadawel/modules/arabase/views/services/htmlPageView'
+import PageAppService from '@jadawel/modules/arabase/views/services/pageApp'
 import ViewService from '@jadawel/modules/database/services/view'
 
 /**
@@ -22,6 +23,10 @@ export const state = () => ({
   // them through `getAllFieldOptions` (the share popup's field warnings, for
   // one), so a missing getter crashes that popup.
   fieldOptions: {},
+  // The page's app settings, approval and what this person may do with it, for a
+  // page that has any. `false` when they could not be loaded.
+  app: null,
+  appViewId: null,
 })
 
 export const mutations = {
@@ -37,6 +42,10 @@ export const mutations = {
   },
   SET_FIELD_OPTIONS(state, fieldOptions) {
     state.fieldOptions = fieldOptions
+  },
+  SET_APP(state, { viewId, app }) {
+    state.app = app
+    state.appViewId = viewId
   },
   RESET(current) {
     Object.assign(current, state())
@@ -82,6 +91,25 @@ export const actions = {
       commit('SET_LOADING', false)
     }
   },
+  async fetchApp({ commit, state }, { viewId }) {
+    if (state.appViewId !== viewId) {
+      // Never show one page the settings of another while they load.
+      commit('SET_APP', { viewId, app: null })
+    }
+    let app = false
+    try {
+      app = (await PageAppService(this.$client).fetch(viewId)).data
+    } catch (error) {
+      error.handler?.handled()
+    }
+    // The person may have opened another page in the meantime.
+    if (state.appViewId === viewId) {
+      commit('SET_APP', { viewId, app })
+    }
+  },
+  setApp({ commit }, { viewId, app }) {
+    commit('SET_APP', { viewId, app })
+  },
   reset({ commit }) {
     commit('RESET')
   },
@@ -105,6 +133,12 @@ export const getters = {
   },
   getTruncated(state) {
     return state.truncated
+  },
+  getApp(state) {
+    return state.app
+  },
+  getAppViewId(state) {
+    return state.appViewId
   },
   getAllFieldOptions(state) {
     return state.fieldOptions

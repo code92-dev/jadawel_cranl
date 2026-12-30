@@ -66,7 +66,7 @@ describe('HtmlPageViewHeader', () => {
         stubs: {
           HtmlPageSourceModal: true,
           HtmlPageSettingsContext: true,
-          McpArtifactApprovalPanel: true,
+          PageAppApprovalPanel: true,
         },
       },
     })
@@ -78,8 +78,6 @@ describe('HtmlPageViewHeader', () => {
     wrapper.findComponent({ name: 'HtmlPageSourceModal' })
   const settingsContext = (wrapper) =>
     wrapper.findComponent({ name: 'HtmlPageSettingsContext' })
-  const approvalPanel = (wrapper) =>
-    wrapper.findComponent({ name: 'McpArtifactApprovalPanel' })
 
   const saveSource = async (wrapper, html) => {
     sourceModal(wrapper).vm.$emit('save', html)
@@ -244,20 +242,9 @@ describe('HtmlPageViewHeader', () => {
     })
   })
 
-  test('an approval from the panel refreshes the page', async () => {
-    const wrapper = await mountHeader()
-
-    approvalPanel(wrapper).vm.$emit('approved')
-    await flushPromises()
-
-    expect(wrapper.emitted('refresh')).toHaveLength(1)
-  })
-
   test('the update permission is passed down', async () => {
     const wrapper = await mountHeader()
 
-    expect(approvalPanel(wrapper).props('readOnly')).toBe(false)
-    expect(approvalPanel(wrapper).props('canUpdate')).toBe(true)
     expect(sourceModal(wrapper).props('readOnly')).toBe(false)
     expect(hasPermission).toHaveBeenCalledWith(
       'database.table.view.update',
@@ -272,11 +259,10 @@ describe('HtmlPageViewHeader', () => {
     expect(sourceModal(wrapper).props('readOnly')).toBe(true)
   })
 
-  test('while the table loads only the approval panel renders', async () => {
+  test('while the table loads no links render', async () => {
     const wrapper = await mountHeader({ loading: true })
 
     expect(wrapper.find('ul.header__filter').exists()).toBe(false)
-    expect(approvalPanel(wrapper).exists()).toBe(true)
   })
 
   test('a truncated page says so', async () => {

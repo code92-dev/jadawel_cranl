@@ -173,6 +173,8 @@ describe('htmlPageView store', () => {
       rowLimit: 200,
       truncated: true,
       fieldOptions: {},
+      app: null,
+      appViewId: null,
     })
 
     mutations.RESET(current)
@@ -186,6 +188,8 @@ describe('htmlPageView store', () => {
       rowLimit: 0,
       truncated: false,
       fieldOptions: {},
+      app: null,
+      appViewId: null,
     })
   })
 

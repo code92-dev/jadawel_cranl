@@ -37,6 +37,7 @@ PAGE_V2 = "<!doctype html><body><h1>v2</h1></body>"
 GET_PAGE_VIEW_KEYS = [
     "view_id",
     "name",
+    "url",
     "table_id",
     "is_public",
     "public_slug",
@@ -48,6 +49,7 @@ GET_PAGE_VIEW_KEYS = [
     "fields",
     "runtime_contract",
     "artifact",
+    "app",
     "row_count",
     "row_sample",
 ]
@@ -65,6 +67,7 @@ SUBMIT_RESULT_KEYS = [
     "view_configuration",
     "status",
     "name",
+    "url",
     "table_id",
     "is_public",
     "public_slug",

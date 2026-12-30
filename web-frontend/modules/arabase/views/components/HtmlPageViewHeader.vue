@@ -42,35 +42,56 @@
         @update="updateSettings"
       ></HtmlPageSettingsContext>
     </li>
+    <li v-if="approval" class="header__filter-item">
+      <a class="header__filter-link" @click="$refs.appPanel.show()">
+        <i class="header__filter-icon iconoir-shield-check"></i>
+        <span class="header__filter-name">{{
+          $t('htmlPageViewHeader.permissions')
+        }}</span>
+      </a>
+    </li>
+    <li v-if="view.html" class="header__filter-item">
+      <a
+        class="header__filter-link"
+        :href="fullScreenUrl"
+        target="_blank"
+        rel="noopener"
+      >
+        <i class="header__filter-icon iconoir-expand"></i>
+        <span class="header__filter-name">{{
+          $t('htmlPageViewHeader.fullScreen')
+        }}</span>
+      </a>
+    </li>
     <li v-if="truncated" class="header__filter-item">
       <span class="html-page-view__truncated">
         {{ $t('htmlPageViewHeader.truncated', { count, limit: rowLimit }) }}
       </span>
     </li>
   </ul>
-  <McpArtifactApprovalPanel
+  <PageAppApprovalPanel
+    ref="appPanel"
     :view="view"
-    :read-only="readOnly"
-    :can-update="canUpdate"
-    @approved="refresh"
-  ></McpArtifactApprovalPanel>
+    :store-prefix="storePrefix"
+  ></PageAppApprovalPanel>
 </template>
 
 <script>
 import { mapState } from 'vuex'
 
 import { submitSourceEditAsDraft } from '@jadawel/modules/arabase/mcp/artifactDrafts'
+import { pageRouteQuery } from '@jadawel/modules/arabase/views/utils/pageRoute'
 import { notifyIf } from '@jadawel/modules/core/utils/error'
 import HtmlPageSettingsContext from '@jadawel/modules/arabase/views/components/HtmlPageSettingsContext'
 import HtmlPageSourceModal from '@jadawel/modules/arabase/views/components/HtmlPageSourceModal'
-import McpArtifactApprovalPanel from '@jadawel/modules/arabase/mcp/components/McpArtifactApprovalPanel'
+import PageAppApprovalPanel from '@jadawel/modules/arabase/views/components/PageAppApprovalPanel'
 
 export default {
   name: 'HtmlPageViewHeader',
   components: {
     HtmlPageSettingsContext,
     HtmlPageSourceModal,
-    McpArtifactApprovalPanel,
+    PageAppApprovalPanel,
   },
   props: {
     database: { type: Object, required: true },
@@ -97,6 +118,21 @@ export default {
       return this.$store.getters[
         this.storePrefix + 'view/html_page/getTruncated'
       ]
+    },
+    /** Only for a person who may decide about the page. */
+    approval() {
+      const store = this.storePrefix + 'view/html_page/'
+      return this.$store.getters[store + 'getAppViewId'] === this.view.id
+        ? this.$store.getters[store + 'getApp']?.approval
+        : null
+    },
+    /** The same screen of the page, on its own address. */
+    fullScreenUrl() {
+      return this.$router.resolve({
+        name: 'arabase-page-app',
+        params: { viewId: this.view.id },
+        query: pageRouteQuery(this.$route.query),
+      }).href
     },
     canUpdate() {
       return this.$hasPermission(

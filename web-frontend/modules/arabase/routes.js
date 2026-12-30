@@ -38,6 +38,12 @@ export const routes = [
     file: path.resolve(__dirname, 'pages/publicDashboardLogin.vue'),
   },
   {
+    // A page on its own, without Jadawel's menus, for people with an account.
+    name: 'arabase-page-app',
+    path: '/page/:viewId(\\d+)',
+    file: path.resolve(__dirname, 'pages/pageApp.vue'),
+  },
+  {
     // The password prompt is core's `database-public-view-auth`, reused as-is:
     // it is generic over the slug, so a page view needs no login page of its own.
     name: 'arabase-public-page-view',
