@@ -32,7 +32,6 @@ from arabase.mcp.undo.session import (
 )
 from arabase.table_access.constants import WORKSPACE_USER_PERMISSION_GUEST
 from arabase.table_access.models import TableAccessLevel, TableGrant
-from arabase.views.app.access import view_digest
 from arabase.views.app.handler import PageAppHandler
 from arabase.views.models import HtmlPageView
 from jadawel.api.sessions import set_untrusted_client_session_id
@@ -750,8 +749,8 @@ def test_undo_keeps_an_approval_only_like_any_other_edit(setup, monkeypatch):
     call(setup.endpoint, "update_page_view", view_id=view_id, html=PAGE_V2)
     view = HtmlPageView.objects.get(id=view_id)
     handler = PageAppHandler()
-    version = view.page_app.requested_version
-    handler.approve(setup.user, view, version, view_digest(view))
+    shown = handler.describe(setup.user, view)["approval"]
+    handler.approve(setup.user, view, shown["request_digest"])
 
     assert setup.undo()["status"] == "undone"
     view = HtmlPageView.objects.get(id=view_id)

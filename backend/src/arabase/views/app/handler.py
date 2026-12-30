@@ -267,7 +267,7 @@ class PageAppHandler:
         Only when the page was in its approved state until now and the person
         editing holds every approved right themselves: then the new code can do
         nothing they could not. Any way of changing a page that does not call this
-        (undo, a restore, a new one) stops the page until it is approved again.
+        (undo in the browser, a restore, a new one) stops the page until it is approved again.
         Switching external resources on never keeps it: the person who approved it
         did not accept how much easier data then gets out.
         """
