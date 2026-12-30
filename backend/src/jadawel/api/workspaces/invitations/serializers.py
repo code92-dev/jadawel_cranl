@@ -19,15 +19,19 @@ class WorkspaceInvitationSerializer(serializers.ModelSerializer):
 
 
 class CreateWorkspaceInvitationSerializer(serializers.ModelSerializer):
-    base_url = serializers.URLField(
-        help_text="The base URL where the user can publicly accept his invitation."
-        "The accept token is going to be appended to the base_url (base_url "
-        "'/token')."
-    )
-
     class Meta:
         model = WorkspaceInvitation
-        fields = ("email", "permissions", "base_url")
+        fields = ("email", "permissions")
+
+
+class AcceptWorkspaceInvitationSerializer(serializers.Serializer):
+    token = serializers.CharField(
+        required=False,
+        allow_null=True,
+        help_text="The signed token from the invitation email. Required if the "
+        "email address of the user is not verified and this instance can send "
+        "emails.",
+    )
 
 
 class UpdateWorkspaceInvitationSerializer(serializers.ModelSerializer):

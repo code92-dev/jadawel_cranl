@@ -22,8 +22,8 @@ msgstr "مساحة عمل %(name)s"
 
 #: src/jadawel/core/emails.py:115
 #, python-format
-msgid "%(by)s invited you to %(workspace_name)s - جداول"
-msgstr "دعاك %(by)s إلى %(workspace_name)s - جداول"
+msgid "You have been invited to collaborate on جداول"
+msgstr "لديك دعوة للتعاون في جداول"
 
 #: src/jadawel/core/emails.py:148
 msgid "You have 1 new notification - جداول"

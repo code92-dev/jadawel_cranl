@@ -4,6 +4,7 @@ from typing import List
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.db import transaction
+from django.template.defaultfilters import truncatechars
 from django.template.loader import render_to_string
 from django.utils.html import strip_tags
 from django.utils.translation import gettext as _
@@ -13,6 +14,35 @@ from loguru import logger
 from jadawel.core.notifications.models import Notification
 from jadawel.core.notifications.registries import notification_type_registry
 from jadawel.core.registries import email_context_registry
+
+# An installation with no SMTP server keeps a backend that writes the message
+# somewhere local and reports that it sent it.
+NON_DELIVERING_EMAIL_BACKENDS = ("console", "dummy", "locmem", "filebased")
+
+
+def can_deliver_emails() -> bool:
+    """
+    Whether emails sent by this instance reach their recipient. `EMAIL_HOST` falls
+    back to Django's own "localhost", so having a host says nothing about whether
+    this installation can send. What the backend does with a message does, and a
+    backend that isn't named at all can't send anything.
+    """
+
+    backend = getattr(settings, "CELERY_EMAIL_BACKEND", None) or ""
+    segments = backend.split(".")
+    return bool(backend) and not any(
+        name in segments for name in NON_DELIVERING_EMAIL_BACKENDS
+    )
+
+
+def prevent_autolink(value: str) -> str:
+    """
+    Inserts a zero-width space after every dot so that email clients don't turn
+    domain-like tokens in user-controlled content into clickable links. The value
+    still looks exactly the same to the recipient.
+    """
+
+    return value.replace(".", ".\u200b")
 
 
 class BaseEmailMessage(EmailMultiAlternatives):
@@ -111,17 +141,22 @@ class WorkspaceInvitationEmail(BaseEmailMessage):
         super().__init__(*args, **kwargs)
 
     def get_subject(self):
-        return _(
-            "%(by)s invited you to %(workspace_name)s - جداول",
-        ) % {
-            "by": self.invitation.invited_by.first_name,
-            "workspace_name": self.invitation.workspace.name,
-        }
+        # The subject must never contain user-controlled content like the inviter
+        # name or the workspace name because that can be abused to send phishing
+        # emails to anyone via workspace invitations.
+        return _("You have been invited to collaborate on جداول")
 
     def get_context(self):
         context = super().get_context()
         context.update(
-            invitation=self.invitation, public_accept_url=self.public_accept_url
+            invitation=self.invitation,
+            public_accept_url=self.public_accept_url,
+            invited_by_name=prevent_autolink(
+                truncatechars(self.invitation.invited_by.first_name, 60)
+            ),
+            workspace_name=prevent_autolink(
+                truncatechars(self.invitation.workspace.name, 60)
+            ),
         )
         return context
 

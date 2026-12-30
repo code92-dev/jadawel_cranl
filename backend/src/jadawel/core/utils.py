@@ -18,6 +18,7 @@ from itertools import chain, islice
 from numbers import Number
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple, Type, Union
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import ForeignKey, ManyToManyField, Model
 from django.db.models.fields import NOT_PROVIDED
@@ -1254,3 +1255,17 @@ def are_kwargs_default(func, **kwargs):
             return False
 
     return True
+
+
+def get_embedded_share_url(path: str) -> str:
+    """
+    Builds a URL that is shared outside of the app, for example a password reset
+    link in an email. It always starts with `JADAWEL_EMBEDDED_SHARE_URL`, which
+    defaults to `PUBLIC_WEB_FRONTEND_URL`. Never take the base from the request,
+    because these links carry tokens.
+
+    :param path: The frontend path, without a leading slash.
+    :return: The frontend URL.
+    """
+
+    return f"{settings.JADAWEL_EMBEDDED_SHARE_URL.rstrip('/')}/{path}"

@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from io import BufferedReader, BytesIO
 from pathlib import Path
 from typing import IO, Any, Callable, Dict, List, NewType, Optional, Tuple, Union, cast
-from urllib.parse import urljoin, urlparse
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from django.conf import settings
@@ -20,7 +19,7 @@ from django.utils import translation
 from django.utils.translation import gettext as _
 
 import zipstream
-from itsdangerous import URLSafeSerializer
+from itsdangerous import BadSignature, URLSafeSerializer
 from loguru import logger
 from opentelemetry import trace
 from tqdm import tqdm
@@ -31,11 +30,10 @@ from jadawel.core.registries import plugin_registry
 from jadawel.core.user.utils import normalize_email_address
 
 from .context import clear_current_workspace_id, set_current_workspace_id
-from .emails import WorkspaceInvitationEmail
+from .emails import WorkspaceInvitationEmail, can_deliver_emails
 from .exceptions import (
     ApplicationDoesNotExist,
     ApplicationNotInWorkspace,
-    BaseURLHostnameNotAllowed,
     CannotDeleteYourselfFromWorkspace,
     DuplicateApplicationMaxLocksExceededException,
     InvalidPermissionContext,
@@ -48,6 +46,7 @@ from .exceptions import (
     WorkspaceDoesNotExist,
     WorkspaceInvitationDoesNotExist,
     WorkspaceInvitationEmailMismatch,
+    WorkspaceInvitationEmailNotVerified,
     WorkspaceUserAlreadyExists,
     WorkspaceUserDoesNotExist,
     WorkspaceUserIsLastAdmin,
@@ -125,6 +124,7 @@ from .utils import (
     atomic_if_not_already,
     extract_allowed,
     find_unused_name,
+    get_embedded_share_url,
     set_allowed_attrs,
 )
 
@@ -1130,37 +1130,20 @@ class CoreHandler(metaclass=jadawel_trace_methods(tracer, exclude="clear_context
 
         return URLSafeSerializer(settings.SECRET_KEY, "workspace-invite")
 
-    def send_workspace_invitation_email(self, invitation, base_url):
+    def send_workspace_invitation_email(self, invitation):
         """
         Sends out a workspace invitation email to the user based on the provided
         invitation instance.
 
         :param invitation: The invitation instance for which the email must be send.
         :type invitation: WorkspaceInvitation
-        :param base_url: The base url of the frontend, where the user can accept his
-            invitation. The signed invitation id is appended to the URL (base_url +
-            '/TOKEN'). Only the PUBLIC_WEB_FRONTEND_HOSTNAME is allowed as domain name.
-        :type base_url: str
-        :raises BaseURLHostnameNotAllowed: When the host name of the base_url is not
-            allowed.
         """
-
-        parsed_base_url = urlparse(base_url)
-        if parsed_base_url.hostname not in (
-            settings.PUBLIC_WEB_FRONTEND_HOSTNAME,
-            settings.JADAWEL_EMBEDDED_SHARE_HOSTNAME,
-        ):
-            raise BaseURLHostnameNotAllowed(
-                f"The hostname {parsed_base_url.netloc} is not allowed."
-            )
 
         signer = self.get_workspace_invitation_signer()
         signed_invitation_id = signer.dumps(invitation.id)
-
-        if not base_url.endswith("/"):
-            base_url += "/"
-
-        public_accept_url = urljoin(base_url, signed_invitation_id)
+        public_accept_url = get_embedded_share_url(
+            f"workspace-invitation/{signed_invitation_id}"
+        )
 
         # Send the email in the language of the user that has send the invitation.
         with translation.override(invitation.invited_by.profile.language):
@@ -1243,7 +1226,7 @@ class CoreHandler(metaclass=jadawel_trace_methods(tracer, exclude="clear_context
         workspace: Workspace,
         email: str,
         permissions: str,
-        base_url: str,
+        base_url: Optional[str] = None,
     ) -> WorkspaceInvitation:
         """
         Creates a new workspace invitation for the given email address and sends out an
@@ -1255,9 +1238,8 @@ class CoreHandler(metaclass=jadawel_trace_methods(tracer, exclude="clear_context
             Can be an existing or not existing user.
         :param permissions: The workspace permissions that the user will get once they
             have accepted the invitation.
-        :param base_url: The base url of the frontend, where the user can accept his
-            invitation. The signed invitation id is appended to the URL (base_url +
-            '/TOKEN'). Only the PUBLIC_WEB_FRONTEND_HOSTNAME is allowed as domain name.
+        :param base_url: Ignored, the link in the email always starts with
+            `JADAWEL_EMBEDDED_SHARE_URL`. Still accepted for callers that pass it.
         :raises ValueError: If the provided permissions are not allowed.
         :raises UserInvalidWorkspacePermissionsError: If the user does not belong to the
             workspace or doesn't have right permissions in the workspace.
@@ -1310,7 +1292,7 @@ class CoreHandler(metaclass=jadawel_trace_methods(tracer, exclude="clear_context
             created=created,
         )
 
-        self.send_workspace_invitation_email(invitation, base_url)
+        self.send_workspace_invitation_email(invitation)
 
         return invitation
 
@@ -1399,16 +1381,17 @@ class CoreHandler(metaclass=jadawel_trace_methods(tracer, exclude="clear_context
     ) -> WorkspaceUser:
         """
         Adds a user to the workspace by creating the appropriate `WorkspaceUser`.
-        If the user is already in the workspace, the permissions field is updated.
+        If the user is already a member of the workspace the existing membership is
+        returned unchanged, so their permissions are never overwritten.
 
         :param workspace: the workspace in which we want to add the user.
         :param user: the user we want to add.
         :param permissions: the permissions of the user in this workspace. 'member' by
             default if not specified.
-        :return: The created `WorkspaceUser` object.
+        :return: The created or existing `WorkspaceUser` object.
         """
 
-        workspace_user, _ = WorkspaceUser.objects.update_or_create(
+        workspace_user, created = WorkspaceUser.objects.get_or_create(
             user=user,
             workspace=workspace,
             defaults={
@@ -1417,29 +1400,59 @@ class CoreHandler(metaclass=jadawel_trace_methods(tracer, exclude="clear_context
             },
         )
 
-        workspace_user_added.send(
-            self,
-            workspace_user_id=workspace_user.id,
-            workspace_user=workspace_user,
-            user=user,
-        )
+        if created:
+            workspace_user_added.send(
+                self,
+                workspace_user_id=workspace_user.id,
+                workspace_user=workspace_user,
+                user=user,
+            )
 
         return workspace_user
 
+    def _is_workspace_invitation_token(
+        self, token: Optional[str], invitation: WorkspaceInvitation
+    ) -> bool:
+        """
+        Returns whether the token is the signed id of the given invitation.
+        """
+
+        if not token:
+            return False
+
+        try:
+            return self.get_workspace_invitation_signer().loads(token) == invitation.id
+        except BadSignature:
+            return False
+
     def accept_workspace_invitation(
-        self, user: User, invitation: WorkspaceInvitation
+        self,
+        user: User,
+        invitation: WorkspaceInvitation,
+        token: Optional[str] = None,
     ) -> WorkspaceUser:
         """
         Accepts a workspace invitation by adding the user to the correct workspace with
         the right permissions. It can only be accepted if the invitation was
-        addressed to the email address of the user. Because the invitation has been
-        accepted it can then be deleted. If the user is already a member of the
-        workspace then the permissions are updated.
+        addressed to the email address of the user, and if the user either provides
+        the token from the invitation email or has a verified email address. The
+        latter is only required when this instance can deliver emails, because
+        otherwise neither the invitation nor a verification email arrives. Because
+        the invitation has been accepted it can then be deleted. If the user is
+        already a member of the workspace the invitation is consumed without changing
+        their existing permissions, so a stale invitation can never lower an existing
+        member's role.
 
         :param user: The user who has accepted the invitation.
         :param invitation: The invitation that must be accepted.
+        :param token: The signed invitation id from the invitation email. It proves
+            that the user received the email, so their email address is marked as
+            verified.
         :raises WorkspaceInvitationEmailMismatch: If the invitation email does not match
             the one of the user.
+        :raises WorkspaceInvitationEmailNotVerified: If no valid token is provided,
+            the email address of the user is not verified and this instance can
+            deliver emails.
         :return: The workspace user relationship related to the invite.
         """
 
@@ -1447,6 +1460,14 @@ class CoreHandler(metaclass=jadawel_trace_methods(tracer, exclude="clear_context
             raise WorkspaceInvitationEmailMismatch(
                 "The email address of the invitation does not match the one of the "
                 "user."
+            )
+
+        profile = user.profile
+        token_is_valid = self._is_workspace_invitation_token(token, invitation)
+        if not token_is_valid and not profile.email_verified and can_deliver_emails():
+            raise WorkspaceInvitationEmailNotVerified(
+                "The invitation can only be accepted with the token from the "
+                "invitation email or with a verified email address."
             )
 
         # Organization workspaces must accept users through the organization
@@ -1458,6 +1479,10 @@ class CoreHandler(metaclass=jadawel_trace_methods(tracer, exclude="clear_context
                 callback(
                     user, invitation.workspace, "accept_invitation", target_user=user
                 )
+
+        if token_is_valid and not profile.email_verified:
+            profile.email_verified = True
+            profile.save(update_fields=["email_verified"])
 
         workspace_user = self.add_user_to_workspace(
             invitation.workspace, user, permissions=invitation.permissions

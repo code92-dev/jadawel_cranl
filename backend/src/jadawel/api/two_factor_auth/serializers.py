@@ -35,6 +35,14 @@ class DisableTwoFactorAuthSerializer(serializers.Serializer):
 
 
 class VerifyTOTPSerializer(serializers.Serializer):
-    email = serializers.EmailField(required=True)
+    email = serializers.EmailField(
+        required=False,
+        help_text="Deprecated and ignored. The user is taken from the 2FA token.",
+    )
     code = serializers.CharField(required=False)
     backup_code = serializers.CharField(required=False)
+
+    def validate(self, data: dict) -> dict:
+        if not data.get("code") and not data.get("backup_code"):
+            raise serializers.ValidationError("Either code or backup_code is required.")
+        return data

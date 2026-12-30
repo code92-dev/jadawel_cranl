@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.test.utils import override_settings
 
@@ -442,3 +444,27 @@ def test_does_not_raise_exception_when_changing_to_same_username(data_fixture):
         handler.update_user(admin_user, admin_user.id, username="test@test.nl").email
         == "test@test.nl"
     )
+
+
+@pytest.mark.django_db
+def test_updating_a_users_password_ends_their_sessions(
+    data_fixture, mailoutbox, django_capture_on_commit_callbacks
+):
+    admin_user = data_fixture.create_user(is_staff=True)
+    admin_user.web_socket_id = "admin-tab"
+    user = data_fixture.create_user(email="user@test.nl")
+
+    with (
+        patch("jadawel.core.user.handler.user_password_changed.send") as changed,
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        UserAdminHandler().update_user(admin_user, user.id, name="New name")
+        changed.assert_not_called()
+        UserAdminHandler().update_user(admin_user, user.id, password="new_password")
+
+    user.profile.refresh_from_db()
+    assert user.profile.last_password_change is not None
+    changed.assert_called_once()
+    # Every connection of that user is closed, none is spared.
+    assert changed.call_args.kwargs["ignore_web_socket_id"] is None
+    assert [email.to for email in mailoutbox] == [["user@test.nl"]]

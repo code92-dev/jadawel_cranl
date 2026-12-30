@@ -785,7 +785,9 @@
     "title": "دعوة",
     "message": "لقد دعاك {by} للانضمام إلى {workspace}.",
     "reject": "رفض",
-    "accept": "قبول"
+    "accept": "قبول",
+    "emailNotVerified": "أكّد عنوان بريدك الإلكتروني لقبول هذه الدعوة، أو افتح الرابط الموجود في رسالة الدعوة.",
+    "sendVerificationEmail": "إرسال رسالة التأكيد"
   },
   "workspaceSettingsModal": {
     "title": "إعدادات مساحة العمل"

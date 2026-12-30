@@ -4,6 +4,7 @@ from jadawel.api.user_files.serializers import UserFileField
 from jadawel.contrib.integrations.core.inbound_email import (
     is_inbound_email_configured,
 )
+from jadawel.core.emails import can_deliver_emails
 from jadawel.core.models import Settings
 
 
@@ -16,6 +17,11 @@ class SettingsSerializer(serializers.ModelSerializer):
         help_text="Whether this instance is configured to receive inbound email "
         "for the automation email trigger. Derived from the instance's environment "
         "and read-only.",
+    )
+    email_delivery_enabled = serializers.SerializerMethodField(
+        help_text="Whether this instance is configured to deliver emails, for "
+        "example invitations and email verifications. Derived from the instance's "
+        "environment and read-only.",
     )
 
     class Meta:
@@ -33,6 +39,7 @@ class SettingsSerializer(serializers.ModelSerializer):
             "email_verification",
             "verify_import_signature",
             "inbound_email_enabled",
+            "email_delivery_enabled",
         )
         extra_kwargs = {
             "allow_new_signups": {"required": False},
@@ -48,6 +55,9 @@ class SettingsSerializer(serializers.ModelSerializer):
 
     def get_inbound_email_enabled(self, instance) -> bool:
         return is_inbound_email_configured()
+
+    def get_email_delivery_enabled(self, instance) -> bool:
+        return can_deliver_emails()
 
     def to_representation(self, instance):
         representation = super().to_representation(instance)

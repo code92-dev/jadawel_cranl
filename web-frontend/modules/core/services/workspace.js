@@ -59,8 +59,11 @@ export default (client) => {
       rejectInvitation(invitationId) {
         return client.post(`/workspaces/invitations/${invitationId}/reject/`)
       },
-      acceptInvitation(invitationId) {
-        return client.post(`/workspaces/invitations/${invitationId}/accept/`)
+      acceptInvitation(invitationId, token = null) {
+        return client.post(
+          `/workspaces/invitations/${invitationId}/accept/`,
+          token ? { token } : {}
+        )
       },
       getGenerativeAISettings(workspaceId) {
         return client.get(`/workspaces/${workspaceId}/settings/generative-ai/`)
