@@ -6,6 +6,9 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from arabase.dashboard.filters.exceptions import InvalidDashboardFilterValue
+from arabase.dashboard.filters.serializers import DispatchFiltersSerializer
+from arabase.dashboard.filters.values import read_viewer_filters
 from jadawel.api.decorators import map_exceptions, validate_data_custom_fields
 from jadawel.api.schemas import (
     CLIENT_SESSION_ID_SCHEMA_PARAMETER,
@@ -45,6 +48,7 @@ from .errors import (
     ERROR_DASHBOARD_DATA_SOURCE_CANNOT_USE_SERVICE_TYPE,
     ERROR_DASHBOARD_DATA_SOURCE_DOES_NOT_EXIST,
     ERROR_DASHBOARD_DATA_SOURCE_IMPROPERLY_CONFIGURED,
+    ERROR_DASHBOARD_FILTER_VALUE_INVALID,
     ERROR_SERVICE_CONFIGURATION_NOT_ALLOWED,
 )
 from .serializers import (
@@ -215,7 +219,7 @@ class DispatchDashboardDataSourceView(APIView):
         description=(
             "Dispatches the service of the related data source and returns the result."
         ),
-        request=None,
+        request=DispatchFiltersSerializer,
         responses={
             404: get_error_schema(
                 [
@@ -226,6 +230,7 @@ class DispatchDashboardDataSourceView(APIView):
             400: get_error_schema(
                 [
                     "ERROR_DASHBOARD_DATA_SOURCE_IMPROPERLY_CONFIGURED",
+                    "ERROR_DASHBOARD_FILTER_VALUE_INVALID",
                 ]
             ),
             401: get_error_schema(["ERROR_PERMISSION_DENIED"]),
@@ -238,6 +243,7 @@ class DispatchDashboardDataSourceView(APIView):
             DashboardDataSourceImproperlyConfigured: ERROR_DASHBOARD_DATA_SOURCE_IMPROPERLY_CONFIGURED,
             ServiceImproperlyConfiguredDispatchException: ERROR_DASHBOARD_DATA_SOURCE_IMPROPERLY_CONFIGURED,
             DoesNotExist: ERROR_DASHBOARD_DATA_DOES_NOT_EXIST,
+            InvalidDashboardFilterValue: ERROR_DASHBOARD_FILTER_VALUE_INVALID,
         }
     )
     def post(self, request, data_source_id: int):
@@ -245,7 +251,9 @@ class DispatchDashboardDataSourceView(APIView):
         Call the given data source related service dispatch method.
         """
 
-        dispatch_context = DashboardDispatchContext(request)
+        dispatch_context = DashboardDispatchContext(
+            request, **read_viewer_filters(request.data)
+        )
         response = DashboardDataSourceService().dispatch_data_source(
             request.user, data_source_id, dispatch_context
         )

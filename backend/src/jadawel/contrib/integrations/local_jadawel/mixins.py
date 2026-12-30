@@ -359,6 +359,8 @@ class LocalJadawelTableServiceFilterableMixin:
 
         queryset = super().get_table_queryset(service, table, dispatch_context, model)
         queryset = self.get_dispatch_filters(service, queryset, model, dispatch_context)
+        # Fork: the filters a dashboard's viewer sets. See PATCHES.md.
+        queryset = dispatch_context.narrow_queryset(service, model, queryset)
         dispatch_filters = dispatch_context.filters()
         if dispatch_filters is not None and dispatch_context.is_publicly_filterable:
             deserialized_filters = AdHocFilters.deserialize_dispatch_filters(

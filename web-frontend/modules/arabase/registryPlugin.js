@@ -1,5 +1,6 @@
 import {
   ChartWidgetType,
+  FilterWidgetType,
   KpiWidgetType,
   ProgressWidgetType,
   RecordsListWidgetType,
@@ -116,6 +117,7 @@ export default defineNuxtPlugin({
     $registry.register('dashboardWidget', new ProgressWidgetType(context))
     $registry.register('dashboardWidget', new UpcomingDatesWidgetType(context))
     $registry.register('dashboardWidget', new TextWidgetType(context))
+    $registry.register('dashboardWidget', new FilterWidgetType(context))
 
     $registry.register('plugin', new ArabasePlugin(context))
 

@@ -117,7 +117,10 @@ async function load() {
   try {
     const loaded = await $store.dispatch(
       'saved/dashboardApplication/fetchInitial',
-      { savedDashboardId: savedDashboardId.value }
+      {
+        savedDashboardId: savedDashboardId.value,
+        filterQuery: route.query,
+      }
     )
     dashboard.value = {
       ...loaded,

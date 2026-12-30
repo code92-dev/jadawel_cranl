@@ -18,6 +18,11 @@ import UpcomingDatesSvg from '@jadawel/modules/arabase/assets/images/widgets/upc
 import TextSectionSvg from '@jadawel/modules/arabase/assets/images/widgets/text_section_widget.svg?url'
 import TextNoteSvg from '@jadawel/modules/arabase/assets/images/widgets/text_note_widget.svg?url'
 import TextCalloutSvg from '@jadawel/modules/arabase/assets/images/widgets/text_callout_widget.svg?url'
+import FilterChoiceSvg from '@jadawel/modules/arabase/assets/images/widgets/filter_choice_widget.svg?url'
+import FilterTextSvg from '@jadawel/modules/arabase/assets/images/widgets/filter_text_widget.svg?url'
+import FilterNumberSvg from '@jadawel/modules/arabase/assets/images/widgets/filter_number_widget.svg?url'
+import FilterDateSvg from '@jadawel/modules/arabase/assets/images/widgets/filter_date_widget.svg?url'
+import { FILTER_TYPES } from '@jadawel/modules/arabase/dashboard/filters'
 
 const lazy = (name) =>
   defineAsyncComponent(
@@ -37,11 +42,26 @@ const UpcomingDatesWidget = lazy('UpcomingDatesWidget')
 const UpcomingDatesWidgetSettings = lazy('UpcomingDatesWidgetSettings')
 const TextWidget = lazy('TextWidget')
 const TextWidgetSettings = lazy('TextWidgetSettings')
+const FilterWidget = lazy('FilterWidget')
+const FilterWidgetSettings = lazy('FilterWidgetSettings')
+
+const FILTER_IMAGES = {
+  choice: FilterChoiceSvg,
+  text: FilterTextSvg,
+  number: FilterNumberSvg,
+  date: FilterDateSvg,
+}
 
 /**
  * The widget gallery's sections, in the order they are shown.
  */
-export const WIDGET_CATEGORIES = ['numbers', 'charts', 'lists', 'text']
+export const WIDGET_CATEGORIES = [
+  'numbers',
+  'charts',
+  'lists',
+  'filters',
+  'text',
+]
 
 /**
  * The chart types, shared by the gallery tiles and the settings picker.
@@ -455,5 +475,61 @@ export class TextWidgetType extends withGallery(WidgetType) {
 
   getOrder() {
     return 50
+  }
+}
+
+/**
+ * A control the viewer sets to narrow what the linked widgets show. It owns no data
+ * source; see `filters.js`.
+ */
+export class FilterWidgetType extends withGallery(WidgetType) {
+  static getType() {
+    return 'filter'
+  }
+
+  get name() {
+    return this.app.$i18n.t('filterWidget.name')
+  }
+
+  get category() {
+    return 'filters'
+  }
+
+  get createWidgetImage() {
+    return FilterChoiceSvg
+  }
+
+  get component() {
+    return FilterWidget
+  }
+
+  get settingsComponent() {
+    return FilterWidgetSettings
+  }
+
+  get defaultSize() {
+    return { width: 3, height: 1 }
+  }
+
+  get minSize() {
+    return { width: 2, height: 1 }
+  }
+
+  get variations() {
+    const { $i18n: i18n } = this.app
+    return FILTER_TYPES.map(({ value, icon, size }) => ({
+      name: i18n.t(`filterWidget.names.${value}`),
+      description: i18n.t(`filterWidget.descriptions.${value}`),
+      createWidgetImage: FILTER_IMAGES[value],
+      type: this,
+      params: { filter_type: value },
+      size,
+      category: 'filters',
+      dropdownIcon: icon,
+    }))
+  }
+
+  getOrder() {
+    return 45
   }
 }

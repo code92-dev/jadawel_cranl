@@ -9,6 +9,7 @@ from arabase.backup.models import BackupRun, BackupSchedule
 from arabase.dashboard.share.models import DashboardShare
 from arabase.dashboard.widgets.models import (
     ChartWidget,
+    FilterWidget,
     ProgressWidget,
     RecordsListWidget,
     TextWidget,
@@ -75,6 +76,7 @@ __all__ = [
     "BackupSchedule",
     "DashboardShare",
     "ChartWidget",
+    "FilterWidget",
     "ProgressWidget",
     "RecordsListWidget",
     "TextWidget",

@@ -79,6 +79,7 @@ class ArabaseConfig(AppConfig):
 
         from arabase.dashboard.widgets.widget_types import (
             ChartWidgetType,
+            FilterWidgetType,
             ProgressWidgetType,
             RecordsListWidgetType,
             TextWidgetType,
@@ -91,6 +92,7 @@ class ArabaseConfig(AppConfig):
         widget_type_registry.register(ProgressWidgetType())
         widget_type_registry.register(UpcomingDatesWidgetType())
         widget_type_registry.register(TextWidgetType())
+        widget_type_registry.register(FilterWidgetType())
 
         from arabase.kanban.view_types import KanbanViewType
         from arabase.views.view_types import HtmlPageViewType

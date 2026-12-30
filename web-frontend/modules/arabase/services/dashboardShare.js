@@ -31,14 +31,19 @@ export default (client) => {
       }
       return client.get(`/arabase/public/dashboard/${slug}/`, config)
     },
-    dispatchPublicDataSource(slug, dataSourceId, publicAuthToken = null) {
+    dispatchPublicDataSource(
+      slug,
+      dataSourceId,
+      publicAuthToken = null,
+      body = {}
+    ) {
       const config = {}
       if (publicAuthToken) {
         addPublicAuthTokenHeader(config, publicAuthToken)
       }
       return client.post(
         `/arabase/public/dashboard/${slug}/dispatch/${dataSourceId}/`,
-        {},
+        body,
         config
       )
     },

@@ -54,15 +54,21 @@ class RemoteDashboardClient:
             raise SavedDashboardUnreachable()
         return data
 
-    def dispatch(self, token: str, data_source_id: int) -> Any:
+    def dispatch(
+        self, token: str, data_source_id: int, body: Optional[dict] = None
+    ) -> Any:
         """One data source's result.
+
+        :param body: The viewer's filters, for that server to check and apply.
 
         :raises SavedDashboardPasswordRequired: without a valid token.
         :raises RemoteDispatchFailed: for any other refusal, which concerns this
             data source only.
         """
 
-        status, data = self._call("POST", f"dispatch/{int(data_source_id)}/", token)
+        status, data = self._call(
+            "POST", f"dispatch/{int(data_source_id)}/", token, body
+        )
         if status == 401:
             raise SavedDashboardPasswordRequired()
         if status != 200:

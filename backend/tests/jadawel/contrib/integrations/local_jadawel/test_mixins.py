@@ -89,6 +89,7 @@ def test_local_jadawel_table_service_filterable_mixin_get_table_queryset(
 
     # Adhoc filter ensures that we also filter on "Alexa", which matches Alexandra.
     dispatch_context = Mock()
+    dispatch_context.narrow_queryset = FakeDispatchContext().narrow_queryset
     dispatch_context.filters.return_value = json.dumps(
         {
             "groups": [],

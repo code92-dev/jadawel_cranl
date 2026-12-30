@@ -163,4 +163,3 @@ breakdown, lists), and when to use each new piece.
 - **Comparisons and sparklines** on key numbers (vs. last month, a trend line)
   need a second, date-filtered aggregation per widget.
 - **Duplicating a widget** needs a backend copy of its data source.
-- **Dashboard-wide filters** (a date range for every widget).

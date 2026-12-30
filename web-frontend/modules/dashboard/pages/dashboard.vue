@@ -68,6 +68,7 @@ onMounted(() => {
   store.dispatch('dashboardApplication/fetchInitial', {
     dashboardId: dashboard.value.id,
     forEditing,
+    filterQuery: route.query,
   })
 
   if (dashboard.value) {

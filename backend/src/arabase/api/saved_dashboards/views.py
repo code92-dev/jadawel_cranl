@@ -40,6 +40,7 @@ from arabase.api.saved_dashboards.serializers import (
     SavedDashboardPasswordSerializer,
     SavedDashboardSerializer,
 )
+from arabase.dashboard.filters.serializers import DispatchFiltersSerializer
 from arabase.saved_dashboards.exceptions import (
     InvalidDashboardLink,
     RemoteDispatchFailed,
@@ -316,7 +317,7 @@ class SavedDashboardDispatchView(APIView):
         tags=TAGS,
         operation_id="dispatch_saved_dashboard_data_source",
         description="Dispatches one data source of a saved dashboard.",
-        request=None,
+        request=DispatchFiltersSerializer,
     )
     @map_exceptions(
         {

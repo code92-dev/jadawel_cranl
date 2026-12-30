@@ -35,9 +35,10 @@ export default (client) => {
     fetchContent(savedDashboardId) {
       return client.get(`/arabase/my-dashboards/${savedDashboardId}/content/`)
     },
-    dispatchDataSource(savedDashboardId, dataSourceId) {
+    dispatchDataSource(savedDashboardId, dataSourceId, body = {}) {
       return client.post(
-        `/arabase/my-dashboards/${savedDashboardId}/dispatch/${dataSourceId}/`
+        `/arabase/my-dashboards/${savedDashboardId}/dispatch/${dataSourceId}/`,
+        body
       )
     },
   }

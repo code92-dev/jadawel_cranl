@@ -52,6 +52,7 @@ term exists).
 | API documentation | توثيق API | Keep `API` and `REST` as Latin tokens. |
 | My dashboards | لوحاتي | The user's own page collecting dashboards from their workspaces and by link (docs/MY_DASHBOARDS.md). Plural of the term: لوحات التحكم. |
 | Widget | عنصر | Dashboard widget. |
+| Filter (dashboard widget) | عامل تصفية | pl. عوامل تصفية. A control the viewer sets (docs/DASHBOARD_FILTERS.md). "Clear filters" = مسح عوامل التصفية. |
 | Size | الحجم | Widget size on the dashboard grid, in columns × rows. |
 | Key number (widget) | رقم رئيسي | The `summary` widget: one headline number. |
 | Goal gauge | مقياس الهدف | The progress widget's half-dial style. |

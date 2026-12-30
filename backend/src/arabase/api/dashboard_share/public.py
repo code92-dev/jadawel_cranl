@@ -27,6 +27,9 @@ from arabase.api.dashboard_share.serializers import (
     PublicDashboardDataSourceSerializer,
     PublicDashboardSerializer,
 )
+from arabase.dashboard.filters.exceptions import InvalidDashboardFilterValue
+from arabase.dashboard.filters.serializers import DispatchFiltersSerializer
+from arabase.dashboard.filters.values import read_viewer_filters
 from arabase.dashboard.share.dispatch_context import (
     PublicDashboardDispatchContext,
     get_public_allowed_properties,
@@ -46,6 +49,7 @@ from jadawel.contrib.dashboard.api.data_sources.errors import (
     ERROR_DASHBOARD_DATA_DOES_NOT_EXIST,
     ERROR_DASHBOARD_DATA_SOURCE_DOES_NOT_EXIST,
     ERROR_DASHBOARD_DATA_SOURCE_IMPROPERLY_CONFIGURED,
+    ERROR_DASHBOARD_FILTER_VALUE_INVALID,
 )
 from jadawel.contrib.dashboard.api.widgets.serializers import WidgetSerializer
 from jadawel.contrib.dashboard.data_sources.exceptions import (
@@ -89,7 +93,9 @@ def public_dashboard_payload(dashboard) -> dict:
     return {
         "dashboard": PublicDashboardSerializer(dashboard).data,
         "widgets": [
-            widget_type_registry.get_serializer(widget, WidgetSerializer).data
+            widget_type_registry.get_serializer(
+                widget, WidgetSerializer, extra_params={"public": True}
+            ).data
             for widget in widgets
         ],
         "data_sources": [
@@ -134,6 +140,7 @@ def dispatch_public_data_source(
             allowed_properties=get_public_allowed_properties(
                 share.dashboard, data_sources=[data_source]
             ),
+            **read_viewer_filters(request.data),
         ),
     )
 
@@ -148,6 +155,7 @@ PUBLIC_DISPATCH_ERRORS = {
         ERROR_DASHBOARD_DATA_SOURCE_IMPROPERLY_CONFIGURED
     ),
     DoesNotExist: ERROR_DASHBOARD_DATA_DOES_NOT_EXIST,
+    InvalidDashboardFilterValue: ERROR_DASHBOARD_FILTER_VALUE_INVALID,
 }
 
 
@@ -197,10 +205,13 @@ class PublicDashboardDispatchView(APIView):
             "Dispatches one data source of a publicly shared dashboard and returns "
             "its result."
         ),
-        request=None,
+        request=DispatchFiltersSerializer,
         responses={
             400: get_error_schema(
-                ["ERROR_DASHBOARD_DATA_SOURCE_IMPROPERLY_CONFIGURED"]
+                [
+                    "ERROR_DASHBOARD_DATA_SOURCE_IMPROPERLY_CONFIGURED",
+                    "ERROR_DASHBOARD_FILTER_VALUE_INVALID",
+                ]
             ),
             401: get_error_schema(
                 ["ERROR_NO_AUTHORIZATION_TO_PUBLICLY_SHARED_DASHBOARD"]

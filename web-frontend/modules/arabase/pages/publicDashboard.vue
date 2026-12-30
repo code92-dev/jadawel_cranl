@@ -10,7 +10,7 @@
 </template>
 
 <script setup>
-import { computed, ref, onBeforeUnmount } from 'vue'
+import { computed, ref, onBeforeUnmount, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   useAsyncData,
@@ -55,7 +55,7 @@ const { data, error } = await useAsyncData(
     try {
       const dashboard = await $store.dispatch(
         'public/dashboardApplication/fetchInitial',
-        { slug, authToken }
+        { slug, authToken, filterQuery: route.query }
       )
 
       return {
@@ -75,7 +75,7 @@ const { data, error } = await useAsyncData(
           redirect: {
             name: 'arabase-public-dashboard-auth',
             params: { slug },
-            query: { original: route.path },
+            query: { original: route.fullPath },
           },
         }
       } else if (statusCode === 404) {
@@ -101,6 +101,11 @@ if (data.value?.redirect) {
 const dashboard = computed(() => data.value?.dashboard)
 
 useHead(() => ({ title: dashboard.value?.name || '' }))
+
+onMounted(() => {
+  // The server doesn't know where the visitor is, so it filtered days in UTC.
+  $store.dispatch('public/dashboardApplication/reloadDateFilters')
+})
 
 onBeforeUnmount(() => {
   $i18n.locale.value = originalLanguageBeforeDetect.value

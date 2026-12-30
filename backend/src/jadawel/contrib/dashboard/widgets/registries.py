@@ -1,6 +1,7 @@
 from abc import ABC
 from decimal import Decimal
 
+from django.contrib.auth.models import AbstractUser
 from django.db.models import QuerySet
 
 from jadawel.contrib.dashboard.models import Dashboard
@@ -77,6 +78,38 @@ class WidgetType(
         """
 
         return updated_widget
+
+    def prepare_values(
+        self,
+        values: dict,
+        user: AbstractUser,
+        dashboard: Dashboard,
+        instance: Widget | None = None,
+    ) -> dict:
+        """
+        Jadawel fork: checks and completes the values a user saves, on create, update,
+        undo and redo. Unlike `prepare_value_for_db` it knows who is saving, for a
+        widget that refers to things that user must be allowed to see.
+
+        :param values: The values that are being saved.
+        :param user: The user saving them.
+        :param dashboard: The dashboard the widget is on.
+        :param instance: The existing widget if it is being updated.
+        :return: The values to save.
+        """
+
+        return values
+
+    def after_widgets_imported(
+        self, widget: Widget, id_mapping: dict[str, dict[int, int]]
+    ):
+        """
+        Jadawel fork: called once every widget of an imported dashboard exists, for a
+        widget that refers to other widgets.
+
+        :param widget: The imported widget.
+        :param id_mapping: The old to new ids of everything imported so far.
+        """
 
     def prepare_value_for_db(self, values: dict, instance: Widget | None = None):
         """

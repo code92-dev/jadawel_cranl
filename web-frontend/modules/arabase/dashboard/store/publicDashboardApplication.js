@@ -1,4 +1,11 @@
-import core from '@jadawel/modules/dashboard/store/dashboardApplication'
+import core, {
+  loadDataSource,
+} from '@jadawel/modules/dashboard/store/dashboardApplication'
+import {
+  dispatchBody,
+  linkedWidgetIds,
+  readAddress,
+} from '@jadawel/modules/arabase/dashboard/filters'
 import DashboardShareService from '@jadawel/modules/arabase/services/dashboardShare'
 
 /**
@@ -37,7 +44,10 @@ export const actions = {
    * (widgets, data sources, integrations); a visitor has no integrations to
    * read and no reason to pay for the extra round trips.
    */
-  async fetchInitial({ commit, dispatch }, { slug, authToken = null }) {
+  async fetchInitial(
+    { commit, dispatch },
+    { slug, authToken = null, filterQuery }
+  ) {
     const { $client } = this
     commit('RESET')
     commit('SET_PUBLIC_SOURCE', { slug, authToken })
@@ -49,6 +59,7 @@ export const actions = {
 
     commit('SET_DASHBOARD_ID', data.dashboard.id)
     data.widgets.forEach((widget) => commit('ADD_WIDGET', widget))
+    commit('SET_FILTER_VALUES', readAddress(data.widgets, filterQuery))
     data.data_sources.forEach((dataSource) =>
       commit('ADD_DATA_SOURCE', dataSource)
     )
@@ -62,17 +73,24 @@ export const actions = {
 
     return data.dashboard
   },
-  async dispatchDataSource({ commit, state }, dataSourceId) {
+  /** Reads the widgets narrowed by a day again, in the visitor's timezone. */
+  async reloadDateFilters({ dispatch, getters }) {
+    const widgetIds = Object.keys(getters.getFilterValues)
+      .map((id) => getters.getWidgetById(Number(id)))
+      .filter((widget) => widget.filter_type === 'date')
+      .flatMap(linkedWidgetIds)
+    await dispatch('dispatchWidgets', widgetIds)
+  },
+  async dispatchDataSource({ commit, state, getters }, dataSourceId) {
     const { $client } = this
-    commit('UPDATE_DATA', { dataSourceId, values: null })
-    try {
-      const { data } = await DashboardShareService(
-        $client
-      ).dispatchPublicDataSource(state.slug, dataSourceId, state.authToken)
-      commit('UPDATE_DATA', { dataSourceId, values: data })
-    } catch (error) {
-      commit('UPDATE_DATA', { dataSourceId, values: { _error: true } })
-    }
+    await loadDataSource({ commit, state }, dataSourceId, () =>
+      DashboardShareService($client).dispatchPublicDataSource(
+        state.slug,
+        dataSourceId,
+        state.authToken,
+        dispatchBody(getters.getFilterValues)
+      )
+    )
   },
 }
 

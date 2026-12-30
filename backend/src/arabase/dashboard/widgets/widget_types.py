@@ -2,12 +2,18 @@ from typing import Any
 
 from rest_framework import serializers
 
+from arabase.dashboard.filters.links import MAX_LINKS, validate_links
+from arabase.dashboard.filters.types import (
+    FILTER_TYPE_CHOICE,
+    OPERATORS_BY_TYPE,
+)
 from arabase.dashboard.widgets.base import (
     DataSourceBackedWidgetType,
     DisplayedFieldsWidgetTypeMixin,
 )
 from arabase.dashboard.widgets.models import (
     ChartWidget,
+    FilterWidget,
     ProgressWidget,
     RecordsListWidget,
     TextWidget,
@@ -192,3 +198,139 @@ class TextWidgetType(WidgetType):
     class SerializedDict(WidgetType.SerializedDict):
         body: str
         text_style: str
+
+
+class FilterTargetSerializer(serializers.Serializer):
+    widget_id = serializers.IntegerField(
+        help_text="A widget of this dashboard that shows data."
+    )
+    field_id = serializers.IntegerField(
+        help_text="The field of that widget's table the filter reads."
+    )
+
+
+class FilterWidgetType(WidgetType):
+    """
+    A control that narrows what other widgets show. See `arabase.dashboard.filters`.
+    """
+
+    type = "filter"
+    model_class = FilterWidget
+    allowed_fields = WidgetType.allowed_fields + [
+        "filter_type",
+        "operator",
+        "targets",
+        "date_format",
+    ]
+    serializer_field_names = [
+        "filter_type",
+        "operator",
+        "targets",
+        "date_format",
+        "link_state",
+    ]
+    request_serializer_field_names = [
+        "filter_type",
+        "operator",
+        "targets",
+        "date_format",
+    ]
+    serializer_field_overrides = {
+        "link_state": serializers.DictField(
+            source="get_link_state",
+            read_only=True,
+            help_text="What the filter does now: `widget_ids` it changes and the "
+            "`options` a choice offers.",
+        )
+    }
+    request_serializer_field_overrides = {
+        "targets": FilterTargetSerializer(many=True, required=False)
+    }
+
+    class SerializedDict(WidgetType.SerializedDict):
+        filter_type: str
+        operator: str
+        targets: list
+        date_format: str
+
+    def get_field_names(self, request_serializer, extra_params=None, **kwargs):
+        field_names = super().get_field_names(
+            request_serializer, extra_params, **kwargs
+        )
+        if (extra_params or {}).get("public", False):
+            # A visitor needs to know which widgets a filter changes, not which
+            # fields of the tables behind them it reads.
+            return [name for name in field_names if name != "targets"]
+        return field_names
+
+    def prepare_values(self, values, user, dashboard, instance=None):
+        values = super().prepare_values(values, user, dashboard, instance)
+        if instance is not None and not values.keys() & {
+            "filter_type",
+            "operator",
+            "targets",
+        }:
+            return values
+
+        current_type = getattr(instance, "filter_type", None)
+        filter_type = values.get("filter_type", current_type) or FILTER_TYPE_CHOICE
+        values["filter_type"] = filter_type
+
+        operators = OPERATORS_BY_TYPE[filter_type]
+        if "operator" in values:
+            if values["operator"] not in operators:
+                raise serializers.ValidationError(
+                    {
+                        "operator": f"A {filter_type} filter compares with one of: "
+                        f"{', '.join(operators)}."
+                    }
+                )
+        elif getattr(instance, "operator", None) not in operators:
+            values["operator"] = operators[0]
+
+        if "targets" in values:
+            values["targets"] = validate_links(
+                user,
+                dashboard,
+                filter_type,
+                values["targets"],
+                getattr(instance, "targets", None),
+            )
+        elif current_type is not None and current_type != filter_type:
+            # The fields linked so far are of the previous type.
+            values["targets"] = []
+        return values
+
+    def deserialize_property(
+        self,
+        prop_name: str,
+        value: Any,
+        id_mapping: dict[str, Any],
+        **kwargs,
+    ) -> Any:
+        if prop_name == "targets":
+            # A dashboard that is copied on its own keeps reading the same tables, so
+            # without a mapping the field stays what it is. The widgets are mapped in
+            # `after_widgets_imported`: the ones listed later don't exist yet.
+            field_mapping = id_mapping.get("database_fields")
+            return [
+                {
+                    "widget_id": target["widget_id"],
+                    "field_id": target["field_id"]
+                    if field_mapping is None
+                    else field_mapping[target["field_id"]],
+                }
+                for target in (value or [])[:MAX_LINKS]
+                if field_mapping is None or target["field_id"] in field_mapping
+            ]
+
+        return super().deserialize_property(prop_name, value, id_mapping, **kwargs)
+
+    def after_widgets_imported(self, widget: FilterWidget, id_mapping):
+        widget_mapping = id_mapping.get(self.id_mapping_name, {})
+        widget.targets = [
+            {**target, "widget_id": widget_mapping[target["widget_id"]]}
+            for target in widget.targets
+            if target["widget_id"] in widget_mapping
+        ]
+        widget.save(update_fields=["targets"])
