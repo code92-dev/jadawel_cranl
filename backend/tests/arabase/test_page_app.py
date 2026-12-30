@@ -36,6 +36,7 @@ from jadawel.contrib.database.search.handler import SearchHandler
 from jadawel.contrib.database.views.actions import UpdateViewActionType
 from jadawel.contrib.database.views.handler import ViewHandler
 from jadawel.core.action.handler import ActionHandler
+from jadawel.core.models import WorkspaceUser
 from jadawel.core.trash.handler import TrashHandler
 from jadawel.core.user.utils import generate_session_tokens_for_user
 
@@ -1136,6 +1137,30 @@ def test_protecting_a_field_later_takes_it_away_with_what_is_made_of_it(approved
     response = approved.update({**row, "version": "00"}, {"Name": "x"})
     assert response.status_code == 409
     assert "s3cret" not in str(response.json())
+
+
+def test_a_viewer_does_not_stop_a_page_with_their_own_assistant(approved):
+    """They may keep a field from their assistant, but change a page for nobody."""
+
+    viewer, _ = approved.member("VIEWER")
+    theirs = approved.fixture.create_mcp_endpoint(
+        user=viewer, workspace=approved.workspace
+    )
+    policy, _ = MCPProtectionPolicy.objects.get_or_create(endpoint=theirs)
+    MCPProtectedField.objects.create(policy=policy, field=approved.salary)
+
+    assert approved.create({"Name": "Acme", "Salary": "s3cret"}).status_code == 200
+    assert f"field_{approved.salary.id}" in str(approved.list().json())
+
+    # Whoever protects the field as well still does, with the viewer's policy beside it.
+    approved.protect(approved.salary)
+    _nothing_about(approved, approved.salary, "s3cret")
+    MCPProtectedField.objects.filter(policy__endpoint=approved.endpoint).delete()
+
+    # And so does the policy of the viewer when they are no viewer any more.
+    assert f"field_{approved.salary.id}" in str(approved.list().json())
+    WorkspaceUser.objects.filter(user=viewer).update(permissions="MEMBER")
+    _nothing_about(approved, approved.salary, "s3cret")
 
 
 def test_when_protection_cannot_be_worked_out_the_table_is_closed(approved):
