@@ -628,7 +628,11 @@ class GenerativeAIModelType(Instance):
             validated output_type instance.
         """
 
-        from .exceptions import GenerativeAIPromptError
+        from .exceptions import (
+            GenerativeAIPromptError,
+            TemporaryGenerativeAIPromptError,
+            is_temporary_error,
+        )
 
         try:
             ai_model = self.get_ai_model(model, workspace, settings_override)
@@ -647,7 +651,12 @@ class GenerativeAIModelType(Instance):
         except GenerativeAIPromptError:
             raise
         except Exception as e:
-            raise GenerativeAIPromptError(get_user_friendly_error_message(e)) from e
+            error_class = (
+                TemporaryGenerativeAIPromptError
+                if is_temporary_error(e)
+                else GenerativeAIPromptError
+            )
+            raise error_class(get_user_friendly_error_message(e)) from e
 
     def get_settings_serializer(self) -> type:
         """

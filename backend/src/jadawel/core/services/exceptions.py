@@ -38,6 +38,16 @@ class RemoteBusyDispatchException(
     """
 
 
+class RemoteUnreachableDispatchException(
+    ServiceImproperlyConfiguredDispatchException, RuntimeDispatchException
+):
+    """
+    Raised when the remote couldn't be reached at the configured address. The address
+    can be wrong, so it's reported as such, but the remote can also be down for a
+    moment, so a retry can help.
+    """
+
+
 class InvalidContextDispatchException(DispatchException):
     """
     Raised when trying to dispatch a service and the dispatch context is invalid.

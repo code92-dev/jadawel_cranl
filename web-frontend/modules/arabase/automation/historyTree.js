@@ -52,6 +52,14 @@ export const hasError = (entry) =>
   lastTry(entry).status === 'error' ||
   entry.iterations.some((iteration) => iteration.entries.some(hasError))
 
+/**
+ * Whether a run can be stopped. One that failed can still be waiting in a later
+ * iteration of a loop, and goes on after that.
+ */
+export const canBeStopped = (run) =>
+  run.status === 'started' ||
+  (run.node_histories || []).some(({ status }) => status === 'waiting')
+
 const STATUS_BADGES = {
   success: { color: 'green', label: 'historySidePanel.statusSuccessBadge' },
   error: { color: 'red', label: 'historySidePanel.statusErrorBadge' },

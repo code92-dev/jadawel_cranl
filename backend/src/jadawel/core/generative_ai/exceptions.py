@@ -1,3 +1,5 @@
+import httpx
+
 from jadawel.core.exceptions import InstanceTypeDoesNotExist
 
 from .http import UnsafeAIProviderAddress
@@ -17,6 +19,48 @@ class ModelDoesNotBelongToType(Exception):
 
 class GenerativeAIPromptError(Exception):
     """Raised when an error occurs while prompting the model."""
+
+
+class TemporaryGenerativeAIPromptError(GenerativeAIPromptError):
+    """
+    Raised when the same prompt can succeed a little later: the provider couldn't be
+    reached, took too long, refused because of a rate limit or failed itself.
+    """
+
+
+def is_temporary_error(exc: Exception) -> bool:
+    """
+    Whether an exception of a provider SDK means that the provider is unavailable for
+    now, instead of that it refused the request or gave an unusable answer.
+
+    :param exc: The exception raised by the provider SDK.
+    """
+
+    causes = [exc]
+    while cause := causes[-1].__cause__:
+        causes.append(cause)
+
+    if any(isinstance(cause, UnsafeAIProviderAddress) for cause in causes):
+        return False
+
+    for cause in causes:
+        status_code = getattr(cause, "status_code", None)
+        if isinstance(status_code, int):
+            return status_code in (408, 429) or status_code >= 500
+
+    return any(
+        isinstance(
+            cause,
+            (
+                httpx.TimeoutException,
+                httpx.NetworkError,
+                httpx.RemoteProtocolError,
+                ConnectionError,
+                TimeoutError,
+            ),
+        )
+        for cause in causes
+    )
 
 
 def get_user_friendly_error_message(exc: Exception) -> str:

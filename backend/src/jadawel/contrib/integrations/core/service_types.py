@@ -100,6 +100,7 @@ from jadawel.core.registry import Instance
 from jadawel.core.services.dispatch_context import DispatchContext
 from jadawel.core.services.exceptions import (
     InvalidContextContentDispatchException,
+    RemoteUnreachableDispatchException,
     RuntimeDispatchException,
     ServiceImproperlyConfiguredDispatchException,
     UnexpectedDispatchException,
@@ -1007,11 +1008,11 @@ class CoreSMTPEmailServiceType(CoreServiceType):
                 f"The host {smtp_host}:{smtp_port} can't point to a private address"
             ) from e
         except socket.gaierror as e:
-            raise ServiceImproperlyConfiguredDispatchException(
+            raise RemoteUnreachableDispatchException(
                 f"The host {smtp_host}:{smtp_port} could not be reached"
             ) from e
         except ConnectionRefusedError as e:
-            raise ServiceImproperlyConfiguredDispatchException(
+            raise RemoteUnreachableDispatchException(
                 f"Connection refused by {smtp_host}:{smtp_port}"
             ) from e
         except SMTPAuthenticationError as e:

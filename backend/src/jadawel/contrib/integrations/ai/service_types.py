@@ -12,6 +12,7 @@ from jadawel.core.formula.validator import ensure_string
 from jadawel.core.generative_ai.exceptions import (
     GenerativeAIPromptError,
     GenerativeAITypeDoesNotExist,
+    TemporaryGenerativeAIPromptError,
 )
 from jadawel.core.generative_ai.registries import generative_ai_model_type_registry
 from jadawel.core.integrations.handler import IntegrationHandler
@@ -19,6 +20,7 @@ from jadawel.core.services.dispatch_context import DispatchContext
 from jadawel.core.services.exceptions import (
     RuntimeDispatchException,
     ServiceImproperlyConfiguredDispatchException,
+    UnexpectedDispatchException,
 )
 from jadawel.core.services.registries import DispatchTypes, ServiceType
 from jadawel.core.services.types import DispatchResult, FormulaToResolve, ServiceDict
@@ -234,8 +236,12 @@ class AIAgentServiceType(ServiceType):
                 **kwargs,
             )
             return {"result": result}
-        except GenerativeAIPromptError as e:
+        except TemporaryGenerativeAIPromptError as e:
             raise RuntimeDispatchException(
+                f"AI prompt execution failed: {str(e)}"
+            ) from e
+        except GenerativeAIPromptError as e:
+            raise UnexpectedDispatchException(
                 f"AI prompt execution failed: {str(e)}"
             ) from e
 

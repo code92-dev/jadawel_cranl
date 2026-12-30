@@ -24,34 +24,27 @@
     </template>
 
     <template #default>
-      <template v-if="item.status !== 'started'">
-        <div
-          v-if="!item.node_histories.length && item.message"
-          class="workflow-history__message"
-        >
-          {{ item.message }}
-        </div>
-        <NodeHistory
-          v-for="entry in entries"
-          v-else
-          :key="entry.key"
-          :entry="entry"
-          :depth="0"
-        />
-        <div class="workflow-history__run-time">
-          {{ totalRunTimeMessage }}
-        </div>
-      </template>
-      <template v-else>
-        <NodeHistory
-          v-for="entry in entries"
-          :key="entry.key"
-          :entry="entry"
-          :depth="0"
-        />
-        <div class="workflow-history__run-time">
-          {{ totalRunTimeMessage }}
-        </div>
+      <div
+        v-if="
+          item.status !== 'started' &&
+          !item.node_histories.length &&
+          item.message
+        "
+        class="workflow-history__message"
+      >
+        {{ item.message }}
+      </div>
+      <NodeHistory
+        v-for="entry in entries"
+        v-else
+        :key="entry.key"
+        :entry="entry"
+        :depth="0"
+      />
+      <div class="workflow-history__run-time">
+        {{ totalRunTimeMessage }}
+      </div>
+      <template v-if="canBeStopped(item)">
         <div
           v-if="item.cancellation_requested_on"
           class="workflow-history__cancel"
@@ -84,7 +77,10 @@ import historySuccessIcon from '@jadawel/modules/core/assets/images/history-succ
 import historyFailedIcon from '@jadawel/modules/core/assets/images/history-failed.svg?url'
 import historyDisabledIcon from '@jadawel/modules/core/assets/images/history-disabled.svg?url'
 import NodeHistory from '@jadawel/modules/automation/components/workflow/sidePanels/NodeHistory.vue'
-import { buildHistoryTree } from '@jadawel/modules/arabase/automation/historyTree'
+import {
+  buildHistoryTree,
+  canBeStopped,
+} from '@jadawel/modules/arabase/automation/historyTree'
 
 const app = useNuxtApp()
 const store = useStore()

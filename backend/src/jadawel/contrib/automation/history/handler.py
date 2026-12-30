@@ -4,7 +4,7 @@ from typing import Dict, List, Optional, Union
 
 from django.contrib.auth.models import AbstractUser
 from django.db import IntegrityError, transaction
-from django.db.models import Prefetch, QuerySet
+from django.db.models import Exists, Prefetch, Q, QuerySet
 from django.utils import timezone
 
 from jadawel.contrib.automation.history.constants import HistoryStatusChoices
@@ -128,9 +128,16 @@ class AutomationHistoryHandler:
         :return: The refreshed workflow history.
         """
 
+        waiting_nodes = AutomationNodeHistory.objects.filter(
+            workflow_history_id=workflow_history.id,
+            status=HistoryStatusChoices.WAITING,
+        )
+
+        # A run that failed goes on with the next iterations of a loop, so it can still
+        # be waiting.
         updated = AutomationWorkflowHistory.objects.filter(
+            Q(status=HistoryStatusChoices.STARTED) | Exists(waiting_nodes),
             id=workflow_history.id,
-            status=HistoryStatusChoices.STARTED,
             cancellation_requested_on__isnull=True,
         ).update(
             cancellation_requested_by=user,
@@ -141,7 +148,10 @@ class AutomationHistoryHandler:
         # already resolved is an error even if our request landed first. A run that
         # is still running but wasn't updated was already flagged by someone else.
         workflow_history = self.get_workflow_history(workflow_history.id)
-        if workflow_history.status != HistoryStatusChoices.STARTED:
+        if (
+            workflow_history.status != HistoryStatusChoices.STARTED
+            and not waiting_nodes.exists()
+        ):
             raise AutomationWorkflowHistoryNotRunning(workflow_history.id)
         if not updated:
             raise AutomationWorkflowHistoryCancellationAlreadyRequested(
@@ -160,7 +170,8 @@ class AutomationHistoryHandler:
         dispatching a node. The update is guarded on the run still being `STARTED`
         so that it is idempotent: it never overwrites a run that was resolved in
         the meantime (e.g. by the timeout sweep or the dispatch-done handler), and
-        it stays safe if dispatches within a run ever execute concurrently.
+        it stays safe if dispatches within a run ever execute concurrently. In any case
+        none of its nodes is dispatched anymore.
 
         :param workflow_history: The run to finalize.
         :return: True if this call performed the finalization.
@@ -173,6 +184,9 @@ class AutomationHistoryHandler:
         else:
             message = "Cancelled."
 
+        AutomationWorkflowHistory.objects.filter(id=workflow_history.id).update(
+            halted=True
+        )
         updated = AutomationWorkflowHistory.objects.filter(
             id=workflow_history.id,
             status=HistoryStatusChoices.STARTED,
@@ -214,14 +228,47 @@ class AutomationHistoryHandler:
 
         return AutomationNodeHistory.objects.filter(
             workflow_history=workflow_history, status=HistoryStatusChoices.WAITING
-        ).update(status=status, message=message, completed_on=timezone.now())
+        ).update(
+            status=status,
+            message=message,
+            completed_on=timezone.now(),
+            resume_state=None,
+        )
+
+    def take_retry(
+        self,
+        workflow_history: AutomationWorkflowHistory,
+        node: AutomationNode,
+        iteration_path: str,
+        attempt: int,
+    ) -> bool:
+        """
+        Takes the next attempt of a node that failed. There can be more than one task
+        for it, as a lost one is made again and may only have been late. The task that
+        gets here first makes the attempt.
+
+        :param attempt: The attempt that is about to be made.
+        :return: Whether the caller may make it.
+        """
+
+        return bool(
+            AutomationNodeHistory.objects.filter(
+                workflow_history=workflow_history,
+                node=node,
+                iteration_path=iteration_path,
+                attempt=attempt - 1,
+                status=HistoryStatusChoices.RETRIED,
+                resume_state__isnull=False,
+            ).update(resume_state=None)
+        )
 
     def cancel_waiting_workflow_history(
         self, workflow_history: AutomationWorkflowHistory
     ) -> bool:
         """
         Ends a run whose cancellation was requested right away if it's waiting, as
-        nothing else would notice the request before the wait is over.
+        nothing else would notice the request before the wait is over. A run that
+        already failed keeps its error, but its other iterations don't run anymore.
 
         :return: Whether the run was waiting.
         """

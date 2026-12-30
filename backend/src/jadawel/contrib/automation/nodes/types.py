@@ -55,6 +55,14 @@ class NodeDispatchRetry:
 
 
 @dataclass
+class NodeDispatchDropped:
+    """
+    Returned by `AutomationNodeHandler.dispatch_node` when another task already made this
+    attempt. Nothing that follows it in the chain may run either.
+    """
+
+
+@dataclass
 class NodeResumeLater:
     """
     Returned by `AutomationNodeHandler.resume_waiting_node` when it isn't time yet. The

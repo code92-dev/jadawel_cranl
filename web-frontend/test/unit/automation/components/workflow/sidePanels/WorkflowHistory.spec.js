@@ -177,4 +177,24 @@ describe('WorkflowHistory cancellation', () => {
       wrapper.find('.workflow-history__cancel-link').classes()
     ).not.toContain('workflow-history__cancel-link--disabled')
   })
+
+  test('offers to stop a failed run that still waits', () => {
+    const waiting = { id: 1, node: 5, status: 'waiting', attempt: 1 }
+    const failed = (nodeHistories) =>
+      mountHistory({
+        item: runningItem({
+          status: 'error',
+          message: 'It failed',
+          node_histories: nodeHistories,
+        }),
+        cancel: vi.fn(),
+      }).wrapper
+
+    expect(
+      failed([waiting]).find('.workflow-history__cancel-link').exists()
+    ).toBe(true)
+    expect(failed([]).find('.workflow-history__cancel-link').exists()).toBe(
+      false
+    )
+  })
 })

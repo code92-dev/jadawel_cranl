@@ -11,6 +11,7 @@ import pytest
 from jadawel.contrib.integrations.core.service_types import CoreSMTPEmailServiceType
 from jadawel.core.services.exceptions import (
     InvalidContextContentDispatchException,
+    RuntimeDispatchException,
     ServiceImproperlyConfiguredDispatchException,
     UnexpectedDispatchException,
 )
@@ -289,6 +290,8 @@ def test_send_smtp_email_host_could_not_be_reached_error(data_fixture):
         str(exc_info.value)
         == "The host nonexistent.example.com:587 could not be reached"
     )
+    # A step can be tried again after it.
+    assert isinstance(exc_info.value, RuntimeDispatchException)
 
 
 @pytest.mark.django_db
@@ -314,6 +317,7 @@ def test_send_smtp_email_connection_refused_error(data_fixture):
             service_type.dispatch(service, dispatch_context)
 
     assert str(exc_info.value) == "Connection refused by smtp.example.com:587"
+    assert isinstance(exc_info.value, RuntimeDispatchException)
 
 
 @pytest.mark.django_db

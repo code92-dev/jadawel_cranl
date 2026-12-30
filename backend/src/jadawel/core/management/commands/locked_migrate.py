@@ -1,10 +1,21 @@
+import contextlib
+import time
+
 from django.conf import settings
 from django.core.management.commands.migrate import Command as MigrateCommand
-from django.db import connections, transaction
+from django.db import DatabaseError, OperationalError, connections, transaction
 
 from loguru import logger
 
 LOCKED_MIGRATE_CMD_CONNECTION_ALIAS = "locked_migrate_cmd_connection"
+
+# How long a migration waits for a lock. Everything else that needs the table waits
+# along, so it must be short.
+LOCK_TIMEOUT = "3s"
+LOCK_RETRY_PAUSE_SECONDS = 5
+LOCK_RETRY_TOTAL_SECONDS = 600
+# lock_not_available and deadlock_detected.
+LOCK_CONFLICT_PGCODES = ("55P03", "40P01")
 
 
 class Command(MigrateCommand):
@@ -40,7 +51,7 @@ class Command(MigrateCommand):
         try:
             with transaction.atomic(using=LOCKED_MIGRATE_CMD_CONNECTION_ALIAS):
                 self.acquire_lock(separate_lock_connection, lock_id)
-                super().handle(*args, **options)
+                self.migrate_with_lock_timeout(*args, **options)
             logger.info(
                 f"Migration complete, the migration lock has now been released."
             )
@@ -48,6 +59,64 @@ class Command(MigrateCommand):
             # Be sure the connection gets closed as we made it ourselves and there's
             # no harm calling close multiple times
             separate_lock_connection.close()
+
+    def migrate_with_lock_timeout(self, *args, **options):
+        """
+        Migrates while the previous version of Jadawel is still running. Changing a
+        table waits for every open transaction that uses it, which can take minutes, and
+        everything that needs the table afterwards waits behind the migration. So a
+        migration only waits a few seconds, and then all of it is tried again later.
+
+        Repeating is safe: a migration that is atomic leaves nothing behind when it
+        fails, and the ones that were done before it aren't repeated.
+        """
+
+        self.migrated_connection = connections[options["database"]]
+        with self.migrated_connection.cursor() as cursor:
+            cursor.execute("SHOW lock_timeout")
+            self.original_lock_timeout = cursor.fetchone()[0]
+
+        self.current_migration = None
+        started_at = time.monotonic()
+        while True:
+            try:
+                return super().handle(*args, **options)
+            except OperationalError as e:
+                with contextlib.suppress(DatabaseError):
+                    self.set_lock_timeout(self.original_lock_timeout)
+
+                elapsed = time.monotonic() - started_at
+                if (
+                    getattr(e.__cause__, "pgcode", None) not in LOCK_CONFLICT_PGCODES
+                    or elapsed + LOCK_RETRY_PAUSE_SECONDS > LOCK_RETRY_TOTAL_SECONDS
+                ):
+                    raise
+
+                logger.warning(
+                    f"The migration {self.current_migration} has to wait for a "
+                    "transaction that uses the same table. Trying again in "
+                    f"{LOCK_RETRY_PAUSE_SECONDS} seconds, for at most "
+                    f"{LOCK_RETRY_TOTAL_SECONDS} seconds in total "
+                    f"({int(elapsed)} so far). {str(e).strip()}"
+                )
+                time.sleep(LOCK_RETRY_PAUSE_SECONDS)
+
+    def migration_progress_callback(self, action, migration=None, fake=False):
+        super().migration_progress_callback(action, migration, fake)
+
+        if action in ("apply_start", "unapply_start"):
+            self.current_migration = migration
+            # One that isn't atomic keeps what it did before it failed, so it's never
+            # interrupted. These mostly make indexes concurrently, which has to wait for
+            # open transactions but doesn't make anything else wait.
+            if migration.atomic:
+                self.set_lock_timeout(LOCK_TIMEOUT)
+        elif action in ("apply_success", "unapply_success"):
+            self.set_lock_timeout(self.original_lock_timeout)
+
+    def set_lock_timeout(self, value):
+        with self.migrated_connection.cursor() as cursor:
+            cursor.execute("SELECT set_config('lock_timeout', %s, false)", [value])
 
     def acquire_lock(self, lock_connection, lock_id):
         with lock_connection.cursor() as cursor:

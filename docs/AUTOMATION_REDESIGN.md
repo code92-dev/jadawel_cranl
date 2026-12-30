@@ -155,8 +155,11 @@ A step that calls something outside of Jadawel, or that works with rows, has an 
 step fails" section: stop the run (the default), or try again up to 5 times. The waits are
 2, 5, 15, 30 and 60 seconds. They don't hold a worker.
 
-- Only failures that can pass are retried: a server that doesn't answer, a rate limit, an
-  AI provider error. A missing field or a wrong password fails at once.
+- Only failures that can pass are retried: a server that doesn't answer, is unknown or
+  refuses the connection, a rate limit, an AI provider that is down. A missing field, a
+  wrong password or key, or an unusable answer of the AI fails at once.
+- A retry that the broker lost is made within about 6 minutes by the task that also picks
+  up late waits.
 - "Also try again when" is a formula on the result of the step, for example an HTTP
   answer of 500. An HTTP request with such an answer is a success otherwise.
 - Only the failed step runs again. What it changed in the database is undone first,
@@ -177,7 +180,8 @@ don't have this section: they would fail in the same way again.
 - The run goes on with the version of the workflow it started with. When the workflow was
   paused, disabled or deleted meanwhile, the run is stopped and its history says why.
   Baserow lets such a run go on.
-- Stopping a waiting run works at once.
+- Stopping a waiting run works at once, also when an item of a loop already failed and a
+  later one is waiting.
 - A run may take 24 hours in all (`JADAWEL_AUTOMATION_WORKFLOW_TIMEOUT_HOURS`). A wait
-  that would end later fails when it starts.
+  that would end later fails when it starts, and the next items of a loop don't start.
 - Testing the single step doesn't wait. Testing the whole workflow does.
