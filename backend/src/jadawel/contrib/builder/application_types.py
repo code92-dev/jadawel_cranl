@@ -219,6 +219,7 @@ class BuilderApplicationType(ApplicationType):
                 files_zip=files_zip,
                 storage=storage,
                 cache=self.cache,
+                import_export_config=import_export_config,
             )
             for p in pages
         ]
@@ -251,6 +252,7 @@ class BuilderApplicationType(ApplicationType):
                 files_zip=files_zip,
                 storage=storage,
                 cache=self.cache,
+                import_export_config=import_export_config,
             )
 
         return BuilderDict(

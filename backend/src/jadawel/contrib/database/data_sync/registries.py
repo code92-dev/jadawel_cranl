@@ -238,16 +238,22 @@ class DataSyncType(
             "A two-way data sync must implement the `delete_rows` method."
         )
 
-    def export_serialized(self, instance: "DataSync"):
+    def export_serialized(
+        self,
+        instance: "DataSync",
+        import_export_config: Optional[ImportExportConfig] = None,
+    ):
         """
         Exports the data sync properties and the `allowed_fields` to the serialized
-        format.
+        format. The secrets are left out if the export configuration says so.
         """
 
         properties = instance.synced_properties.all()
         type_specific = {
             field: getattr(instance, field) for field in self.allowed_fields
         }
+        if getattr(import_export_config, "exclude_sensitive_data", False):
+            type_specific.update(dict.fromkeys(self.secret_field_dependencies))
         last_sync_iso = instance.last_sync.isoformat() if instance.last_sync else None
         return DataSyncExportSerializedStructure.data_sync(
             id=instance.id,
@@ -284,6 +290,10 @@ class DataSyncType(
         type_properties = {
             field: serialized_copy.get(field) for field in self.allowed_fields
         }
+        for field in self.secret_field_dependencies:
+            if type_properties[field] is None:
+                # It was left out of the export, so it must be filled in again.
+                type_properties[field] = ""
         data_sync = self.model_class.objects.create(
             table=table,
             last_sync=serialized_copy["last_sync"],

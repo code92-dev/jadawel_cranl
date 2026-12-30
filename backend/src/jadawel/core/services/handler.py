@@ -235,9 +235,11 @@ class ServiceHandler:
         files_zip: Optional[ExportZipFile] = None,
         storage: Optional[Storage] = None,
         cache: Optional[Dict] = None,
+        import_export_config: Optional[ImportExportConfig] = None,
     ):
         return service.get_type().export_serialized(
             service,
+            import_export_config=import_export_config,
             files_zip=files_zip,
             storage=storage,
             cache=cache,

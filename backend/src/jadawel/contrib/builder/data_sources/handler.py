@@ -17,8 +17,9 @@ from jadawel.contrib.builder.formula_importer import import_formula
 from jadawel.contrib.builder.pages.models import Page
 from jadawel.contrib.builder.types import DataSourceDict
 from jadawel.core.cache import local_cache
-from jadawel.core.integrations.models import Integration
+from jadawel.core.integrations.handler import IntegrationHandler
 from jadawel.core.integrations.registries import integration_type_registry
+from jadawel.core.registries import ImportExportConfig
 from jadawel.core.services.exceptions import (
     ServiceImproperlyConfiguredDispatchException,
 )
@@ -609,6 +610,7 @@ class DataSourceHandler:
         files_zip: Optional[ExportZipFile] = None,
         storage: Optional[Storage] = None,
         cache: Optional[Dict[str, any]] = None,
+        import_export_config: Optional[ImportExportConfig] = None,
     ) -> DataSourceDict:
         """
         Serializes the given data source.
@@ -616,6 +618,7 @@ class DataSourceHandler:
         :param data_source: The data source instance to serialize.
         :param files_zip: A zip file to store files in necessary.
         :param storage: Storage to use.
+        :param import_export_config: Says whether to leave out the sensitive data.
         :return: The serialized version.
         """
 
@@ -623,7 +626,11 @@ class DataSourceHandler:
 
         if data_source.service:
             serialized_service = ServiceHandler().export_service(
-                data_source.service, files_zip=files_zip, storage=storage, cache=cache
+                data_source.service,
+                files_zip=files_zip,
+                storage=storage,
+                cache=cache,
+                import_export_config=import_export_config,
             )
 
         return DataSourceDict(
@@ -663,13 +670,9 @@ class DataSourceHandler:
         serialized_service = serialized_data_source.get("service", None)
         if serialized_service:
             # Get the integration if any
-            integration = None
-            integration_id = serialized_service.pop("integration_id", None)
-            if integration_id:
-                integration_id = id_mapping["integrations"].get(
-                    integration_id, integration_id
-                )
-                integration = Integration.objects.get(id=integration_id)
+            integration = IntegrationHandler().get_imported_integration(
+                serialized_service.pop("integration_id", None), id_mapping
+            )
 
             service = ServiceHandler().import_service(
                 integration,

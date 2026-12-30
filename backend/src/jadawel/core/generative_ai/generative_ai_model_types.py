@@ -1,12 +1,17 @@
 from __future__ import annotations
 
 from functools import cached_property
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any, Callable, Optional
 
 from django.conf import settings
 
 from jadawel.core.models import Workspace
 
+from .http import (
+    allows_private_ai_provider_addresses,
+    create_public_address_async_client,
+    create_public_address_client,
+)
 from .registries import FileHandler, GenerativeAIModelType
 
 if TYPE_CHECKING:
@@ -82,11 +87,11 @@ class OpenAIFileHandler(FileHandler):
 
         from openai import OpenAI
 
-        mt = self._model_type
-        api_key = mt.get_api_key(workspace, settings_override)
-        organization = mt.get_organization(workspace, settings_override)
-        base_url = mt.get_base_url(workspace, settings_override)
-        return OpenAI(api_key=api_key, organization=organization, base_url=base_url)
+        return OpenAI(
+            **self._model_type.get_client_options(
+                workspace, settings_override, create_public_address_client
+            )
+        )
 
     def _upload(
         self,
@@ -186,14 +191,46 @@ class AnthropicFileHandler(FileHandler):
 
 
 class BaseOpenAIGenerativeAIModelType(GenerativeAIModelType):
+    def get_client_options(
+        self,
+        workspace: Optional[Workspace],
+        settings_override: Optional[dict[str, Any]],
+        create_http_client: Callable[[], Any],
+    ) -> dict[str, Any]:
+        """
+        Jadawel fork: returns the arguments for a client of the OpenAI SDK. If a
+        workspace member chose the server, the client can't reach the internal network
+        and never gets the credentials of the instance.
+
+        :param workspace: The workspace for settings resolution.
+        :param settings_override: Optional provider settings override.
+        :param create_http_client: Creates the HTTP client to use when a
+            workspace member chose the server.
+        :return: The arguments.
+        """
+
+        options = {
+            "api_key": self.get_api_key(workspace, settings_override),
+            "organization": self.get_organization(workspace, settings_override),
+            "base_url": self.get_base_url(workspace, settings_override),
+        }
+        if self.get_member_settings_with_url(workspace, settings_override) is not None:
+            # Without a key, the SDK takes the one of the environment.
+            options["api_key"] = options["api_key"] or "no-key"
+            if not allows_private_ai_provider_addresses():
+                options["http_client"] = create_http_client()
+        return options
+
     def get_api_key(
         self,
         workspace: Optional[Workspace] = None,
         settings_override: Optional[dict[str, Any]] = None,
     ) -> Optional[str]:
-        return (
-            self.get_workspace_setting(workspace, "api_key", settings_override)
-            or settings.JADAWEL_OPENAI_API_KEY
+        return self.get_credential(
+            workspace,
+            "api_key",
+            settings_override,
+            default=settings.JADAWEL_OPENAI_API_KEY,
         )
 
     def get_enabled_models(
@@ -211,9 +248,11 @@ class BaseOpenAIGenerativeAIModelType(GenerativeAIModelType):
         workspace: Optional[Workspace] = None,
         settings_override: Optional[dict[str, Any]] = None,
     ) -> Optional[str]:
-        return (
-            self.get_workspace_setting(workspace, "organization", settings_override)
-            or settings.JADAWEL_OPENAI_ORGANIZATION
+        return self.get_credential(
+            workspace,
+            "organization",
+            settings_override,
+            default=settings.JADAWEL_OPENAI_ORGANIZATION,
         )
 
     def get_base_url(
@@ -233,11 +272,10 @@ class BaseOpenAIGenerativeAIModelType(GenerativeAIModelType):
         from pydantic_ai.models.openai import OpenAIResponsesModel
         from pydantic_ai.providers.openai import OpenAIProvider
 
-        api_key = self.get_api_key(workspace, settings_override)
-        organization = self.get_organization(workspace, settings_override)
-        base_url = self.get_base_url(workspace, settings_override)
         client = AsyncOpenAI(
-            api_key=api_key, organization=organization, base_url=base_url
+            **self.get_client_options(
+                workspace, settings_override, create_public_address_async_client
+            )
         )
         return OpenAIResponsesModel(
             model_name, provider=OpenAIProvider(openai_client=client)
@@ -251,6 +289,7 @@ class BaseOpenAIGenerativeAIModelType(GenerativeAIModelType):
 
 class OpenAIGenerativeAIModelType(BaseOpenAIGenerativeAIModelType):
     type = "openai"
+    url_setting = "base_url"
 
     @cached_property
     def file_handler(self) -> OpenAIFileHandler:
@@ -385,6 +424,7 @@ class MistralGenerativeAIModelType(GenerativeAIModelType):
 
 class OllamaGenerativeAIModelType(BaseOpenAIGenerativeAIModelType):
     type = "ollama"
+    url_setting = "host"
 
     @cached_property
     def file_handler(self) -> EmbedOnlyFileHandler:
@@ -448,13 +488,21 @@ class OllamaGenerativeAIModelType(BaseOpenAIGenerativeAIModelType):
         workspace: Optional[Workspace] = None,
         settings_override: Optional[dict[str, Any]] = None,
     ) -> Any:
+        from openai import AsyncOpenAI
         from pydantic_ai.models.openai import OpenAIChatModel
         from pydantic_ai.providers.ollama import OllamaProvider
 
-        host = self.get_host(workspace, settings_override)
-        return OpenAIChatModel(
-            model_name, provider=OllamaProvider(base_url=f"{host}/v1")
-        )
+        if self.get_member_settings_with_url(workspace, settings_override) is not None:
+            client = AsyncOpenAI(
+                **self.get_client_options(
+                    workspace, settings_override, create_public_address_async_client
+                )
+            )
+            provider = OllamaProvider(openai_client=client)
+        else:
+            host = self.get_host(workspace, settings_override)
+            provider = OllamaProvider(base_url=f"{host}/v1")
+        return OpenAIChatModel(model_name, provider=provider)
 
     def get_settings_serializer(self) -> type:
         from jadawel.api.generative_ai.serializers import OllamaSettingsSerializer

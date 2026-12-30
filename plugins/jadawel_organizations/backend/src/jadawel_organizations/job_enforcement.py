@@ -60,7 +60,9 @@ def _workspace_context(job: Any) -> tuple[str, Any, Any] | None:
         )
     if job_type == "publish_automation_workflow":
         workflow = job.automation_workflow
-        return "automation.publish_workflow", workflow.automation.workspace, workflow
+        # The permission is on the automation, not on the workflow.
+        automation = workflow.automation
+        return "automation.publish_workflow", automation.workspace, automation
     if job_type == "duplicate_page":
         page = job.original_page
         return "builder.page.duplicate", page.builder.workspace, page

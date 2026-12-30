@@ -257,6 +257,28 @@ class IntegrationHandler:
             cache=cache,
         )
 
+    def get_imported_integration(
+        self, integration_id: Optional[int], id_mapping: Dict
+    ) -> Optional[Integration]:
+        """
+        Returns the integration a serialized service must use. A service runs with the
+        credentials of its integration, so an id that isn't part of the import is never
+        used as is: it could be the one of an integration of another workspace.
+
+        :param integration_id: The id of the integration in the export, if any.
+        :param id_mapping: The id mapping of the import. Duplicating an object uses one
+            that maps every id to itself.
+        :return: The integration, or None if the service has none or if it isn't part
+            of the import.
+        """
+
+        if not integration_id:
+            return None
+
+        return Integration.objects.filter(
+            id=id_mapping["integrations"].get(integration_id)
+        ).first()
+
     def import_integration(
         self,
         application,

@@ -13,8 +13,10 @@ from jadawel.contrib.dashboard.data_sources.exceptions import (
 )
 from jadawel.contrib.dashboard.data_sources.models import DashboardDataSource
 from jadawel.contrib.dashboard.models import Dashboard
+from jadawel.core.integrations.handler import IntegrationHandler
 from jadawel.core.integrations.models import Integration
 from jadawel.core.integrations.registries import integration_type_registry
+from jadawel.core.registries import ImportExportConfig
 from jadawel.core.services.handler import ServiceHandler
 from jadawel.core.services.models import Service
 from jadawel.core.services.registries import ServiceType, service_type_registry
@@ -316,6 +318,7 @@ class DashboardDataSourceHandler:
         files_zip: ExportZipFile | None = None,
         storage: Storage | None = None,
         cache: dict[str, any] | None = None,
+        import_export_config: ImportExportConfig | None = None,
     ) -> DashboardDataSourceDict:
         """
         Serializes the given data source.
@@ -324,6 +327,7 @@ class DashboardDataSourceHandler:
         :param files_zip: A zip file to store files in necessary.
         :param storage: Optional storage to use.
         :param cache: Optional cache to use.
+        :param import_export_config: Says whether to leave out the sensitive data.
         :return: The serialized version.
         """
 
@@ -331,7 +335,11 @@ class DashboardDataSourceHandler:
 
         if data_source.service:
             serialized_service = ServiceHandler().export_service(
-                data_source.service, files_zip=files_zip, storage=storage, cache=cache
+                data_source.service,
+                files_zip=files_zip,
+                storage=storage,
+                cache=cache,
+                import_export_config=import_export_config,
             )
 
         return DashboardDataSourceDict(
@@ -369,13 +377,9 @@ class DashboardDataSourceHandler:
         service = None
         serialized_service = serialized_data_source.get("service", None)
         if serialized_service:
-            integration = None
-            integration_id = serialized_service.pop("integration_id", None)
-            if integration_id:
-                integration_id = id_mapping["integrations"].get(
-                    integration_id, integration_id
-                )
-                integration = Integration.objects.get(id=integration_id)
+            integration = IntegrationHandler().get_imported_integration(
+                serialized_service.pop("integration_id", None), id_mapping
+            )
 
             service = ServiceHandler().import_service(
                 integration,

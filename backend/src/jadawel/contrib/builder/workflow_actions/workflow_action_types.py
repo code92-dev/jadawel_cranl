@@ -47,7 +47,7 @@ from jadawel.core.db import specific_queryset
 from jadawel.core.formula.field import JADAWEL_FORMULA_VERSION_INITIAL
 from jadawel.core.formula.serializers import FormulaSerializerField
 from jadawel.core.formula.types import JADAWEL_FORMULA_MODE_SIMPLE, JadawelFormulaObject
-from jadawel.core.integrations.models import Integration
+from jadawel.core.integrations.handler import IntegrationHandler
 from jadawel.core.registry import Instance
 from jadawel.core.services.handler import ServiceHandler
 from jadawel.core.services.models import Service
@@ -272,6 +272,23 @@ class BuilderWorkflowServiceActionType(BuilderWorkflowActionType):
         service_type = service_type_registry.get_by_model(pytest_params["service"])
         return {"service": service_type.export_serialized(pytest_params["service"])}
 
+    def export_serialized(self, instance, import_export_config=None, **kwargs):
+        """
+        `serialize_property` doesn't know the export configuration, so the sensitive
+        data of the service is removed here.
+        """
+
+        serialized = super().export_serialized(
+            instance, import_export_config=import_export_config, **kwargs
+        )
+        if serialized.get("service") and getattr(
+            import_export_config, "exclude_sensitive_data", False
+        ):
+            service_type_registry.get(
+                serialized["service"]["type"]
+            ).remove_sensitive_data(serialized["service"])
+        return serialized
+
     def serialize_property(
         self,
         workflow_action: WorkflowAction,
@@ -321,14 +338,10 @@ class BuilderWorkflowServiceActionType(BuilderWorkflowActionType):
         """
 
         if prop_name == "service" and value:
-            integration = None
             serialized_service = value
-            integration_id = serialized_service.get("integration_id", None)
-            if integration_id:
-                integration_id = id_mapping["integrations"].get(
-                    integration_id, integration_id
-                )
-                integration = Integration.objects.get(id=integration_id)
+            integration = IntegrationHandler().get_imported_integration(
+                serialized_service.get("integration_id", None), id_mapping
+            )
 
             # Jadawel fork: no import_formula here. The action's import_formulas
             # (registries.py) also yields the service formulas, with the element

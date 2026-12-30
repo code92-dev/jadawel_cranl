@@ -75,6 +75,18 @@ Tests are in `backend/tests/arabase/test_security_*.py` and beside the code they
 | `backend/src/jadawel/contrib/builder/{elements/permission_manager,pages/handler,workflow_actions/service,data_sources/service,data_sources/builder_dispatch_context}.py`, `api/{data_providers/serializers,data_sources/views,elements/views,workflow_actions/views}.py` | Actions and data of a published app follow the visibility of the page and all parent elements; editor endpoints refuse published pages | Hidden buttons could be run, and the editor endpoints returned every property of a published app |
 | `backend/src/jadawel/contrib/integrations/local_jadawel/mixins.py` | A filter or search that is empty because the visitor is signed out matches nothing (rule in `arabase/builder/signed_out_filters.py`) | Empty values are skipped, so a public page showing "only my rows" by email, name or role returned every row. Owner decision, 2026-12-30 |
 
+**Exports, imports, schedules and AI servers**
+
+| File | Change | Reason |
+| ---- | ------ | ------ |
+| `backend/src/jadawel/core/services/{handler,registries,utils}.py`, `contrib/automation/nodes/registries.py`, `contrib/builder/{application_types,pages/handler,data_sources/handler,workflow_actions/handler,workflow_actions/workflow_action_types}.py`, `contrib/dashboard/{application_types,data_sources/handler}.py`, `contrib/integrations/core/service_types.py`, `contrib/database/{application_types,data_sync/registries}.py` | A shared export leaves out typed HTTP values, inbound email tokens, captured sample data and the password of a data sync (`remove_sensitive_data`); duplicates keep them | An exported file held the secrets of its workspace |
+| `backend/src/jadawel/core/integrations/handler.py`, `core/import_export/handler.py`, new `core/import_export/id_mapping.py`, `contrib/integrations/local_jadawel/{mixins,service_types}.py` | An id that is not part of the import is cleared | A crafted file could use the integration or table of another workspace |
+| `backend/src/jadawel/contrib/automation/nodes/node_types.py`, `contrib/integrations/{core,local_jadawel}/service_types.py` | Every scheduled or row-triggered workflow starts in its own savepoint; published copies of trashed workflows don't run; missed schedules are caught up for one day at most | One broken workflow stopped the schedules of everyone |
+| `backend/src/jadawel/contrib/integrations/core/service_types.py` | Copies made for a test run don't receive webhooks or emails | They took the events of the live workflow |
+| `backend/src/jadawel/core/generative_ai/{registries,generative_ai_model_types,exceptions}.py`, new `http.py` | An AI server chosen by a workspace gets its own key only, can't be on a private address, and can't redirect | The key of the instance was sent to that server, and the internal network could be reached |
+| `backend/src/jadawel/throttling/handler.py` | `rate_limit` counts in one Redis transaction | Parallel requests got past the limit |
+| `web-frontend/modules/core/plugins/clientHandler.js`, `web-frontend/locales/{en,ar}.json` | Message for `ERROR_INTEGRATION_CREDENTIAL_REQUIRED` | The error had no clear text |
+
 **Accounts and workspaces**
 
 | File | Change | Reason |

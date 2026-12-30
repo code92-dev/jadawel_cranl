@@ -19,6 +19,7 @@ from jadawel.core.formula.registries import formula_runtime_function_registry
 from jadawel.core.integrations.exceptions import IntegrationDoesNotExist
 from jadawel.core.integrations.handler import IntegrationHandler
 from jadawel.core.models import Application
+from jadawel.core.registries import ImportExportConfig
 from jadawel.core.registry import (
     APIUrlsInstanceMixin,
     APIUrlsRegistryMixin,
@@ -46,6 +47,7 @@ from .exceptions import (
 )
 from .models import Service
 from .types import ServiceDictSubClass, ServiceSubClass
+from .utils import only_references_data, sanitize_sample_data
 
 
 class DispatchTypes(str, Enum):
@@ -78,6 +80,45 @@ class ServiceType(
     id_mapping_name = "services"
 
     default_serializer_field_names = ["sample_data"]
+
+    def export_serialized(
+        self,
+        instance: ServiceSubClass,
+        import_export_config: Optional[ImportExportConfig] = None,
+        **kwargs,
+    ) -> Dict[str, Any]:
+        """Leaves out the sensitive data if the export configuration says so."""
+
+        # The parent isn't given the configuration, as it would remove the whole value
+        # of a sensitive field.
+        serialized = super().export_serialized(instance, **kwargs)
+        if getattr(import_export_config, "exclude_sensitive_data", False):
+            self.remove_sensitive_data(serialized)
+        return serialized
+
+    def remove_sensitive_data(self, serialized: Dict[str, Any]):
+        """
+        Removes the secrets a serialized service may hold: what was typed in its
+        `sensitive_fields` and the values captured in its sample data. The rows of a
+        list, like HTTP headers, keep their key so it's clear what to fill in again.
+
+        :param serialized: The serialized service, updated in place.
+        """
+
+        for name in self.sensitive_fields:
+            value = serialized.get(name)
+            if isinstance(value, list):
+                serialized[name] = [
+                    row
+                    if only_references_data(row.get("value"))
+                    else {**row, "value": None}
+                    for row in value
+                ]
+            elif name in serialized and not only_references_data(value):
+                serialized[name] = None
+
+        if "sample_data" in serialized:
+            serialized["sample_data"] = sanitize_sample_data(serialized["sample_data"])
 
     # Does this service return a list of record?
     returns_list = False

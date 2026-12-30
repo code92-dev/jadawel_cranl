@@ -362,7 +362,9 @@
     "fieldConstraintTitle": "انتهاك قيد الحقل",
     "fieldConstraintDescription": "تعذّر تطبيق القيد.",
     "fieldDataConstraintTitle": "انتهاك قيد بيانات الحقل",
-    "fieldDataConstraintDescription": "تعذّر إكمال العملية بسبب انتهاك القيود الحالية."
+    "fieldDataConstraintDescription": "تعذّر إكمال العملية بسبب انتهاك القيود الحالية.",
+    "integrationCredentialRequiredTitle": "أدخل البيانات السرية مرة أخرى",
+    "integrationCredentialRequiredDescription": "لم يُحفظ التكامل. غيّرت الجهة التي تُرسل إليها كلمة المرور أو الرمز أو مفتاح API المحفوظ، لذا أدخله مرة أخرى."
   },
   "trashType": {
     "workspace": "مساحة العمل",

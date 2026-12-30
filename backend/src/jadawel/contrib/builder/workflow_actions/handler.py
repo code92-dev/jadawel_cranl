@@ -24,6 +24,7 @@ from jadawel.contrib.builder.workflow_actions.registries import (
     builder_workflow_action_type_registry,
 )
 from jadawel.core.exceptions import IdDoesNotExist
+from jadawel.core.registries import ImportExportConfig
 from jadawel.core.services.types import DispatchResult
 from jadawel.core.workflow_actions.handler import WorkflowActionHandler
 from jadawel.core.workflow_actions.models import WorkflowAction
@@ -81,6 +82,24 @@ class BuilderWorkflowActionHandler(WorkflowActionHandler):
             kwargs["event"] = workflow_action.event
             kwargs["order"] = workflow_action.order
         return super().update_workflow_action(workflow_action, **kwargs)
+
+    def export_workflow_action(
+        self,
+        workflow_action: BuilderWorkflowAction,
+        import_export_config: Optional[ImportExportConfig] = None,
+        **kwargs,
+    ):
+        """
+        Serializes the given workflow action.
+
+        :param workflow_action: The action instance to serialize.
+        :param import_export_config: Says whether to leave out the sensitive data.
+        :return: The serialized version.
+        """
+
+        return workflow_action.get_type().export_serialized(
+            workflow_action, import_export_config=import_export_config, **kwargs
+        )
 
     def import_workflow_action(
         self,

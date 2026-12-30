@@ -1439,8 +1439,8 @@ class LocalJadawelAggregateRowsUserServiceType(
         :return: the deserialized version for this property.
         """
 
-        if prop_name == "field_id":
-            return id_mapping.get("database_fields", {}).get(value, value)
+        if prop_name == "field_id" and "database_fields" in id_mapping:
+            return id_mapping["database_fields"].get(value, None)
 
         return super().deserialize_property(
             prop_name,
@@ -2393,6 +2393,7 @@ class LocalJadawelRowsSignalServiceType(
             self.model_class.objects.filter(table=table),
             get_data,
             user=user,
+            isolate_failures=True,
         )
 
     def _signal_receiver(self, *args, **kwargs):

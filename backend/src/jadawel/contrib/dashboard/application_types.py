@@ -81,6 +81,7 @@ class DashboardApplicationType(ApplicationType):
         serialized_integrations = [
             IntegrationHandler().export_integration(
                 i,
+                import_export_config,
                 files_zip=files_zip,
                 storage=storage,
                 cache=self.cache,
@@ -101,7 +102,11 @@ class DashboardApplicationType(ApplicationType):
 
         serialized_data_sources = [
             DashboardDataSourceHandler().export_data_source(
-                data_source, files_zip=files_zip, storage=storage, cache=self.cache
+                data_source,
+                files_zip=files_zip,
+                storage=storage,
+                cache=self.cache,
+                import_export_config=import_export_config,
             )
             for data_source in data_sources
         ]

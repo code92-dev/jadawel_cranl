@@ -39,6 +39,7 @@ from jadawel.core.import_export.exceptions import (
     ImportExportResourceInvalidFile,
     ImportExportResourceUntrustedSignature,
 )
+from jadawel.core.import_export.id_mapping import seed_id_mappings
 from jadawel.core.import_export.utils import chunk_generator
 from jadawel.core.jobs.constants import JOB_FINISHED
 from jadawel.core.models import (
@@ -972,6 +973,7 @@ class ImportExportHandler(metaclass=jadawel_trace_methods(tracer)):
 
         imported_applications = []
         id_mapping: Dict[str, Any] = {}
+        seed_id_mappings(id_mapping)
         next_application_order_value = Application.get_last_order(workspace)
 
         # Sort the serialized applications so that we import:

@@ -489,7 +489,9 @@
     "fieldConstraintTitle": "Field constraint violation",
     "fieldConstraintDescription": "Unable to apply constraint.",
     "fieldDataConstraintTitle": "Field data constraint violation",
-    "fieldDataConstraintDescription": "Unable to to complete operation due to existing constraints violation."
+    "fieldDataConstraintDescription": "Unable to to complete operation due to existing constraints violation.",
+    "integrationCredentialRequiredTitle": "Enter the secret again",
+    "integrationCredentialRequiredDescription": "The integration was not saved. You changed where its saved password, token or API key is sent, so enter that secret again."
   },
   "importerType": {
     "csv": "Import a CSV file",
