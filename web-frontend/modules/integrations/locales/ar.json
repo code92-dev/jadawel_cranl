@@ -314,7 +314,10 @@
     "slackWriteMessageDescription": "يرسل رسالة إلى قناة Slack # محددة",
     "slackWriteMessageMissingChannel": "مطلوب قناة.",
     "slackWriteMessageMissingMessage": "مطلوب رسالة.",
-    "slackWriteMessageMissingIntegration": "لم يتم تحديد تكامل Slack."
+    "slackWriteMessageMissingIntegration": "لم يتم تحديد تكامل Slack.",
+    "coreWait": "الانتظار",
+    "coreWaitDescription": "انتظر قبل المتابعة.",
+    "errorWaitSecondsMissing": "عدد الثواني مفقود."
   },
   "integrationsCommon": {
     "singleRow": "صف واحد",
@@ -338,5 +341,9 @@
   "slackBotIntegrationType": {
     "slackBotSummary": "سلاك بوت",
     "slackBotNoToken": "سلاك بوت - لم يتم تكوينه"
+  },
+  "coreWaitServiceForm": {
+    "secondsLabel": "مدة الانتظار بالثواني",
+    "secondsHelper": "الدقيقة 60 ثانية والساعة 3600 ثانية. أقصى مدة للانتظار بالساعات: {hours}."
   }
 }

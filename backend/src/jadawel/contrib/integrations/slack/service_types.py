@@ -13,6 +13,8 @@ from jadawel.core.formula import JadawelFormulaObject
 from jadawel.core.formula.validator import ensure_string
 from jadawel.core.services.dispatch_context import DispatchContext
 from jadawel.core.services.exceptions import (
+    RemoteBusyDispatchException,
+    RuntimeDispatchException,
     ServiceImproperlyConfiguredDispatchException,
     UnexpectedDispatchException,
 )
@@ -107,6 +109,8 @@ class SlackWriteMessageServiceType(ServiceType):
                 timeout=10,
             )
             response_data = response.json()
+        except (request_exceptions.ConnectionError, request_exceptions.Timeout) as e:
+            raise RuntimeDispatchException(str(e)) from e
         except request_exceptions.RequestException as e:
             raise UnexpectedDispatchException(str(e)) from e
         except Exception as e:
@@ -123,8 +127,11 @@ class SlackWriteMessageServiceType(ServiceType):
                 "invalid_auth": "Invalid bot user token.",
                 "channel_not_found": "The channel #{channel} was not found.",
                 "not_in_channel": "Your app has not been invited to channel #{channel}.",
-                "rate_limited": "Your app has sent too many requests in a "
-                "short period of time.",
+                **{
+                    code: "Your app has sent too many requests in a short period "
+                    "of time."
+                    for code in ("rate_limited", "ratelimited")
+                },
                 "default": "An unknown error occurred while sending the message, "
                 "the error code was: {error_code}",
             }
@@ -132,6 +139,13 @@ class SlackWriteMessageServiceType(ServiceType):
             misconfigured_service_message = misconfigured_service_error_codes.get(
                 error_code, misconfigured_service_error_codes["default"]
             ).format(channel=service.channel, error_code=error_code)
+            if error_code in (
+                "rate_limited",
+                "ratelimited",
+                "internal_error",
+                "service_unavailable",
+            ):
+                raise RemoteBusyDispatchException(misconfigured_service_message)
             raise ServiceImproperlyConfiguredDispatchException(
                 misconfigured_service_message
             )

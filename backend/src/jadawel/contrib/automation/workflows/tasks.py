@@ -68,7 +68,11 @@ def handle_workflow_dispatch_done(
         # Only update the history if it's still started.
         # If the workflow history was marked as failed by a specific node, we
         # don't want to overwrite it.
-        history = AutomationWorkflowHistory.objects.get(id=history_id)
+        history = AutomationWorkflowHistory.objects.filter(id=history_id).first()
+        if history is None:
+            # The workflow was deleted during the run, e.g. while it was waiting.
+            return
+
         AutomationHistoryHandler().ensure_default_response(history)
         AutomationWorkflowHistory.objects.filter(
             id=history_id,

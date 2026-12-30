@@ -161,3 +161,25 @@ export class CurrentIterationDataProviderType extends DataProviderType {
     return super.getPathTitle(applicationContext, pathParts)
   }
 }
+
+/**
+ * The result the node itself just returned, only available in its retry condition.
+ */
+export class CurrentNodeDataProviderType extends DataProviderType {
+  static getType() {
+    return 'current_node'
+  }
+
+  get name() {
+    return this.app.$i18n.t('dataProviderType.currentNode')
+  }
+
+  getDataSchema({ automation, node }) {
+    if (!node?.type) {
+      return null
+    }
+    const nodeType = this.app.$registry.get('node', node.type)
+    const schema = nodeType.getDataSchema({ automation, node })
+    return schema ? { ...schema, title: this.name } : null
+  }
+}

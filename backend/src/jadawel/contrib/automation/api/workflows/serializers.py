@@ -144,6 +144,8 @@ class AutomationNodeHistorySerializer(AutomationHistorySerializer):
             "node",
             "node_type",
             "node_label",
+            "attempt",
+            "resume_at",
             "parent_node_id",
             "iteration",
             "result",
@@ -171,13 +173,12 @@ class AutomationNodeHistorySerializer(AutomationHistorySerializer):
     @extend_schema_field(OpenApiTypes.INT)
     def get_iteration(self, obj):
         result = self._get_first_node_result(obj)
-        if result is None:
-            return None
+        # A node that is still running or waiting has no result yet.
+        path = result.iteration_path if result else obj.iteration_path
+        if path:
+            return int(path.rsplit(".", 1)[-1])
 
-        if result.iteration_path:
-            return int(result.iteration_path.rsplit(".", 1)[-1])
-
-        return 0
+        return 0 if result else None
 
     def get_result(self, obj):
         result = self._get_first_node_result(obj)

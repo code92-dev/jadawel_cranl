@@ -84,7 +84,10 @@
     "slackWriteMessageDescription": "Sends a message to a specific Slack #channel",
     "slackWriteMessageMissingChannel": "A channel is required.",
     "slackWriteMessageMissingMessage": "A message is required.",
-    "slackWriteMessageMissingIntegration": "No Slack integration selected."
+    "slackWriteMessageMissingIntegration": "No Slack integration selected.",
+    "coreWait": "Wait",
+    "coreWaitDescription": "Wait before going on.",
+    "errorWaitSecondsMissing": "The number of seconds is missing."
   },
   "userSourceType": {
     "localJadawel": "Jadawel table authentication"
@@ -338,5 +341,9 @@
     "fieldMappingPlaceholderDuration": "Choose a duration value, e.g. 1:23:40",
     "noTableSelectedMessage": "Choose a table to begin configuring your fields.",
     "noWritableFields": "This table does not contain any writable fields."
+  },
+  "coreWaitServiceForm": {
+    "secondsLabel": "Seconds to wait",
+    "secondsHelper": "A minute is 60 seconds and an hour is 3600. The longest wait is {hours} hours."
   }
 }

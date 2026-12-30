@@ -41,9 +41,44 @@ class AutomationNodeMove:
     previous_output: str
 
 
+@dataclass
+class NodeDispatchRetry:
+    """
+    Returned by `AutomationNodeHandler.dispatch_node` when the attempt failed and the
+    node must be dispatched again. The Celery task schedules that next attempt.
+    """
+
+    # The attempt that must be made next, 2 for the first retry.
+    next_attempt: int
+    # Seconds to wait before that attempt.
+    countdown: int
+
+
+@dataclass
+class NodeResumeLater:
+    """
+    Returned by `AutomationNodeHandler.resume_waiting_node` when it isn't time yet. The
+    Celery task comes back after `countdown` seconds.
+    """
+
+    countdown: int
+
+
+@dataclass
+class NodeResumeDropped:
+    """
+    Returned by `AutomationNodeHandler.resume_waiting_node` when the task has nothing to
+    do anymore, because another one took the node or because the run is over. Nothing
+    that follows it in the chain may run either.
+    """
+
+
 class AutomationNodeDict(TypedDict):
     id: int
     type: str
     label: str
     service: dict
     workflow_id: int
+    on_failure: str
+    max_retries: int
+    retry_condition: dict

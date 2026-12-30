@@ -27,6 +27,7 @@ class AutomationConfig(AppConfig):
             CoreResponseNodeType,
             CoreRouterActionNodeType,
             CoreSMTPEmailNodeType,
+            CoreWaitNodeType,
             LocalJadawelAggregateRowsNodeType,
             LocalJadawelCreateRowNodeType,
             LocalJadawelDeleteRowNodeType,
@@ -186,6 +187,7 @@ class AutomationConfig(AppConfig):
         automation_node_type_registry.register(CoreSMTPEmailNodeType())
         automation_node_type_registry.register(CoreRouterActionNodeType())
         automation_node_type_registry.register(CoreResponseNodeType())
+        automation_node_type_registry.register(CoreWaitNodeType())
         automation_node_type_registry.register(LocalJadawelRowsCreatedNodeTriggerType())
         automation_node_type_registry.register(LocalJadawelRowsUpdatedNodeTriggerType())
         automation_node_type_registry.register(LocalJadawelRowsDeletedNodeTriggerType())
@@ -203,6 +205,7 @@ class AutomationConfig(AppConfig):
 
         from jadawel.contrib.automation.data_providers.data_provider_types import (
             CurrentIterationDataProviderType,
+            CurrentNodeDataProviderType,
             PreviousNodeProviderType,
         )
         from jadawel.contrib.automation.data_providers.registries import (
@@ -213,6 +216,7 @@ class AutomationConfig(AppConfig):
         automation_data_provider_type_registry.register(
             CurrentIterationDataProviderType()
         )
+        automation_data_provider_type_registry.register(CurrentNodeDataProviderType())
 
         from jadawel.contrib.automation.nodes.permission_manager import (
             AutomationNodePermissionManager,

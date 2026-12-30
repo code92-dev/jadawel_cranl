@@ -52,6 +52,7 @@ export default defineNuxtModule({
     nuxt.options.css.push(resolve('./assets/scss/builder_canvas.scss'))
     nuxt.options.css.push(resolve('./assets/scss/builder_elements.scss'))
     nuxt.options.css.push(resolve('./assets/scss/automation_canvas.scss'))
+    nuxt.options.css.push(resolve('./assets/scss/automation_runs.scss'))
     nuxt.options.css.push(resolve('./assets/scss/admin_backup.scss'))
     nuxt.options.css.push(resolve('./assets/scss/html_page_view.scss'))
     nuxt.options.css.push(resolve('./assets/scss/mcp_protection.scss'))

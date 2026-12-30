@@ -24,6 +24,7 @@ from jadawel.contrib.automation.workflows.signals import (
     automation_workflow_dispatch_cancellation_requested,
     automation_workflow_dispatch_done,
     automation_workflow_dispatch_started,
+    automation_workflow_dispatch_updated,
     automation_workflow_published,
     automation_workflow_updated,
     automation_workflows_reordered,
@@ -169,6 +170,25 @@ def workflow_dispatch_cancellation_requested(
             # The requester's own client already refetches the history after
             # the request succeeds.
             getattr(user, "web_socket_id", None),
+        )
+    )
+
+
+@receiver(automation_workflow_dispatch_updated)
+def workflow_dispatch_updated(sender, workflow_history, **kwargs):
+    workflow = workflow_history.original_workflow
+    transaction.on_commit(
+        lambda: broadcast_to_permitted_users.delay(
+            workflow.automation.workspace_id,
+            ReadAutomationWorkflowOperationType.type,
+            AutomationWorkflowObjectScopeType.type,
+            workflow.id,
+            {
+                "type": "automation_workflow_dispatch_updated",
+                "workflow_id": workflow.id,
+                "history_id": workflow_history.id,
+            },
+            None,
         )
     )
 

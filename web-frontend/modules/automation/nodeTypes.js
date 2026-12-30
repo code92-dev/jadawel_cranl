@@ -26,6 +26,7 @@ import {
   CoreSMTPEmailServiceType,
   CoreHTTPTriggerServiceType,
   CoreIteratorServiceType,
+  CoreWaitServiceType,
 } from '@jadawel/modules/integrations/core/serviceTypes'
 import { AIAgentServiceType } from '@jadawel/modules/integrations/ai/serviceTypes'
 import { uuid } from '@jadawel/modules/core/utils/string'
@@ -68,6 +69,12 @@ export class NodeType extends Registerable {
   getBeforeLabel({ workflow, node }) {
     return this.app.$i18n.t('workflowNode.beforeLabelAction')
   }
+
+  /**
+   * Whether the node can be retried when it fails, like `has_error_policy` in the
+   * backend. It's an instance property because the mixins set it that way.
+   */
+  hasErrorPolicy = false
 
   /**
    * The node type's description.
@@ -694,6 +701,8 @@ export class CoreHttpRequestNodeType extends ActionNodeTypeMixin(NodeType) {
 }
 
 export class CoreResponseNodeType extends ActionNodeTypeMixin(NodeType) {
+  hasErrorPolicy = false
+
   static getType() {
     return 'response'
   }
@@ -711,9 +720,33 @@ export class CoreResponseNodeType extends ActionNodeTypeMixin(NodeType) {
   }
 }
 
+export class CoreWaitNodeType extends ActionNodeTypeMixin(
+  UtilityNodeMixin(NodeType)
+) {
+  hasErrorPolicy = false
+
+  static getType() {
+    return 'wait'
+  }
+
+  getOrder() {
+    return 10
+  }
+
+  get name() {
+    return this.app.$i18n.t('nodeType.waitLabel')
+  }
+
+  get serviceType() {
+    return this.app.$registry.get('service', CoreWaitServiceType.getType())
+  }
+}
+
 export class CoreIteratorNodeType extends containerNodeTypeMixin(
   ActionNodeTypeMixin(UtilityNodeMixin(NodeType))
 ) {
+  hasErrorPolicy = false
+
   static getType() {
     return 'iterator'
   }
@@ -807,6 +840,8 @@ export class CoreSMTPEmailNodeType extends ActionNodeTypeMixin(NodeType) {
 export class CoreRouterNodeType extends ActionNodeTypeMixin(
   UtilityNodeMixin(NodeType)
 ) {
+  hasErrorPolicy = false
+
   static getType() {
     return 'router'
   }

@@ -132,6 +132,7 @@ export const registerRealtimeEvents = (realtime) => {
   for (const event of [
     'automation_workflow_dispatch_started',
     'automation_workflow_dispatch_cancellation_requested',
+    'automation_workflow_dispatch_updated',
     'automation_workflow_dispatch_done',
   ]) {
     realtime.registerEvent(event, refetchSelectedWorkflowHistory)

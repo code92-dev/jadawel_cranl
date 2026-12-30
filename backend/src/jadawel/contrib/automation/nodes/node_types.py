@@ -9,6 +9,7 @@ from django.utils.translation import gettext as _
 from celery.exceptions import SoftTimeLimitExceeded
 from loguru import logger
 
+from jadawel.contrib.automation.nodes.constants import ERROR_POLICY_FIELDS
 from jadawel.contrib.automation.nodes.exceptions import (
     AutomationNodeFirstNodeMustBeTrigger,
     AutomationNodeMisconfiguredService,
@@ -30,6 +31,7 @@ from jadawel.contrib.automation.nodes.models import (
     CoreResponseActionNode,
     CoreRouterActionNode,
     CoreSMTPEmailActionNode,
+    CoreWaitActionNode,
     LocalJadawelAggregateRowsActionNode,
     LocalJadawelCreateRowActionNode,
     LocalJadawelDeleteRowActionNode,
@@ -58,6 +60,7 @@ from jadawel.contrib.integrations.core.service_types import (
     CoreResponseServiceType,
     CoreRouterServiceType,
     CoreSMTPEmailServiceType,
+    CoreWaitServiceType,
 )
 from jadawel.contrib.integrations.local_jadawel.service_types import (
     LocalJadawelAggregateRowsUserServiceType,
@@ -84,6 +87,16 @@ from jadawel.core.utils import exception_capturer
 
 class AutomationNodeActionNodeType(AutomationNodeType):
     is_workflow_action = True
+
+    # Set to False by the types that would only fail in the same way again.
+    has_error_policy = True
+    simple_formula_fields = ["retry_condition"]
+
+    @property
+    def allowed_fields(self):
+        if not self.has_error_policy:
+            return super().allowed_fields
+        return super().allowed_fields + ERROR_POLICY_FIELDS
 
     def before_create(self, workflow, reference_node, position, output):
         if reference_node is None:
@@ -193,6 +206,18 @@ class CoreIteratorNodeType(ContainerNodeTypeMixin, AutomationNodeActionNodeType)
     model_class = CoreIteratorActionNode
     service_type = CoreIteratorServiceType.type
 
+    # It only fails when its source isn't a list, and it still isn't one on a retry.
+    has_error_policy = False
+
+
+class CoreWaitNodeType(AutomationNodeActionNodeType):
+    type = "wait"
+    model_class = CoreWaitActionNode
+    service_type = CoreWaitServiceType.type
+
+    # It only fails on its formula, and the data it reads doesn't change.
+    has_error_policy = False
+
 
 class CoreSMTPEmailNodeType(AutomationNodeActionNodeType):
     type = "smtp_email"
@@ -204,6 +229,9 @@ class CoreResponseNodeType(AutomationNodeActionNodeType):
     type = "response"
     model_class = CoreResponseActionNode
     service_type = CoreResponseServiceType.type
+
+    # It only fails on its formulas, and the data they read doesn't change.
+    has_error_policy = False
 
     def prepare_values(
         self,
@@ -237,6 +265,9 @@ class CoreRouterActionNodeType(AutomationNodeActionNodeType):
     type = "router"
     model_class = CoreRouterActionNode
     service_type = CoreRouterServiceType.type
+
+    # It only fails on its conditions, and the data they read doesn't change.
+    has_error_policy = False
 
     def has_node_on_edge(self, node: CoreRouterActionNode) -> bool:
         """

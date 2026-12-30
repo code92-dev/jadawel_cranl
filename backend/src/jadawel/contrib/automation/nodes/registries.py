@@ -7,6 +7,13 @@ from rest_framework.exceptions import PermissionDenied
 from jadawel.contrib.automation.automation_dispatch_context import (
     AutomationDispatchContext,
 )
+from jadawel.contrib.automation.nodes.constants import (
+    AUTOMATION_NODE_DEFAULT_RETRIES,
+    AUTOMATION_NODE_MAX_RETRIES,
+    AUTOMATION_NODE_MIN_RETRIES,
+    ERROR_POLICY_FIELDS,
+    AutomationNodeOnFailure,
+)
 from jadawel.contrib.automation.nodes.exceptions import AutomationNodeNotReplaceable
 from jadawel.contrib.automation.nodes.models import AutomationNode
 from jadawel.contrib.automation.nodes.types import AutomationNodeDict, NodePositionType
@@ -51,6 +58,10 @@ class AutomationNodeType(
     is_workflow_action = False
 
     is_container = False
+
+    # Whether the node can be retried when it fails, see `ERROR_POLICY_FIELDS`.
+    # Without an error policy those fields are not accepted, exported or used.
+    has_error_policy = False
 
     class SerializedDict(AutomationNodeDict): ...
 
@@ -161,6 +172,17 @@ class AutomationNodeType(
         values["workflow"] = node.workflow_id
         return values
 
+    def get_property_names(self):
+        """
+        Leaves the error policy out of the export of the nodes that don't have one, and
+        ignores it when such a node is imported.
+        """
+
+        names = super().get_property_names()
+        if self.has_error_policy:
+            return names
+        return [name for name in names if name not in ERROR_POLICY_FIELDS]
+
     def export_serialized(self, instance, import_export_config=None, **kwargs):
         """
         `serialize_property` doesn't know the export configuration, so the sensitive
@@ -216,6 +238,17 @@ class AutomationNodeType(
         :param id_mapping: the id mapping dict.
         :return: the deserialized version for this property.
         """
+
+        if prop_name == "on_failure":
+            is_known = value in AutomationNodeOnFailure.values
+            return value if is_known else AutomationNodeOnFailure.STOP
+
+        if prop_name == "max_retries":
+            if not isinstance(value, int):
+                return AUTOMATION_NODE_DEFAULT_RETRIES
+            return min(
+                max(value, AUTOMATION_NODE_MIN_RETRIES), AUTOMATION_NODE_MAX_RETRIES
+            )
 
         if prop_name == "service" and value:
             serialized_service = value
@@ -326,6 +359,23 @@ class AutomationNodeType(
         return ServiceHandler().dispatch_service(
             automation_node.service.specific, dispatch_context
         )
+
+    def resume_dispatch(
+        self,
+        automation_node: AutomationNode,
+        state: Dict[str, Any],
+        dispatch_context: AutomationDispatchContext,
+    ) -> DispatchResult:
+        """
+        Finishes the dispatch of a node that had to wait.
+
+        :param automation_node: The node that was waiting.
+        :param state: The state its service stored when it was dispatched.
+        :param dispatch_context: The context to go on with.
+        """
+
+        service = automation_node.service.specific
+        return service.get_type().resume_dispatch(service, state, dispatch_context)
 
 
 class AutomationNodeTypeRegistry(

@@ -9,6 +9,7 @@ from jadawel.contrib.automation.nodes.models import (
     LocalJadawelRowsCreatedTriggerNode,
 )
 from jadawel.core.registries import ImportExportConfig
+from tests.jadawel.contrib.automation.api.utils import DEFAULT_ERROR_POLICY
 
 SAMPLE_WORKFLOW_IMPORT_REFERENCE = {
     "id": 1,
@@ -122,6 +123,7 @@ def test_automation_export_serialized(data_fixture):
                     },
                     {
                         "id": first_action.id,
+                        **DEFAULT_ERROR_POLICY,
                         "label": first_action.label,
                         "type": "local_jadawel_create_row",
                         "workflow_id": first_action.workflow_id,

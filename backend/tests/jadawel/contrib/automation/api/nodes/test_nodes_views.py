@@ -18,7 +18,10 @@ from jadawel.contrib.automation.nodes.node_types import (
     LocalJadawelRowsCreatedNodeTriggerType,
 )
 from jadawel.test_utils.helpers import AnyDict, AnyInt, AnyStr
-from tests.jadawel.contrib.automation.api.utils import get_api_kwargs
+from tests.jadawel.contrib.automation.api.utils import (
+    DEFAULT_ERROR_POLICY,
+    get_api_kwargs,
+)
 
 API_URL_BASE = "api:automation:nodes"
 API_URL_LIST = f"{API_URL_BASE}:list"
@@ -56,6 +59,7 @@ def test_create_node(api_client, data_fixture):
     assert response.status_code == HTTP_200_OK
     assert response.json() == {
         "id": AnyInt(),
+        **DEFAULT_ERROR_POLICY,
         "label": "",
         "service": AnyDict(),
         "type": "local_jadawel_update_row",
@@ -223,6 +227,7 @@ def test_get_nodes(api_client, data_fixture):
     assert response.json() == [
         {
             "id": trigger.id,
+            **DEFAULT_ERROR_POLICY,
             "label": trigger.label,
             "service": AnyDict(),
             "type": "local_jadawel_rows_created",
@@ -230,6 +235,7 @@ def test_get_nodes(api_client, data_fixture):
         },
         {
             "id": node.id,
+            **DEFAULT_ERROR_POLICY,
             "label": node.label,
             "service": AnyDict(),
             "type": "local_jadawel_create_row",
@@ -387,6 +393,7 @@ def test_update_node(api_client, data_fixture):
     assert response.status_code == HTTP_200_OK
     assert response.json() == {
         "id": node.id,
+        **DEFAULT_ERROR_POLICY,
         "label": "foo",
         "service": AnyDict(),
         "type": node.get_type().type,
@@ -524,6 +531,7 @@ def test_replace_node_type_with_replaceable_type_trigger(
     assert response.status_code == HTTP_200_OK
     assert response.json() == {
         "id": AnyInt(),
+        **DEFAULT_ERROR_POLICY,
         "label": "",
         "type": replaceable_type,
         "workflow": workflow.id,
@@ -556,6 +564,7 @@ def test_replace_node_type_with_replaceable_type(
     assert response.status_code == HTTP_200_OK
     assert response.json() == {
         "id": AnyInt(),
+        **DEFAULT_ERROR_POLICY,
         "label": "",
         "type": replaceable_type,
         "workflow": workflow.id,
@@ -585,6 +594,7 @@ def test_create_router_node(api_client, data_fixture):
     assert response.status_code == HTTP_200_OK
     assert response.json() == {
         "id": AnyInt(),
+        **DEFAULT_ERROR_POLICY,
         "label": "",
         "service": {
             "sample_data": None,
@@ -1084,3 +1094,44 @@ def test_simulate_dispatch_action_node_with_sample_data(
 
     workflow.refresh_from_db()
     assert workflow.simulate_until_node_id == action_node.id
+
+
+@pytest.mark.django_db
+def test_update_node_error_policy(api_client, data_fixture):
+    user, token = data_fixture.create_user_and_token()
+    workflow = data_fixture.create_automation_workflow(user)
+    node = data_fixture.create_automation_node(workflow=workflow)
+    url = reverse(API_URL_ITEM, kwargs={"node_id": node.id})
+    condition = {
+        "formula": "get('current_node.id') = 1",
+        "mode": "advanced",
+        "version": "0.1",
+    }
+
+    response = api_client.patch(
+        url,
+        {"on_failure": "retry", "max_retries": 5, "retry_condition": condition},
+        **get_api_kwargs(token),
+    )
+    assert response.status_code == HTTP_200_OK
+    assert response.json()["on_failure"] == "retry"
+    assert response.json()["max_retries"] == 5
+    assert response.json()["retry_condition"] == condition
+
+    for payload in [
+        {"max_retries": 6},
+        {"max_retries": 0},
+        {"on_failure": "ignore"},
+        {"retry_condition": {**condition, "formula": "get('nope.1')"}},
+    ]:
+        response = api_client.patch(url, payload, **get_api_kwargs(token))
+        assert response.status_code == HTTP_400_BAD_REQUEST, payload
+
+    # A trigger can't be retried, so it keeps the defaults.
+    trigger = workflow.get_trigger()
+    response = api_client.patch(
+        reverse(API_URL_ITEM, kwargs={"node_id": trigger.id}),
+        {"on_failure": "retry"},
+        **get_api_kwargs(token),
+    )
+    assert response.json()["on_failure"] == "stop"

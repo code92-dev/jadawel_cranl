@@ -70,6 +70,14 @@ class AutomationWorkflowHistory(AutomationHistory):
         help_text="When the cancellation of this run was requested.",
     )
 
+    halted = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text="True when no node of this run may be dispatched anymore, e.g. "
+        "because it exceeded one of its limits. A run that failed isn't always "
+        "halted: the next iterations of a loop still run.",
+    )
+
     class Meta(AutomationHistory.Meta):
         indexes = [
             models.Index(
@@ -117,10 +125,38 @@ class AutomationNodeHistory(AutomationHistory):
         on_delete=models.CASCADE,
         related_name="node_histories",
     )
+    attempt = models.PositiveSmallIntegerField(
+        default=1,
+        db_default=1,
+        help_text="Which attempt of the node this entry records, starting at 1.",
+    )
+    iteration_path = models.CharField(
+        default="",
+        db_default="",
+        help_text="The iterations of the loops the node was dispatched in. The same "
+        "as that of its result, but known before there is one.",
+    )
+    resume_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_default=None,
+        help_text="When a waiting node goes on.",
+    )
+    resume_state = models.JSONField(
+        null=True,
+        blank=True,
+        db_default=None,
+        help_text="What is needed to go on with a waiting node.",
+    )
 
     class Meta(AutomationHistory.Meta):
         indexes = [
             models.Index(fields=["workflow_history", "node"]),
+            models.Index(
+                fields=["resume_at"],
+                condition=models.Q(status=HistoryStatusChoices.WAITING),
+                name="wa_node_hist_waiting_idx",
+            ),
         ]
 
 

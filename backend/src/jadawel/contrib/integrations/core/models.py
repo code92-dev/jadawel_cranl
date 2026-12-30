@@ -69,6 +69,18 @@ class CoreIteratorService(Service):
     )
 
 
+class CoreWaitService(Service):
+    """
+    A service that waits a number of seconds before the workflow goes on.
+    """
+
+    seconds = FormulaField(
+        default="",
+        blank=True,
+        help_text="The number of seconds to wait.",
+    )
+
+
 class CoreResponseService(Service):
     """
     A service for defining the response returned by an automation workflow.

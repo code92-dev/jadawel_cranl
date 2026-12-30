@@ -11,6 +11,7 @@ from jadawel.api.services.serializers import (
 from jadawel.contrib.automation.nodes.models import AutomationNode
 from jadawel.contrib.automation.nodes.registries import automation_node_type_registry
 from jadawel.contrib.automation.nodes.types import NodePosition
+from jadawel.core.formula.serializers import FormulaSerializerField
 
 
 class AutomationNodeSerializer(serializers.ModelSerializer):
@@ -19,6 +20,9 @@ class AutomationNodeSerializer(serializers.ModelSerializer):
     type = serializers.SerializerMethodField(help_text="The automation node type.")
     service = PolymorphicServiceSerializer(
         help_text="The service associated with this automation node."
+    )
+    retry_condition = FormulaSerializerField(
+        help_text=AutomationNode._meta.get_field("retry_condition").help_text
     )
 
     @extend_schema_field(OpenApiTypes.STR)
@@ -30,6 +34,9 @@ class AutomationNodeSerializer(serializers.ModelSerializer):
         fields = (
             "id",
             "label",
+            "on_failure",
+            "max_retries",
+            "retry_condition",
             "service",
             "workflow",
             "type",
@@ -81,11 +88,19 @@ class UpdateAutomationNodeSerializer(serializers.ModelSerializer):
     service = PolymorphicServiceRequestSerializer(
         required=False, help_text="The service associated with this automation node."
     )
+    # The error policy is dropped for the node types that don't have one, because
+    # it isn't in their `allowed_fields`.
+    retry_condition = FormulaSerializerField(
+        help_text=AutomationNode._meta.get_field("retry_condition").help_text
+    )
 
     class Meta:
         model = AutomationNode
         fields = (
             "label",
+            "on_failure",
+            "max_retries",
+            "retry_condition",
             "service",
         )
 

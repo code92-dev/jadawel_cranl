@@ -9,6 +9,7 @@ from jadawel.core.cache import local_cache
 from jadawel.core.trash.handler import TrashHandler
 from jadawel.core.utils import MirrorDict
 from jadawel.test_utils.helpers import AnyDict
+from tests.jadawel.contrib.automation.api.utils import DEFAULT_ERROR_POLICY
 
 
 @pytest.mark.django_db
@@ -98,6 +99,7 @@ def test_export_prepared_values(data_fixture):
     values = node.get_type().export_prepared_values(node)
 
     assert values == {
+        **DEFAULT_ERROR_POLICY,
         "label": "My node",
         "service": AnyDict(),
         "workflow": node.workflow_id,
@@ -126,6 +128,7 @@ def test_export_node(data_fixture):
 
     assert result == {
         "id": node.id,
+        **DEFAULT_ERROR_POLICY,
         "label": node.label,
         "service": AnyDict(),
         "type": "local_jadawel_create_row",

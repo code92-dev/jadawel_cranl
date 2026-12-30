@@ -2,8 +2,14 @@ import json
 import socket
 import uuid
 from datetime import datetime, timedelta
+from decimal import Decimal, InvalidOperation
 from functools import partial
-from smtplib import SMTPAuthenticationError, SMTPConnectError, SMTPNotSupportedError
+from smtplib import (
+    SMTPAuthenticationError,
+    SMTPConnectError,
+    SMTPNotSupportedError,
+    SMTPServerDisconnected,
+)
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -67,6 +73,7 @@ from jadawel.contrib.integrations.core.models import (
     CoreRouterService,
     CoreRouterServiceEdge,
     CoreSMTPEmailService,
+    CoreWaitService,
     HTTPFormData,
     HTTPHeader,
     HTTPQueryParam,
@@ -93,6 +100,7 @@ from jadawel.core.registry import Instance
 from jadawel.core.services.dispatch_context import DispatchContext
 from jadawel.core.services.exceptions import (
     InvalidContextContentDispatchException,
+    RuntimeDispatchException,
     ServiceImproperlyConfiguredDispatchException,
     UnexpectedDispatchException,
 )
@@ -103,7 +111,12 @@ from jadawel.core.services.registries import (
     ServiceType,
     TriggerServiceTypeMixin,
 )
-from jadawel.core.services.types import DispatchResult, FormulaToResolve, ServiceDict
+from jadawel.core.services.types import (
+    DispatchResult,
+    FormulaToResolve,
+    PendingDispatch,
+    ServiceDict,
+)
 from jadawel.version import VERSION as JADAWEL_VERSION
 
 if TYPE_CHECKING:
@@ -665,6 +678,12 @@ class CoreHTTPRequestServiceType(CoreServiceType):
             raise UnexpectedDispatchException(
                 f"Invalid URL: {resolved_values['url']}"
             ) from e
+        except (
+            request_exceptions.ConnectionError,
+            request_exceptions.Timeout,
+            request_exceptions.ChunkedEncodingError,
+        ) as e:
+            raise RuntimeDispatchException(str(e)) from e
         except request_exceptions.RequestException as e:
             raise UnexpectedDispatchException(str(e)) from e
         except Exception as e:
@@ -1000,9 +1019,11 @@ class CoreSMTPEmailServiceType(CoreServiceType):
                 "The username or password is incorrect"
             ) from e
         except SMTPConnectError as e:
-            raise UnexpectedDispatchException(
+            raise RuntimeDispatchException(
                 "Unable to connect to the SMTP server"
             ) from e
+        except (SMTPServerDisconnected, TimeoutError) as e:
+            raise RuntimeDispatchException(f"Failed to send email: {str(e)}") from e
         except Exception as e:
             raise UnexpectedDispatchException(f"Failed to send email: {str(e)}") from e
 
@@ -2438,6 +2459,133 @@ class CoreInboundEmailTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
             id_mapping,
             import_export_config=import_export_config,
             **kwargs,
+        )
+
+
+class CoreWaitServiceType(CoreServiceType):
+    """
+    Waits a number of seconds. The service never sleeps, because that would hold a
+    worker: it returns a `PendingDispatch` that says when it has to be resumed.
+    """
+
+    type = "wait"
+    model_class = CoreWaitService
+    dispatch_types = [DispatchTypes.ACTION]
+
+    allowed_fields = ["seconds"]
+    serializer_field_names = ["seconds"]
+    simple_formula_fields = ["seconds"]
+
+    class SerializedDict(ServiceDict):
+        seconds: str
+
+    @property
+    def serializer_field_overrides(self):
+        from jadawel.core.formula.serializers import FormulaSerializerField
+
+        return {
+            "seconds": FormulaSerializerField(
+                help_text=CoreWaitService._meta.get_field("seconds").help_text,
+                required=False,
+            ),
+        }
+
+    def get_schema_name(self, service: CoreWaitService) -> str:
+        return f"Wait{service.id}Schema"
+
+    def generate_schema(
+        self,
+        service: CoreWaitService,
+        allowed_fields: Optional[List[str]] = None,
+    ) -> Optional[Dict[str, Any]]:
+        properties = {
+            "seconds": {"type": "number", "title": _("Seconds waited")},
+            "resumed_at": {
+                "type": "string",
+                "format": "date-time",
+                "title": _("Continued at"),
+            },
+        }
+        if allowed_fields is not None:
+            properties = {k: v for k, v in properties.items() if k in allowed_fields}
+
+        return {
+            "title": self.get_schema_name(service),
+            "type": "object",
+            "properties": properties,
+        }
+
+    def ensure_seconds(self, value: Any) -> int:
+        """
+        Only accepts a whole number of seconds up to the maximum. Anything else is
+        refused rather than rounded or cut, because the workflow would go on at another
+        time than its author meant.
+        """
+
+        if isinstance(value, timedelta):
+            value = value.total_seconds()
+
+        if value is None or isinstance(value, bool) or not str(value).strip():
+            raise ValidationError("The number of seconds is required.")
+
+        try:
+            seconds = Decimal(str(value).strip())
+        except InvalidOperation as e:
+            raise ValidationError("The value must be a number of seconds.") from e
+
+        # Checked before the conversion to int, which is slow for a huge exponent.
+        if not seconds.is_finite() or seconds > settings.AUTOMATION_WAIT_MAX_SECONDS:
+            raise ValidationError(
+                "The wait can't be longer than "
+                f"{settings.AUTOMATION_WAIT_MAX_SECONDS} seconds."
+            )
+        if seconds < 0 or seconds != seconds.to_integral_value():
+            raise ValidationError(
+                "The value must be a whole number of seconds, zero or more."
+            )
+
+        return int(seconds)
+
+    def formulas_to_resolve(self, service: CoreWaitService) -> list[FormulaToResolve]:
+        return [
+            FormulaToResolve(
+                "seconds", service.seconds, self.ensure_seconds, 'property "seconds"'
+            )
+        ]
+
+    def dispatch_data(
+        self,
+        service: CoreWaitService,
+        resolved_values: Dict[str, Any],
+        dispatch_context: DispatchContext,
+    ) -> DispatchResult:
+        seconds = resolved_values["seconds"]
+
+        # A simulation only wants to know what the data looks like.
+        if seconds == 0 or dispatch_context.use_sample_data:
+            return self.resume_dispatch(service, {"seconds": seconds}, dispatch_context)
+
+        return DispatchResult(
+            pending=PendingDispatch(
+                resume_at=timezone.now() + timedelta(seconds=seconds),
+                state={"seconds": seconds},
+            )
+        )
+
+    def dispatch_transform(self, data: DispatchResult) -> DispatchResult:
+        return data
+
+    def resume_dispatch(
+        self,
+        service: CoreWaitService,
+        state: Dict[str, Any],
+        dispatch_context: DispatchContext,
+    ) -> DispatchResult:
+        return DispatchResult(
+            data={
+                "seconds": state["seconds"],
+                "resumed_at": timezone.now().isoformat(),
+            }
         )
 
 

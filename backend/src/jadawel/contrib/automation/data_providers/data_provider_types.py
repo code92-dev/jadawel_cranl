@@ -16,7 +16,30 @@ from jadawel.core.utils import get_value_at_path
 SENTINEL = "__no_results__"
 
 
-class AutomationDataProviderType(DataProviderType, ABC): ...
+class AutomationDataProviderType(DataProviderType, ABC):
+    def get_value_in_node_result(self, node, node_result, path):
+        """
+        Returns the value at the given path in the result of the given node.
+
+        :param node: The node that produced the result.
+        :param node_result: The result as it's stored in the history.
+        :param path: The path relative to the node.
+        :return: The value at that path.
+        """
+
+        service = node.service.specific
+
+        if service.get_type().returns_list:
+            node_result = node_result["results"]
+            if len(path) >= 2:
+                path = [
+                    path[0],
+                    *service.get_type().prepare_value_path(service, path[1:]),
+                ]
+        else:
+            path = service.get_type().prepare_value_path(service, path)
+
+        return get_value_at_path(node_result, path)
 
 
 class PreviousNodeProviderType(AutomationDataProviderType):
@@ -45,21 +68,7 @@ class PreviousNodeProviderType(AutomationDataProviderType):
             )
             raise InvalidFormulaContext(message) from exc
 
-        service = previous_node.service.specific
-
-        if service.get_type().returns_list:
-            previous_node_result = previous_node_result["results"]
-            if len(rest) >= 2:
-                prepared_path = [
-                    rest[0],
-                    *service.get_type().prepare_value_path(service, rest[1:]),
-                ]
-            else:
-                prepared_path = rest
-        else:
-            prepared_path = service.get_type().prepare_value_path(service, rest)
-
-        return get_value_at_path(previous_node_result, prepared_path)
+        return self.get_value_in_node_result(previous_node, previous_node_result, rest)
 
     def import_path(self, path, id_mapping, **kwargs):
         """
@@ -145,3 +154,41 @@ class CurrentIterationDataProviderType(AutomationDataProviderType):
             rest = service_type.import_context_path(rest, id_mapping)
 
             return [str(new_node_id), *rest]
+
+
+class CurrentNodeDataProviderType(AutomationDataProviderType):
+    """
+    The result the node itself just returned. It's only available in the retry
+    condition of that node: the node has no result yet in all its other formulas.
+    """
+
+    type = "current_node"
+
+    def get_data_chunk(
+        self, dispatch_context: AutomationDispatchContext, path: List[str]
+    ):
+        node = dispatch_context.current_node
+        result = dispatch_context.current_node_result
+
+        if node is None or result is None:
+            raise InvalidFormulaContext(
+                "The result of the current node is only available in its retry condition"
+            )
+
+        return self.get_value_in_node_result(node, result, path)
+
+    def import_path(self, path, id_mapping, **kwargs):
+        """
+        Update the service specific part of the path, like a field ID. The path has
+        no node ID, so the node is given by `AutomationNodeHandler.import_nodes`.
+
+        :param path: the path part list.
+        :param id_mapping: The id_mapping of the process import.
+        :return: The updated path.
+        """
+
+        node = kwargs.get("current_node")
+        if node is None:
+            return path
+
+        return node.service.get_type().import_context_path(path, id_mapping)

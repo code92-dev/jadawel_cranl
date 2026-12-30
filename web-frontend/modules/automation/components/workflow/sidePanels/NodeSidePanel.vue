@@ -36,6 +36,17 @@
       @values-changed="handleNodeChange({ service: $event })"
     />
 
+    <template v-if="nodeType.hasErrorPolicy">
+      <div class="separator"></div>
+      <NodeErrorHandlingForm
+        :node="node"
+        :read-only="
+          !$hasPermission('automation.node.update', node, workspace.id)
+        "
+        @values-changed="handleNodeChange({ node: $event })"
+      />
+    </template>
+
     <div class="separator"></div>
     <SimulateDispatchNodeForm :automation="automation" :node="node" />
   </ReadOnlyForm>
@@ -48,6 +59,7 @@ import { reactive, ref } from 'vue'
 import ReadOnlyForm from '@jadawel/modules/core/components/ReadOnlyForm'
 import StepPanelHeader from '@jadawel/modules/arabase/automation/components/StepPanelHeader'
 import AutomationBuilderFormulaInput from '@jadawel/modules/automation/components/AutomationBuilderFormulaInput'
+import NodeErrorHandlingForm from '@jadawel/modules/automation/components/form/NodeErrorHandlingForm'
 import SimulateDispatchNodeForm from '@jadawel/modules/automation/components/form/SimulateDispatchNodeForm'
 import { DATA_PROVIDERS_ALLOWED_NODE_ACTIONS } from '@jadawel/modules/automation/enums'
 import _ from 'lodash'

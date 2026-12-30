@@ -7,7 +7,7 @@ from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.core.files.storage import Storage
 from django.db import transaction
-from django.db.models import OuterRef, Q, QuerySet, Subquery
+from django.db.models import Case, Exists, OuterRef, Q, QuerySet, Subquery, When
 from django.utils import timezone
 
 from celery.canvas import Signature, chain
@@ -897,6 +897,16 @@ class AutomationWorkflowHandler(metaclass=jadawel_trace_methods(tracer)):
                 # except if we are updating the trigger sample data by itself
                 self.async_start_workflow(workflow)
 
+    def _is_waiting(self) -> Exists:
+        """The runs of which a node is waiting."""
+
+        return Exists(
+            AutomationNodeHistory.objects.filter(
+                workflow_history_id=OuterRef("id"),
+                status=HistoryStatusChoices.WAITING,
+            )
+        )
+
     def clear_old_history(self) -> None:
         """
         Clears any old history entries across all workflows.
@@ -910,7 +920,7 @@ class AutomationWorkflowHandler(metaclass=jadawel_trace_methods(tracer)):
             days=settings.AUTOMATION_WORKFLOW_HISTORY_MAX_DAYS
         )
         AutomationWorkflowHistory.objects.exclude(
-            status=HistoryStatusChoices.STARTED
+            Q(status=HistoryStatusChoices.STARTED) | self._is_waiting()
         ).filter(started_on__lt=oldest_history_date).delete()
 
         # Delete all history entries older than max entries
@@ -926,7 +936,7 @@ class AutomationWorkflowHandler(metaclass=jadawel_trace_methods(tracer)):
             .values("started_on")[max_entries - 1 : max_entries]
         )
         AutomationWorkflowHistory.objects.exclude(
-            status=HistoryStatusChoices.STARTED
+            Q(status=HistoryStatusChoices.STARTED) | self._is_waiting()
         ).filter(started_on__lt=cutoff_date).delete()
 
         # Clean up published automations that no longer have any history entries
@@ -1007,11 +1017,12 @@ class AutomationWorkflowHandler(metaclass=jadawel_trace_methods(tracer)):
             status=HistoryStatusChoices.ERROR,
             message=error,
             completed_on=now,
+            halted=True,
         )
 
         AutomationNodeHistory.objects.filter(
             workflow_history_id__in=workflow_history_ids,
-            status=HistoryStatusChoices.STARTED,
+            status__in=[HistoryStatusChoices.STARTED, HistoryStatusChoices.WAITING],
         ).update(
             status=HistoryStatusChoices.ERROR,
             message=error,
@@ -1087,22 +1098,22 @@ class AutomationWorkflowHandler(metaclass=jadawel_trace_methods(tracer)):
             window_seconds for _, window_seconds in rate_limits
         )
         oldest_start_window = now - timedelta(seconds=largest_window_seconds)
+        # A run that waits takes no worker, so it only counts as a recent run.
+        is_running = Q(status=HistoryStatusChoices.STARTED) & ~self._is_waiting()
         history_windows = list(
             self._get_histories_for_current_workflow_version(workflow)
-            .filter(
-                Q(started_on__gte=oldest_start_window)
-                | Q(status=HistoryStatusChoices.STARTED)
-            )
+            .annotate(is_running=Case(When(is_running, then=True), default=False))
+            .filter(Q(started_on__gte=oldest_start_window) | Q(is_running=True))
             .order_by()
-            .values_list("started_on", "status")
+            .values_list("started_on", "is_running")
         )
 
         for max_runs, window_seconds in rate_limits:
             start_window = now - timedelta(seconds=window_seconds)
             if (
                 sum(
-                    started_on >= start_window or status == HistoryStatusChoices.STARTED
-                    for started_on, status in history_windows
+                    started_on >= start_window or is_running
+                    for started_on, is_running in history_windows
                 )
                 >= max_runs
             ):
