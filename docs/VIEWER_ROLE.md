@@ -21,12 +21,14 @@ and for settings that belong to one of them.
 ## What stays open
 
 - Everything that reads: tables, rows and their history, views, dashboards, pages,
-  applications, automations and their history, the trash. The API also lists snapshots
-  and webhooks; the interface has no screen for looking at those without changing them.
+  applications, automations and their history, the trash. The API also lists snapshots;
+  the interface has no screen for looking at those without changing them. Webhooks are
+  closed, because the log of one keeps complete rows.
 - Exporting a table, a view or the workspace, as for a member. An edit row link is left
   out of the file.
 - Their own account: profile, notifications, leaving, a workspace of their own.
-- Filtering and sorting on their own screen, which is saved nowhere.
+- Filtering and sorting on their own screen, which is saved nowhere. A saved filter on a
+  field they can't see keeps counting, as it does for a table guest.
 - Connecting an assistant that only gets the tools that read, and deleting their own
   assistants and API tokens.
 
@@ -34,11 +36,30 @@ and for settings that belong to one of them.
 
 - **Edit row link** (the `form_view_edit_row` field). Whoever has the address can change
   the row, so the field is hidden from a Viewer everywhere, and a link they know anyway
-  is refused while they are signed in.
+  is refused while they are signed in. See the next section.
 - **Forms.** A shared form works for a Viewer as for any visitor. One that isn't shared
   doesn't.
 - **Imports** used to ask only for the right to export. They ask for the right to create
   applications as well.
+
+## How the edit row link is kept away
+
+1. Where a table is read for a Viewer, the field isn't there
+   (`arabase/permissions/edit_row_links.py`): rows, views, history, exports, assistants
+   and the events of an open table.
+2. The link itself is taken out of everything else a signed-in Viewer is sent
+   (`arabase/permissions/stored_edit_links.py`): every answer of the API, every realtime
+   message and every result of an assistant's tool. This covers what was read as somebody
+   else or was kept from before: data sources of pages and dashboards with their schema,
+   the last test and the history of an automation, notifications, what Sanad answered, and
+   a link that somebody pasted into a cell or a page.
+
+A link is recognised by its signed token. Only links into a workspace where the person is
+a Viewer are taken out. A new endpoint needs nothing for this, but an address that serves
+a file outside of the API does.
+
+A visitor of a published page, a shared dashboard or a shared view who isn't signed in
+gets what its author put there, a link included. So does a Viewer who opens it signed out.
 
 ## Things that act for a person
 
@@ -48,14 +69,21 @@ and for settings that belong to one of them.
 | Assistant (address with a key, or sign-in) from before | Only the tools that read are listed and can be called |
 | Sanad | The same, and it is told so |
 | Approved page app | Reads. A page never has more rights than the person who looks at it |
+| Fields they keep from their own assistant | Kept from that assistant. They don't close the field in the page apps of the workspace, as those of anybody else do. This also holds for what they protected before they became a Viewer: somebody else has to protect it as well |
 | Automation step or data source whose integration was authorized by them | Reading steps go on, a writing step is refused. Somebody else has to authorize the integration again |
 | Public form, published automation, public page or dashboard | Unchanged: nobody is signed in there |
 
 ## Not covered
 
-- An address that itself allows a change can still be read where an author wrote it down:
-  an edit row link in a page, in a message or in the history of an automation, or the
-  address of an HTTP trigger. It works for a signed-out visitor who has it, as before.
+- The address of an HTTP trigger can be read in the automation. Calling it runs the
+  automation for anyone who has it, as before. It is part of what the step is, and a
+  Viewer sees how an automation works.
+- An edit row link that somebody pasted into a text cell is in the file when a Viewer
+  exports the table or the workspace. The file is made and served outside of the API. The
+  field itself is left out of a table export, and has no link in a workspace export.
+- An email an automation or a form sends has what its author put in, also for a Viewer.
+- A Viewer keeps what they saw or downloaded in an earlier role. A new link for the form
+  (changing its address) ends all the links of its rows.
 - A Viewer who also has an editor grant on a table is a Viewer. The grant does nothing
   until the role changes.
 - A table guest at the Viewer level is another role with its own rules
