@@ -1,0 +1,45 @@
+{
+  "languages": {
+    "ar": {
+      "page": "العملاء والفواتير",
+      "tables": { "customers": "العملاء", "invoices": "الفواتير" },
+      "screens": { "home": "الرئيسية", "customers": "العملاء", "customer": "العميل", "invoices": "الفواتير" },
+      "names": {
+        "customer": { "name": "الاسم", "phone": "الجوال", "email": "البريد الإلكتروني", "city": "المدينة", "notes": "ملاحظات" },
+        "invoice": { "number": "رقم الفاتورة", "customer": "العميل", "issued": "تاريخ الإصدار", "due": "تاريخ الاستحقاق", "amount": "المبلغ", "status": "الحالة", "notes": "ملاحظات" },
+        "status": { "draft": "مسودة", "sent": "مُرسلة", "paid": "مدفوعة" }
+      },
+      "cities": ["الرياض", "جدة", "الدمام", "المدينة المنورة"],
+      "customers": [
+        ["مؤسسة نسيم الوادي", 0], ["شركة أركان البناء", 0], ["مخبز سنابل", 1], ["عيادات الشفاء", 1],
+        ["متجر لمسة ورد", 2], ["مكتب الرؤية الهندسي", 0], ["مطعم بيت الجدة", 3], ["مدارس الأفق", 2]
+      ]
+    },
+    "en": {
+      "page": "Customers and invoices",
+      "tables": { "customers": "Customers", "invoices": "Invoices" },
+      "screens": { "home": "Home", "customers": "Customers", "customer": "Customer", "invoices": "Invoices" },
+      "names": {
+        "customer": { "name": "Name", "phone": "Mobile", "email": "Email", "city": "City", "notes": "Notes" },
+        "invoice": { "number": "Invoice number", "customer": "Customer", "issued": "Issue date", "due": "Due date", "amount": "Amount", "status": "Status", "notes": "Notes" },
+        "status": { "draft": "Draft", "sent": "Sent", "paid": "Paid" }
+      },
+      "cities": ["Riyadh", "Jeddah", "Dammam", "Madinah"],
+      "customers": [
+        ["Naseem Al Wadi Trading", 0], ["Arkan Construction", 0], ["Sanabel Bakery", 1], ["Al Shifa Clinics", 1],
+        ["Rose Touch Store", 2], ["Vision Engineering Office", 0], ["Bayt Al Jadda Restaurant", 3], ["Al Ofoq Schools", 2]
+      ]
+    }
+  },
+  "city_colors": ["light-green", "light-blue", "light-orange", "light-purple"],
+  "status_colors": { "draft": "light-gray", "sent": "light-blue", "paid": "light-green" },
+  "invoices": [
+    [0, 168, 30, "8450.00", "paid"], [1, 160, 30, "23600.00", "paid"], [3, 151, 30, "5175.00", "paid"],
+    [5, 137, 30, "12880.00", "paid"], [2, 128, 15, "2310.50", "paid"], [1, 116, 30, "31050.00", "paid"],
+    [7, 104, 30, "18400.00", "paid"], [4, 97, 15, "1955.00", "paid"], [6, 88, 30, "7820.00", "paid"],
+    [0, 75, 30, "9660.00", "paid"], [3, 66, 30, "14375.00", "sent"], [5, 58, 30, "6900.00", "paid"],
+    [1, 47, 30, "27600.00", "sent"], [2, 39, 15, "2645.00", "paid"], [7, 24, 30, "19550.00", "sent"],
+    [4, 16, 30, "3220.00", "sent"], [6, 9, 30, "8855.00", "sent"], [0, 5, 30, "11270.00", "sent"],
+    [5, 1, 30, "4600.00", "draft"]
+  ]
+}

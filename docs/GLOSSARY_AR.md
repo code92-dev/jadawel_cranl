@@ -70,6 +70,9 @@ term exists).
 | Table access | وصول الجداول | The settings tab that grants guests specific tables. |
 | Viewer (table level) | مُشاهد | Reads a granted table; see also the workspace VIEWER role. |
 | Editor (table level) | محرِّر | Reads and edits the rows of a granted table, never its structure. |
+| Interactive page / app | تطبيق | A Page view (صفحة) with its own screens that can also save rows. |
+| Screen (interactive page) | شاشة | pl. شاشات |
+| Sample data | بيانات تجريبية | |
 | Template | قالب | pl. قوالب |
 | Webhook | خطاف ويب | pl. خطافات الويب |
 | Automation | أتمتة | |

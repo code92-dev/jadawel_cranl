@@ -15,6 +15,12 @@
       </p>
     </div>
 
+    <HtmlPageStarter
+      v-if="canCreateTables"
+      :database="database"
+      :view="view"
+    ></HtmlPageStarter>
+
     <!--
       Sanad writes a page from inside Jadawel, with nothing to connect. Only
       users Sanad is available to (see ArabasePlugin) see the offer.
@@ -99,6 +105,7 @@
 <script>
 import McpEndpointService from '@jadawel/modules/core/services/mcpEndpoint'
 import SettingsModal from '@jadawel/modules/core/components/settings/SettingsModal'
+import HtmlPageStarter from '@jadawel/modules/arabase/views/components/HtmlPageStarter'
 import { copyToClipboard } from '@jadawel/modules/database/utils/clipboard'
 import { askSanad } from '@jadawel/modules/arabase/sanad/utils/askSanad'
 import { hasFeature } from '@jadawel/modules/arabase/featureAccess/featureAccess'
@@ -115,7 +122,7 @@ import { hasFeature } from '@jadawel/modules/arabase/featureAccess/featureAccess
  */
 export default {
   name: 'HtmlPageOnboarding',
-  components: { SettingsModal },
+  components: { HtmlPageStarter, SettingsModal },
   props: {
     database: { type: Object, required: true },
     view: { type: Object, required: true },
@@ -137,6 +144,13 @@ export default {
      */
     endpoint() {
       return this.endpoints.find((e) => e.workspace_id === this.workspaceId)
+    },
+    canCreateTables() {
+      return this.$hasPermission(
+        'database.create_table',
+        this.database,
+        this.workspaceId
+      )
     },
     canAskSanad() {
       return hasFeature(this.$store, 'sanad')

@@ -39,6 +39,7 @@ from arabase.api.mcp_protection.views import (
     MCPProtectionReadinessView,
 )
 from arabase.api.page_app import urls as page_app_urls
+from arabase.api.page_starter.views import PageStarterView
 from arabase.api.sanad.views import (
     SanadBudgetView,
     SanadChatsView,
@@ -64,6 +65,11 @@ from arabase.api.views import WorkspaceActivityView, WorkspaceDatabaseStatsView
 app_name = "arabase.api"
 
 urlpatterns = [
+    re_path(
+        r"^pages/(?P<view_id>[0-9]+)/starter/$",
+        PageStarterView.as_view(),
+        name="page_starter",
+    ),
     re_path(
         r"^mcp/protection/artifacts/drafts/$",
         ArtifactDraftView.as_view(),
