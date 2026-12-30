@@ -59,6 +59,7 @@ class IntegrationsConfig(AppConfig):
             CoreResponseServiceType,
             CoreRouterServiceType,
             CoreSMTPEmailServiceType,
+            CoreStartWorkflowServiceType,
             CoreWaitServiceType,
         )
 
@@ -70,6 +71,7 @@ class IntegrationsConfig(AppConfig):
         service_type_registry.register(CoreIteratorServiceType())
         service_type_registry.register(CoreWaitServiceType())
         service_type_registry.register(CoreGotoServiceType())
+        service_type_registry.register(CoreStartWorkflowServiceType())
         service_type_registry.register(CorePeriodicServiceType())
         service_type_registry.register(CoreResponseServiceType())
 

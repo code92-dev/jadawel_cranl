@@ -14,7 +14,6 @@ from jadawel.contrib.automation.automation_dispatch_context import (
     AutomationDispatchContext,
 )
 from jadawel.contrib.automation.history.handler import AutomationHistoryHandler
-from jadawel.contrib.automation.nodes.constants import ERROR_POLICY_FIELDS
 from jadawel.contrib.automation.nodes.exceptions import (
     AutomationNodeFirstNodeMustBeTrigger,
     AutomationNodeMisconfiguredService,
@@ -43,6 +42,7 @@ from jadawel.contrib.automation.nodes.models import (
     CoreResponseActionNode,
     CoreRouterActionNode,
     CoreSMTPEmailActionNode,
+    CoreStartWorkflowActionNode,
     CoreWaitActionNode,
     LocalJadawelAggregateRowsActionNode,
     LocalJadawelCreateRowActionNode,
@@ -57,7 +57,11 @@ from jadawel.contrib.automation.nodes.models import (
 )
 from jadawel.contrib.automation.nodes.registries import AutomationNodeType
 from jadawel.contrib.automation.nodes.types import NodePositionType
+from jadawel.contrib.automation.workflows.chain import check_chain_length
 from jadawel.contrib.automation.workflows.constants import WorkflowState
+from jadawel.contrib.automation.workflows.exceptions import (
+    AutomationWorkflowChainTooLong,
+)
 from jadawel.contrib.automation.workflows.models import AutomationWorkflow
 from jadawel.contrib.integrations.ai.service_types import AIAgentServiceType
 from jadawel.contrib.integrations.core.inbound_email import (
@@ -73,6 +77,7 @@ from jadawel.contrib.integrations.core.service_types import (
     CoreResponseServiceType,
     CoreRouterServiceType,
     CoreSMTPEmailServiceType,
+    CoreStartWorkflowServiceType,
     CoreWaitServiceType,
 )
 from jadawel.contrib.integrations.local_jadawel.service_types import (
@@ -111,9 +116,7 @@ class AutomationNodeActionNodeType(AutomationNodeType):
 
     @property
     def allowed_fields(self):
-        if not self.has_error_policy:
-            return super().allowed_fields
-        return super().allowed_fields + ERROR_POLICY_FIELDS
+        return super().allowed_fields + self.error_policy_fields
 
     def before_create(self, workflow, reference_node, position, output):
         if reference_node is None:
@@ -296,6 +299,25 @@ class CoreGotoNodeType(AutomationNodeActionNodeType):
             )
 
         return result
+
+
+class CoreStartWorkflowNodeType(AutomationNodeActionNodeType):
+    type = "start_workflow"
+    model_class = CoreStartWorkflowActionNode
+    service_type = CoreStartWorkflowServiceType.type
+    supports_retry_condition = False
+
+    def dispatch(
+        self,
+        automation_node: CoreStartWorkflowActionNode,
+        dispatch_context: AutomationDispatchContext,
+    ) -> DispatchResult:
+        try:
+            check_chain_length()
+        except AutomationWorkflowChainTooLong as e:
+            raise AutomationNodeRunLimitExceeded(str(e)) from e
+
+        return super().dispatch(automation_node, dispatch_context)
 
 
 class CoreWaitNodeType(AutomationNodeActionNodeType):

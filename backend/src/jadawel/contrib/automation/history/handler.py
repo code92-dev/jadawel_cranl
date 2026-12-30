@@ -91,6 +91,7 @@ class AutomationHistoryHandler:
         status: HistoryStatusChoices = HistoryStatusChoices.STARTED,
         completed_on: Optional[datetime] = None,
         message: str = "",
+        chain_depth: int = 0,
     ) -> AutomationWorkflowHistory:
         """Creates a history entry for a Workflow run."""
 
@@ -104,6 +105,7 @@ class AutomationHistoryHandler:
             status=status,
             completed_on=completed_on,
             message=message,
+            chain_depth=chain_depth,
         )
 
     def request_workflow_history_cancellation(

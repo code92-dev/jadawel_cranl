@@ -30,7 +30,7 @@ use it; the service's own name stays the default label on the canvas.
 | Web (starts)          | cyan    | When a web request arrives                                                        |
 | Records               | sage    | Add a row · Update a row · Find a row · Find rows · Summarise rows · Delete a row |
 | Messages              | blue    | Send an email · Post to Slack (Slack's logo)                                      |
-| Logic                 | purple  | Split into branches · Repeat for each item · Go back to a step · Wait             |
+| Logic                 | purple  | Split into branches · Repeat for each item · Go back to a step · Start another workflow · Wait |
 | AI                    | magenta | Ask AI                                                                            |
 | Web                   | cyan    | Call a web address                                                                |
 
@@ -67,6 +67,7 @@ by purpose:
 | Connect and decide   | Save web requests as rows       | web request → add a row                                    |
 |                      | Send new rows to another system | row added → call a web address                             |
 |                      | Different steps for each status | row changed → split into branches                          |
+|                      | Share steps between workflows   | row added → start another workflow                         |
 |                      | Let AI fill in new rows         | row added → ask AI → update a row                          |
 
 **Every event and every step is used by at least one recipe**, so each can be
@@ -204,3 +205,27 @@ condition is met.
 - A step that is replaced stays chosen. A step that was deleted doesn't: the run fails with
   a message, until it is restored or another step is chosen.
 - Testing a later step goes straight to it. Testing the whole workflow goes back.
+
+### Start another workflow
+
+"Start another workflow" starts the published version of another workflow of the same
+workspace, and goes on without waiting for it.
+
+- Only a workflow that starts on a schedule or with a web request can be started. The
+  second kind receives the data the step passes on as the body of the request. The other
+  events have data only they can give.
+- Whoever chooses the workflow needs the permission to change it, the same as for testing
+  it. Later runs only check that it is still in the same workspace, not in the trash and
+  published. The history says so when it isn't.
+- **Chain limit.** Runs can start each other in a chain of at most 10
+  (`JADAWEL_AUTOMATION_MAX_CHAIN_LENGTH`), a run started by a person, a schedule or a web
+  request included. Then the next run isn't started and the history says why. This also
+  counts for a workflow that starts because a step of another one, or of itself, added,
+  changed or deleted a row. Before, only the number of runs per hour stopped such a circle.
+  A step that calls the web address of a workflow starts a new chain.
+- The other workflow keeps its own limit of runs. When it ran too often, the step fails and
+  can be tried again. There is no retry condition for a step that succeeded, because that
+  would start the workflow twice.
+- A copy of both workflows starts the copy. A copy of one of them keeps starting the same
+  workflow. An export that is imported without the other workflow has to be set up again.
+- Testing this step really starts the other workflow.

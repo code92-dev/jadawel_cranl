@@ -36,7 +36,6 @@ from jadawel.contrib.automation.nodes.constants import (
     AUTOMATION_WAITING_NODE_MAX_COUNTDOWN_SECONDS,
     AUTOMATION_WAITING_NODE_OVERDUE_SECONDS,
     AUTOMATION_WAITING_NODE_REQUEUE_INTERVAL_SECONDS,
-    ERROR_POLICY_FIELDS,
     AutomationNodeOnFailure,
 )
 from jadawel.contrib.automation.nodes.exceptions import (
@@ -62,6 +61,7 @@ from jadawel.contrib.automation.nodes.types import (
     NodeResumeDropped,
     NodeResumeLater,
 )
+from jadawel.contrib.automation.workflows.chain import chain_depth
 from jadawel.contrib.automation.workflows.constants import WorkflowState
 from jadawel.contrib.automation.workflows.exceptions import (
     AutomationWorkflowDoesNotExist,
@@ -236,11 +236,9 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
         :return: The updated AutomationNode.
         """
 
-        allowed_update_fields = [*self.allowed_update_fields]
-        if node.get_type().has_error_policy:
-            allowed_update_fields += ERROR_POLICY_FIELDS
-
-        allowed_values = extract_allowed(kwargs, allowed_update_fields)
+        allowed_values = extract_allowed(
+            kwargs, self.allowed_update_fields + node.get_type().error_policy_fields
+        )
 
         for key, value in allowed_values.items():
             setattr(node, key, value)
@@ -403,6 +401,12 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
 
             imported_node.get_type().after_import(imported_node, id_mapping)
 
+        from jadawel.contrib.automation.workflows.start import import_started_workflows
+
+        import_started_workflows(
+            workflow, id_mapping, kwargs.get("import_export_config")
+        )
+
         return imported_nodes
 
     def import_node_only(
@@ -553,6 +557,9 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
             can't be evaluated.
         """
 
+        if not node.get_type().supports_retry_condition:
+            return False
+
         condition = JadawelFormulaObject.to_formula(node.retry_condition)
         if not condition["formula"].strip():
             return False
@@ -696,7 +703,8 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
 
         result_data = None
         try:
-            dispatch_result = node_type.dispatch(node, dispatch_context)
+            with chain_depth(workflow_history.chain_depth + 1):
+                dispatch_result = node_type.dispatch(node, dispatch_context)
             if dispatch_result.pending is not None:
                 return self._suspend_node(
                     node_history, dispatch_result.pending, current_iterations

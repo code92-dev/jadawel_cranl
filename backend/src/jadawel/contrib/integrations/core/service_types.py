@@ -35,6 +35,8 @@ from genson import SchemaBuilder
 from loguru import logger
 from requests import exceptions as request_exceptions
 from rest_framework import serializers
+from rest_framework.exceptions import ValidationError as DRFValidationError
+from rest_framework.utils.encoders import JSONEncoder
 
 from advocate.connection import UnacceptableAddressException
 from jadawel.config.celery import app as celery_app
@@ -74,6 +76,7 @@ from jadawel.contrib.integrations.core.models import (
     CoreRouterService,
     CoreRouterServiceEdge,
     CoreSMTPEmailService,
+    CoreStartWorkflowService,
     CoreWaitService,
     HTTPFormData,
     HTTPHeader,
@@ -96,6 +99,7 @@ from jadawel.core.formula.validator import (
     ensure_json_serializable,
     ensure_string,
 )
+from jadawel.core.models import Application
 from jadawel.core.registries import ImportExportConfig
 from jadawel.core.registry import Instance
 from jadawel.core.services.dispatch_context import DispatchContext
@@ -2572,6 +2576,158 @@ class CoreGotoServiceType(CoreServiceType):
 
     def dispatch_transform(self, data: DispatchResult) -> DispatchResult:
         return data
+
+
+class CoreStartWorkflowServiceType(CoreServiceType):
+    """
+    Starts another workflow of the same workspace, and doesn't wait for it.
+    """
+
+    type = "start_workflow"
+    model_class = CoreStartWorkflowService
+    dispatch_types = [DispatchTypes.ACTION]
+
+    allowed_fields = ["workflow_id", "payload"]
+    serializer_field_names = ["workflow_id", "payload"]
+    simple_formula_fields = ["payload"]
+
+    # The run it starts keeps the payload.
+    MAX_PAYLOAD_BYTES = 1024 * 1024
+
+    class SerializedDict(ServiceDict):
+        workflow_id: int
+        payload: str
+
+    @property
+    def serializer_field_overrides(self):
+        from jadawel.core.formula.serializers import FormulaSerializerField
+
+        return {
+            "workflow_id": serializers.IntegerField(
+                help_text=CoreStartWorkflowService._meta.get_field(
+                    "workflow"
+                ).help_text,
+                required=False,
+                allow_null=True,
+            ),
+            "payload": FormulaSerializerField(
+                help_text=CoreStartWorkflowService._meta.get_field("payload").help_text,
+                required=False,
+            ),
+        }
+
+    def check_integration_in_application(
+        self, application: Application, values: Dict[str, Any]
+    ):
+        super().check_integration_in_application(application, values)
+
+        from jadawel.contrib.automation.workflows.models import AutomationWorkflow
+
+        workflow_id = values.get("workflow_id")
+        if (
+            workflow_id is not None
+            and not AutomationWorkflow.objects_and_trash.filter(
+                id=workflow_id, automation__workspace_id=application.workspace_id
+            ).exists()
+        ):
+            raise self._workflow_does_not_exist(workflow_id)
+
+    def _workflow_does_not_exist(self, workflow_id: int) -> DRFValidationError:
+        # The same when it's in another workspace, or when the user can't use it.
+        return DRFValidationError(
+            detail=f"The workflow with ID {workflow_id} does not exist.",
+            code="invalid_workflow",
+        )
+
+    def prepare_values(
+        self,
+        values: Dict[str, Any],
+        user: AbstractUser,
+        instance: Optional[CoreStartWorkflowService] = None,
+    ) -> Dict[str, Any]:
+        from jadawel.contrib.automation.workflows.start import can_start_workflow
+
+        workflow_id = values.get("workflow_id")
+        is_new = instance is None or instance.workflow_id != workflow_id
+        if (
+            workflow_id is not None
+            and is_new
+            and not can_start_workflow(user, workflow_id)
+        ):
+            raise self._workflow_does_not_exist(workflow_id)
+
+        return super().prepare_values(values, user, instance)
+
+    def create_instance_from_serialized(
+        self, serialized_values, id_mapping, *args, **kwargs
+    ):
+        from jadawel.contrib.automation.workflows.start import PENDING_TARGETS
+
+        workflow_id = serialized_values.pop("workflow_id", None)
+        if getattr(kwargs.get("import_export_config"), "is_publishing", False):
+            # The mapping would give the published copy, which is replaced by the next.
+            serialized_values["workflow_id"] = workflow_id
+            workflow_id = None
+
+        service = super().create_instance_from_serialized(
+            serialized_values, id_mapping, *args, **kwargs
+        )
+        if workflow_id is not None:
+            id_mapping.setdefault(PENDING_TARGETS, {})[service.id] = workflow_id
+        return service
+
+    def get_schema_name(self, service: CoreStartWorkflowService) -> str:
+        return f"StartWorkflow{service.id}Schema"
+
+    def generate_schema(
+        self,
+        service: CoreStartWorkflowService,
+        allowed_fields: Optional[List[str]] = None,
+    ) -> Optional[Dict[str, Any]]:
+        properties = {"run_id": {"type": "number", "title": _("Run ID")}}
+        if allowed_fields is not None:
+            properties = {k: v for k, v in properties.items() if k in allowed_fields}
+
+        return {
+            "title": self.get_schema_name(service),
+            "type": "object",
+            "properties": properties,
+        }
+
+    def ensure_payload(self, value: Any) -> Any:
+        """Makes sure the payload can be stored with the run it starts."""
+
+        serialized = json.dumps(value, cls=JSONEncoder, ensure_ascii=False)
+        if len(serialized.encode()) > self.MAX_PAYLOAD_BYTES:
+            raise ValidationError(
+                f"The data can't be larger than {self.MAX_PAYLOAD_BYTES} bytes."
+            )
+        return json.loads(serialized)
+
+    def formulas_to_resolve(
+        self, service: CoreStartWorkflowService
+    ) -> list[FormulaToResolve]:
+        return [
+            FormulaToResolve(
+                "payload", service.payload, self.ensure_payload, 'property "payload"'
+            )
+        ]
+
+    def dispatch_data(
+        self,
+        service: CoreStartWorkflowService,
+        resolved_values: Dict[str, Any],
+        dispatch_context: DispatchContext,
+    ) -> Dict[str, Any]:
+        from jadawel.contrib.automation.workflows.start import start_other_workflow
+
+        history = start_other_workflow(
+            dispatch_context.workflow, service.workflow_id, resolved_values["payload"]
+        )
+        return {"run_id": history.id}
+
+    def dispatch_transform(self, data: Dict[str, Any]) -> DispatchResult:
+        return DispatchResult(data=data)
 
 
 class CoreWaitServiceType(CoreServiceType):

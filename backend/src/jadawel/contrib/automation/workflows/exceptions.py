@@ -40,6 +40,10 @@ class AutomationWorkflowRateLimited(AutomationWorkflowBeforeRunError):
     pass
 
 
+class AutomationWorkflowChainTooLong(AutomationWorkflowBeforeRunError):
+    """When too many runs, one started by the other, come before this one."""
+
+
 class AutomationWorkflowTooManyErrors(AutomationWorkflowBeforeRunError):
     """When the workflow has too many consecutive errors."""
 

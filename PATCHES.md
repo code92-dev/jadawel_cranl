@@ -2279,6 +2279,19 @@ Not ported: designed here, additive except for these hooks.
 | `web-frontend/modules/integrations/{plugin.js,core/serviceTypes.js,locales/{en,ar}.json}`, `web-frontend/modules/automation/{plugin,nodeTypes}.js`, `components/form/GotoNodeForm.vue`, `components/workflow/sidePanels/NodeHistory.vue`, `locales/{en,ar}.json` | The step in the editor and in the history | Same |
 | `web-frontend/modules/automation/components/{AutomationHeader,form/SimulateDispatchNodeForm,workflow/WorkflowNodeContent}.vue` | `isInError` and `getErrorMessage` also get the node and its workflow | Whether the chosen step still comes before this one |
 
+#### Start another workflow
+
+Not ported: designed here.
+
+| file | change | reason |
+| ---- | ------ | ------ |
+| `backend/src/jadawel/contrib/integrations/{apps.py,core/models.py,core/service_types.py}`, migration `integrations/0035_start_workflow_service` | The `start_workflow` service; the user who chooses the workflow must be allowed to change it, and it must be in the same workspace | The step itself |
+| `backend/src/jadawel/contrib/automation/{apps.py,workflows/start.py,nodes/models.py,nodes/node_types.py}`, migration `automation/0037_start_workflow_node` | The `start_workflow` node; starts the published workflow, or says why it can't | Same |
+| `backend/src/jadawel/contrib/automation/workflows/{chain,exceptions,handler}.py`, `history/{models,handler}.py`, `nodes/handler.py`, `contrib/integrations/local_jadawel/service_types.py` | `chain_depth` of a run; a run that is started by a step, or by a row a step changed, is one deeper; too deep a run isn't started | Workflows that start each other in a circle stop |
+| `backend/src/jadawel/contrib/automation/nodes/{handler,registries,node_types}.py` | `supports_retry_condition` and `error_policy_fields` of a node type; `import_nodes` sets which workflow is started | A step that succeeded isn't done twice; copies start the right workflow |
+| `backend/src/jadawel/config/settings/base.py`, `docker-compose.yml`, `docker-compose.no-caddy.yml`, `web-frontend/env-remap.mjs`, `web-frontend/modules/core/module.js` | `JADAWEL_AUTOMATION_MAX_CHAIN_LENGTH` | The limit |
+| `web-frontend/modules/integrations/{plugin.js,core/serviceTypes.js,locales/{en,ar}.json}`, `web-frontend/modules/automation/{plugin,nodeTypes}.js`, `components/form/{StartWorkflowNodeForm,NodeErrorHandlingForm}.vue`, `locales/{en,ar}.json` | The step in the editor | Same |
+
 #### Fixes after the review of retry and wait
 
 | file | change | reason |

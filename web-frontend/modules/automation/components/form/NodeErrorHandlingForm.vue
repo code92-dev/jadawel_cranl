@@ -40,6 +40,7 @@
         />
       </FormGroup>
       <FormGroup
+        v-if="supportsCondition"
         :label="$t('nodeErrorHandlingForm.conditionLabel')"
         :helper-text="$t('nodeErrorHandlingForm.conditionHelp')"
         small-label
@@ -92,7 +93,11 @@ const props = defineProps({
 
 const emit = defineEmits(['values-changed'])
 
-const { $i18n } = useNuxtApp()
+const { $i18n, $registry } = useNuxtApp()
+
+const supportsCondition = computed(
+  () => $registry.get('node', props.node.type).supportsRetryCondition
+)
 
 // Unlike the other formulas of the node, the retry condition can read its result.
 provide('dataProvidersAllowed', DATA_PROVIDERS_ALLOWED_RETRY_CONDITION)

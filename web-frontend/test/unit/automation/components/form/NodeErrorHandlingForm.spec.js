@@ -20,6 +20,7 @@ describe('NodeErrorHandlingForm', () => {
       props: {
         node: {
           id: 1,
+          type: 'http_request',
           on_failure: 'stop',
           max_retries: 2,
           retry_condition: { formula: '', mode: 'simple', version: '0.1' },
@@ -41,6 +42,14 @@ describe('NodeErrorHandlingForm', () => {
 
     expect(emitted(wrapper)).toEqual([{ on_failure: 'retry' }])
     expect(wrapper.find('input').element.value).toBe('2')
+  })
+
+  test('a step that must not be repeated has no condition', async () => {
+    const conditions = async (type) =>
+      (await mountForm({ type, on_failure: 'retry' })).findAll('.formula-stub')
+
+    expect(await conditions('http_request')).toHaveLength(1)
+    expect(await conditions('start_workflow')).toHaveLength(0)
   })
 
   test('a number of retries outside the limits is not saved', async () => {

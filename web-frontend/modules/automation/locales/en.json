@@ -154,7 +154,17 @@
     "slackWriteMessageLabel": "Send a message to #{channel}",
     "waitLabel": "Wait",
     "gotoLabel": "Go back to a step",
-    "gotoDestinationInvalid": "The step to go back to was deleted, or it no longer comes before this one."
+    "gotoDestinationInvalid": "The step to go back to was deleted, or it no longer comes before this one.",
+    "startWorkflowLabel": "Start another workflow",
+    "startWorkflowNotFound": "The workflow to start was deleted, or you can't see it."
+  },
+  "startWorkflowNodeForm": {
+    "workflowLabel": "Workflow to start",
+    "workflowHelper": "This workflow doesn't wait for it. Workflows can start each other in a chain of {max} runs at most.",
+    "notStartable": "Only a workflow that starts on a schedule or with a web request can be started by another one.",
+    "notPublished": "This workflow is not published, or it is paused. This step fails until that changes.",
+    "payloadLabel": "Data to pass on",
+    "payloadHelper": "The other workflow receives it as the body of a web request. Use JSON to pass on several values."
   },
   "gotoNodeForm": {
     "destinationLabel": "Step to go back to",

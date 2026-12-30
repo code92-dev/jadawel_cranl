@@ -320,7 +320,10 @@
     "errorWaitSecondsMissing": "عدد الثواني مفقود.",
     "coreGoto": "الرجوع إلى خطوة",
     "coreGotoDescription": "يرجع إلى خطوة سابقة ويتابع منها.",
-    "errorGotoDestinationMissing": "اختر الخطوة المطلوب الرجوع إليها."
+    "errorGotoDestinationMissing": "اختر الخطوة المطلوب الرجوع إليها.",
+    "coreStartWorkflow": "بدء سير عمل آخر",
+    "coreStartWorkflowDescription": "يبدأ سير عمل آخر في مساحة العمل هذه.",
+    "errorStartWorkflowMissing": "اختر سير العمل المطلوب بدؤه."
   },
   "integrationsCommon": {
     "singleRow": "صف واحد",

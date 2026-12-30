@@ -24,6 +24,7 @@ from django.utils.translation import gettext as _
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
+from jadawel.contrib.automation.workflows.chain import chain_depth, get_chain_depth
 from jadawel.contrib.database.api.fields.serializers import FieldSerializer
 from jadawel.contrib.database.api.rows.serializers import (
     RowSerializer,
@@ -2435,7 +2436,14 @@ class LocalJadawelRowsSignalServiceType(
         )
 
     def _signal_receiver(self, *args, **kwargs):
-        transaction.on_commit(lambda: self._handle_signal(*args, **kwargs))
+        # Only known now, when a step of an automation changed the rows.
+        depth = get_chain_depth()
+
+        def handle_signal():
+            with chain_depth(depth):
+                self._handle_signal(*args, **kwargs)
+
+        transaction.on_commit(handle_signal)
 
     def import_context_path(
         self, path: List[str], id_mapping: Dict[int, int], **kwargs

@@ -28,6 +28,7 @@ class AutomationConfig(AppConfig):
             CoreResponseNodeType,
             CoreRouterActionNodeType,
             CoreSMTPEmailNodeType,
+            CoreStartWorkflowNodeType,
             CoreWaitNodeType,
             LocalJadawelAggregateRowsNodeType,
             LocalJadawelCreateRowNodeType,
@@ -190,6 +191,7 @@ class AutomationConfig(AppConfig):
         automation_node_type_registry.register(CoreResponseNodeType())
         automation_node_type_registry.register(CoreWaitNodeType())
         automation_node_type_registry.register(CoreGotoNodeType())
+        automation_node_type_registry.register(CoreStartWorkflowNodeType())
         automation_node_type_registry.register(LocalJadawelRowsCreatedNodeTriggerType())
         automation_node_type_registry.register(LocalJadawelRowsUpdatedNodeTriggerType())
         automation_node_type_registry.register(LocalJadawelRowsDeletedNodeTriggerType())

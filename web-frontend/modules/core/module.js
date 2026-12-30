@@ -75,6 +75,7 @@ export default defineNuxtModule({
         automationWorkflowResponseTimeoutMaxSeconds: 20,
         automationWaitMaxSeconds: 21600,
         automationMaxJumpsPerRun: 200,
+        automationMaxChainLength: 10,
         jadawelFormulaRangeMaxItems: 10000,
         extraPublicWebFrontendHostnames: [],
         jadawelBuilderDomains: [],
