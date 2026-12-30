@@ -14,12 +14,14 @@ from jadawel.contrib.builder.data_sources.trash_types import (
 from jadawel.contrib.builder.data_sources.types import DataSourceForUpdate
 from jadawel.contrib.builder.pages.handler import PageHandler
 from jadawel.contrib.builder.pages.models import Page
+from jadawel.core.action.exceptions import ValuesChangedSinceAction
 from jadawel.core.action.models import Action
 from jadawel.core.action.registries import (
     ActionScopeStr,
     ActionTypeDescription,
     UndoableActionType,
 )
+from jadawel.core.services.models import Service
 from jadawel.core.services.registries import ServiceType, service_type_registry
 from jadawel.core.services.undo import ServiceUndoHandler
 from jadawel.core.trash.handler import TrashHandler
@@ -162,11 +164,15 @@ class UpdateDataSourceActionType(DataSourceActionType):
 
     @classmethod
     def undo(cls, user: AbstractUser, params: Params, action_to_undo: Action):
-        cls._replay(user, params.data_source_id, params.original_values)
+        cls._replay(
+            user, params.data_source_id, params.original_values, params.new_values
+        )
 
     @classmethod
     def redo(cls, user: AbstractUser, params: Params, action_to_redo: Action):
-        cls._replay(user, params.data_source_id, params.new_values)
+        cls._replay(
+            user, params.data_source_id, params.new_values, params.original_values
+        )
 
     @classmethod
     def _export(cls, data_source: DataSource) -> Dict[str, Any]:
@@ -184,6 +190,10 @@ class UpdateDataSourceActionType(DataSourceActionType):
         undo_handler = ServiceUndoHandler()
         original, new = undo_handler.get_changed_values(before, after)
 
+        if "page_id" in new:
+            # The number can be the same on both pages, but still belongs to the move.
+            original["order"], new["order"] = before["order"], after["order"]
+
         if "service_type" not in new and "service" in new:
             original["service"], new["service"] = undo_handler.get_changed_values(
                 before["service"], after["service"]
@@ -198,11 +208,18 @@ class UpdateDataSourceActionType(DataSourceActionType):
         return original, new
 
     @classmethod
-    def _replay(cls, user: AbstractUser, data_source_id: int, values: Dict[str, Any]):
+    def _replay(
+        cls,
+        user: AbstractUser,
+        data_source_id: int,
+        values: Dict[str, Any],
+        expected: Dict[str, Any],
+    ):
         handler = DataSourceHandler()
         data_source = handler.get_data_source_for_update(data_source_id)
         service = data_source.service.specific if data_source.service_id else None
         current_type = service.get_type() if service else None
+        cls._check_service_unchanged(service, expected)
 
         kwargs = {}
         page = data_source.page
@@ -238,9 +255,29 @@ class UpdateDataSourceActionType(DataSourceActionType):
             data_source.service, relations
         )
         if "page_id" in values:
-            data_source.order = values["order"]
-            data_source.save(update_fields=["order"])
-            data_source.refresh_from_db(fields=["order"])
+            cls._put_back_order(user, data_source, values["order"])
+
+    @classmethod
+    def _check_service_unchanged(
+        cls, service: Optional[Service], expected: Dict[str, Any]
+    ):
+        type_name = service.get_type().type if service else None
+        if "service_type" in expected and expected["service_type"] != type_name:
+            raise ValuesChangedSinceAction()
+        ServiceUndoHandler().check_relations_unchanged(service, expected.get("service"))
+
+    @classmethod
+    def _put_back_order(cls, user: AbstractUser, data_source: DataSource, order: str):
+        # The trashed ones count, so that they can be restored at their own place.
+        others = DataSource.objects_and_trash.filter(page_id=data_source.page_id)
+        taken_by = others.exclude(id=data_source.id).filter(order=order).first()
+        if taken_by:
+            DataSourceService().move_data_source(user, data_source, before=taken_by)
+            return
+
+        data_source.order = order
+        data_source.save(update_fields=["order"])
+        data_source.refresh_from_db(fields=["order"])
 
     @classmethod
     def _get_free_name(cls, data_source: DataSource, page: Page, name: str) -> str:

@@ -746,6 +746,10 @@ class ElementHandler:
         :param element_duplicated: The duplicated reference of the original element
         """
 
+        from jadawel.contrib.builder.workflow_actions.handler import (
+            BuilderWorkflowActionHandler,
+        )
+
         workflow_actions_duplicated = []
 
         for workflow_action in self.get_element_workflow_actions(element):
@@ -755,6 +759,11 @@ class ElementHandler:
             workflow_action_serialized = workflow_action_type.export_serialized(
                 workflow_action
             )
+            if not BuilderWorkflowActionHandler().can_import_workflow_action(
+                workflow_action_serialized, id_mapping
+            ):
+                continue
+
             workflow_action_duplicated = workflow_action_type.import_serialized(
                 element.page, workflow_action_serialized, id_mapping
             )

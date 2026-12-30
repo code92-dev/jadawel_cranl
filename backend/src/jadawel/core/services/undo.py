@@ -5,6 +5,7 @@ from django.core.exceptions import FieldDoesNotExist
 from django.db.models import ForeignKey
 
 from arabase.sealing import Sealer
+from jadawel.core.action.exceptions import ValuesChangedSinceAction
 from jadawel.core.encoders import JSONEncoderSupportingDataClasses
 from jadawel.core.services.handler import ServiceHandler
 from jadawel.core.services.models import Service
@@ -107,6 +108,50 @@ class ServiceUndoHandler:
             else:
                 mapped[name] = change(mapped[name])
         return mapped
+
+    def check_relations_unchanged(self, service: Optional[Service], expected):
+        """
+        The rows of a relation are put back all at once. So that can't be done if
+        somebody else changed them after the action, which would undo their work too.
+
+        :param service: The service as it is now.
+        :param expected: The sealed values the action left behind.
+        :raises ValuesChangedSinceAction: If the current rows are different.
+        """
+
+        if service is None:
+            return
+
+        service = ServiceHandler().get_service(service.id).specific
+        service_type = service.get_type()
+        names = [n for n in service_type.get_undo_relations() if n in (expected or {})]
+        if not names:
+            return
+
+        # Rows that disappeared together with their field are not a change.
+        expected_rows, current_rows = [
+            service_type.prepare_undo_relations(
+                service, {name: values[name] or [] for name in names}
+            )
+            for values in (expected, self.export_values(service))
+        ]
+        if not self._matches(expected_rows, current_rows):
+            raise ValuesChangedSinceAction()
+
+    def _matches(self, expected: Any, current: Any) -> bool:
+        if isinstance(expected, dict) and SEALED_KEY in expected:
+            unsealed = _sealer.unseal(expected[SEALED_KEY])
+            # There is nothing to compare with if it can't be read anymore.
+            return unsealed is None or json.loads(unsealed) == current
+        if isinstance(expected, dict) and isinstance(current, dict):
+            return expected.keys() == current.keys() and all(
+                self._matches(expected[key], current[key]) for key in expected
+            )
+        if isinstance(expected, list) and isinstance(current, list):
+            return len(expected) == len(current) and all(
+                map(self._matches, expected, current)
+            )
+        return expected == current
 
     def split_relations(
         self, service_type: ServiceType, values: Dict[str, Any]

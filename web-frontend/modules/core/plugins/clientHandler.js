@@ -86,6 +86,10 @@ export class ClientErrorMap {
         $i18n.t('clientHandler.cannotRestoreParentBeforeChildTitle'),
         $i18n.t('clientHandler.cannotRestoreParentBeforeChildDescription')
       ),
+      ERROR_TRASH_ITEM_DISALLOWED: new ResponseErrorMessage(
+        $i18n.t('clientHandler.trashItemRestorationDisallowedTitle'),
+        $i18n.t('clientHandler.trashItemRestorationDisallowedDescription')
+      ),
       ERROR_CANT_RESTORE_AS_RELATED_TABLE_TRASHED: new ResponseErrorMessage(
         $i18n.t('clientHandler.cannotRestoreAsRelatedTableTrashedTitle'),
         $i18n.t('clientHandler.cannotRestoreAsRelatedTableTrashedDescription')

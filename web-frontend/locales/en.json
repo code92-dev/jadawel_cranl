@@ -435,6 +435,8 @@
     "maxFieldCountExceededDescription": "The action couldn't be completed because the field count exceeds the limit",
     "cannotRestoreParentBeforeChildTitle": "Please restore the parent first.",
     "cannotRestoreParentBeforeChildDescription": "You cannot restore this item because it depends on a deleted item. Please restore the parent item first.",
+    "trashItemRestorationDisallowedTitle": "This item can't be restored.",
+    "trashItemRestorationDisallowedDescription": "Something it needs has been removed since, like the column or menu item that starts a workflow action.",
     "cannotRestoreAsRelatedTableTrashedTitle": "Please restore the related tables first.",
     "cannotRestoreAsRelatedTableTrashedDescription": "You cannot restore this field because it depends on other tables which are still trashed. Please restore the other related tables first.",
     "workspaceUserIsLastAdminTitle": "Can't leave the workspace",

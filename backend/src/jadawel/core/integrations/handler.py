@@ -257,6 +257,26 @@ class IntegrationHandler:
             cache=cache,
         )
 
+    def get_imported_integration_id(
+        self, integration_id: Optional[int], id_mapping: Dict
+    ) -> Optional[int]:
+        """
+        Returns the new id of an integration, or None if it isn't part of the import.
+        An integration in the trash is not exported.
+        """
+
+        if not integration_id:
+            return None
+
+        try:
+            # Not `get`: duplicating uses a mapping that creates its values on access.
+            integration_mapping = id_mapping["integrations"]
+        except KeyError:
+            # Nothing is mapped if every integration of the application is trashed.
+            return None
+
+        return integration_mapping.get(integration_id)
+
     def get_imported_integration(
         self, integration_id: Optional[int], id_mapping: Dict
     ) -> Optional[Integration]:
@@ -272,18 +292,8 @@ class IntegrationHandler:
             of the import.
         """
 
-        if not integration_id:
-            return None
-
-        try:
-            # Not `get`: duplicating uses a mapping that creates its values on access.
-            integration_mapping = id_mapping["integrations"]
-        except KeyError:
-            # Nothing is mapped if every integration of the application is trashed.
-            return None
-
         return Integration.objects.filter(
-            id=integration_mapping.get(integration_id)
+            id=self.get_imported_integration_id(integration_id, id_mapping)
         ).first()
 
     def import_integration(

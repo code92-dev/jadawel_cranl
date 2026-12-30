@@ -104,9 +104,21 @@ class UpdatePageActionType(UndoableActionType):
     @classmethod
     def do(cls, user: AbstractUser, page: Page, **kwargs) -> Page:
         # Captured before the update is applied so it can be reverted.
-        original_values, new_values = extract_undo_redo_values(page, kwargs)
+        original_values, _values = extract_undo_redo_values(page, kwargs)
 
-        PageService().update_page(user, page, **kwargs)
+        page = PageService().update_page(user, page, **kwargs)
+
+        # The form always sends every value. Undoing those that stayed the same would
+        # overwrite what a colleague changed since.
+        new_values = {
+            key: getattr(page, key)
+            for key, original in original_values.items()
+            # A page without parameters has an empty dict, and the form sends a list.
+            if getattr(page, key) != original and (getattr(page, key) or original)
+        }
+        if not new_values:
+            return page
+        original_values = {key: original_values[key] for key in new_values}
 
         builder = page.builder
         cls.register_action(

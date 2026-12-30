@@ -1057,6 +1057,17 @@ class PageHandler:
             ]
 
         for serialized_workflow_action in serialized_workflow_actions:
+            if not BuilderWorkflowActionHandler().can_import_workflow_action(
+                serialized_workflow_action, id_mapping
+            ):
+                logger.warning(
+                    "Skipping workflow action {} because the column or menu item that "
+                    "starts it is gone.",
+                    serialized_workflow_action["id"],
+                )
+                progress.increment(state=IMPORT_SERIALIZED_IMPORTING)
+                continue
+
             BuilderWorkflowActionHandler().import_workflow_action(
                 page,
                 serialized_workflow_action,

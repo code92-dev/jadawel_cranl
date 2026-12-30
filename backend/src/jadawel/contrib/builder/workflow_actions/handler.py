@@ -102,6 +102,22 @@ class BuilderWorkflowActionHandler(WorkflowActionHandler):
             workflow_action, import_export_config=import_export_config, **kwargs
         )
 
+    def can_import_workflow_action(
+        self,
+        serialized_workflow_action: Dict,
+        id_mapping: Dict[str, Dict[int, int]],
+    ) -> bool:
+        """
+        An action whose column or menu item is gone can't be started by anything
+        anymore, and can't be imported either.
+
+        :param serialized_workflow_action: The serialized version of the action.
+        :param id_mapping: The mapping, after the import of the elements.
+        """
+
+        uid = BuilderWorkflowAction.get_event_uid(serialized_workflow_action["event"])
+        return uid is None or uid in id_mapping.get("builder_element_event_uids", {})
+
     def import_workflow_action(
         self,
         page: Page,

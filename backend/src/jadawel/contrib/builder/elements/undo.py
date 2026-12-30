@@ -16,6 +16,7 @@ from jadawel.contrib.builder.elements.signals import elements_moved
 from jadawel.contrib.builder.pages.handler import PageHandler
 from jadawel.contrib.builder.pages.models import Page
 from jadawel.contrib.builder.workflow_actions.models import BuilderWorkflowAction
+from jadawel.core.action.exceptions import ValuesChangedSinceAction
 from jadawel.core.encoders import JSONEncoderSupportingDataClasses
 from jadawel.core.user_files.models import UserFile
 
@@ -72,6 +73,39 @@ class ElementUndoHandler:
         return {key: before[key] for key in changed}, {
             key: after[key] for key in changed
         }
+
+    def check_lists_unchanged(self, element: Element, expected: Dict[str, Any]):
+        """
+        Lists like the columns of a table are put back as a whole. So that can't be done
+        if somebody else changed them after the action, which would undo their work too.
+
+        :param element: The element as it is now.
+        :param expected: The values the action left behind.
+        :raises ValuesChangedSinceAction: If a list is different now.
+        """
+
+        names = [
+            name
+            for name in element.get_type().export_undo_values(element)
+            if name in expected
+        ]
+        if not names:
+            return
+
+        current = self.export_values(element)
+        # Links that went away together with their page are not a change.
+        builder = element.page.builder
+        expected, current = [
+            PageHandler().without_links_to_missing_pages(
+                builder, {name: values[name] for name in names}
+            )
+            for values in (expected, current)
+        ]
+        if "pages" in expected:
+            page_ids = set(builder.page_set.values_list("id", flat=True))
+            expected["pages"] = [id for id in expected["pages"] if id in page_ids]
+        if expected != current:
+            raise ValuesChangedSinceAction()
 
     def prepare_values(self, element: Element, values: Dict[str, Any]) -> Dict:
         """

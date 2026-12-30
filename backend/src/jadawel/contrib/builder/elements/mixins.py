@@ -714,6 +714,12 @@ class CollectionElementWithFieldsTypeMixin(CollectionElementTypeMixin):
 
         super().after_update(instance, values, changes)
 
+    def get_event_uids(self, instance: CollectionElementSubClass) -> List[str]:
+        return [
+            *super().get_event_uids(instance),
+            *(str(uid) for uid in instance.fields.values_list("uid", flat=True)),
+        ]
+
     def export_undo_values(self, instance: CollectionElementSubClass) -> Dict[str, Any]:
         return {
             **super().export_undo_values(instance),
