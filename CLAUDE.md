@@ -8,15 +8,13 @@ on deploy and fork scope, both covered below.
 
 ## Remotes and branches
 
-Two remotes point to two different repos — the wrong one silently diverges work
-with no path back:
+There is one repository: `origin` (`code92-dev/jadawel_cranl`). Development and
+deployment both happen here. Work on a branch; `main` is the deployed branch, so
+every push to it restarts production (see below).
 
-- `origin` (`Azizahmed/Jadawel`) — the real dev repo. All feature commits belong
-  here.
-- `cranl` (`Azizahmed/jadawel_cranl`) — the deploy mirror, carrying an extra root
-  `Dockerfile` and publish workflow. Never commit feature work directly to it;
-  fast-forward its `main` from the `origin` branch being released, then publish
-  an image.
+`Azizahmed/Jadawel` is the old development repo. Its `main` stopped on 2026-07-31
+and is far behind: do not commit there or mirror from it. `Azizahmed/jadawel_cranl`
+is this repository's former name, and GitHub redirects it here.
 
 ## Deploying
 
@@ -62,7 +60,7 @@ of the deployed app image; they need separate hosting to go live.
 
 ### Issue tracker
 
-Issues and specs are tracked in GitHub Issues for `Azizahmed/jadawel_cranl`. See `docs/agents/issue-tracker.md`.
+Issues and specs are tracked in GitHub Issues for `code92-dev/jadawel_cranl`. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
