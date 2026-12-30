@@ -609,6 +609,12 @@ class DeleteRowsActionType(UndoableActionType):
             trashed_rows_entry.rows, [f["field"] for f in fields]
         )
         rows_values = [get_row_values(row, fields) for row in trashed_rows_entry.rows]
+        from arabase.mcp.protection.audit import is_content_blind_mcp_mutation
+
+        if is_content_blind_mcp_mutation():
+            # Undo restores the rows from the trash and doesn't need their values.
+            fields_metadata = {row_id: {} for row_id in fields_metadata}
+            rows_values = [{"id": row["id"]} for row in rows_values]
         params = cls.Params(
             table.id,
             table.name,

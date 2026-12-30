@@ -34,6 +34,28 @@ def mcp_undo_session_id(endpoint: MCPEndpoint) -> str:
     return f"mcp-{endpoint.id}"
 
 
+def mcp_kept_session_id(endpoint: MCPEndpoint) -> str:
+    """Changes that ``undo`` skipped: the assistant leaves them, the person needn't."""
+
+    return f"{mcp_undo_session_id(endpoint)}-kept"
+
+
+def mcp_person_session_id(endpoint: MCPEndpoint) -> str:
+    """Changes that the person undid in Jadawel, which only they may redo."""
+
+    return f"{mcp_undo_session_id(endpoint)}-person"
+
+
+def mcp_session_ids(endpoint: MCPEndpoint) -> tuple[str, ...]:
+    """Every session that holds changes made through the endpoint."""
+
+    return (
+        mcp_undo_session_id(endpoint),
+        mcp_kept_session_id(endpoint),
+        mcp_person_session_id(endpoint),
+    )
+
+
 @contextmanager
 def mcp_undo_session(endpoint: MCPEndpoint, action_group: str) -> Iterator[None]:
     """

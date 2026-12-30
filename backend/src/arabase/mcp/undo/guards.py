@@ -15,10 +15,13 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from django.db.models import Q
+from django.db import OperationalError, connection
+from django.db.models import Q, QuerySet
 
+from arabase.mcp.protection.models import MCPProtectionMutationAudit
 from arabase.mcp.protection.policy_state import MCPProtectionPolicyState
 from arabase.mcp.undo.exceptions import UndoRefusal, UndoRefused
+from arabase.mcp.undo.session import mcp_session_ids
 from arabase.views.models import HtmlPageView
 from jadawel.contrib.database.api.views.utils import get_additional_hidden_field_ids
 from jadawel.contrib.database.fields.models import Field
@@ -32,6 +35,18 @@ from jadawel.core.action.models import Action
 from jadawel.core.encoders import JSONEncoderSupportingDataClasses
 from jadawel.core.mcp.models import MCPEndpoint
 from jadawel.core.models import Application
+from jadawel.core.psycopg import sql
+
+_LOCK_TIMEOUT = "5s"
+
+# The changes that write to rows that were there already.
+_ROW_WRITES = (
+    "update_row",
+    "update_rows",
+    "import_rows",
+    "edit_form_row",
+    "sync_data_sync_table",
+)
 
 
 @dataclass(frozen=True)
@@ -145,34 +160,129 @@ def _check_create_rows(replay: Replay) -> None:
 
 
 def _check_delete_rows(replay: Replay) -> None:
-    if replay.redo:
-        _check_rows_unchanged(replay, replay.params["rows_values"], whole_rows=True)
+    table = replay.get_table()
+    if not replay.redo:
+        return
+    rows = replay.params["rows_values"]
+    if any(row.keys() == {"id"} for row in rows):
+        # The values were left out, because the table has protected fields.
+        replay.refuse_if(
+            _rows_changed_since(replay, table, replay.params["row_ids"]),
+            UndoRefusal.CHANGED_SINCE,
+        )
     else:
-        replay.get_table()
+        _check_rows_unchanged(replay, rows, whole_rows=True)
 
 
-def _rows_changed_since(replay: Replay, model):
+def _lock_rows(model) -> None:
     """
-    Rows that somebody changed after the action. Undoing the assistant's own later
-    changes touched rows as well, and those don't count.
+    Lets nobody write to the table until the replay is done. Without it a cell could
+    change after it was compared and before the column or table it is in goes away.
     """
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            sql.SQL("SET LOCAL lock_timeout = {}").format(sql.Literal(_LOCK_TIMEOUT))
+        )
+        try:
+            cursor.execute(
+                sql.SQL("LOCK TABLE {} IN SHARE ROW EXCLUSIVE MODE").format(
+                    sql.Identifier(model._meta.db_table)
+                )
+            )
+        except OperationalError as exc:
+            raise UndoRefused(UndoRefusal.BUSY) from exc
+        cursor.execute("SET LOCAL lock_timeout TO DEFAULT")
+
+
+def _own_actions_that_cancel_out(replay: Replay) -> QuerySet[Action]:
+    """
+    The endpoint's other changes that ended up as they were when this one was made or
+    undone: later ones that were undone since, or earlier ones that were redone since.
+    They touched the same data, but left nothing newer in it.
+    """
+
+    own = Action.objects.filter(
+        user_id=replay.endpoint.user_id, session__in=mcp_session_ids(replay.endpoint)
+    )
+    if replay.redo:
+        return own.filter(
+            created_on__lt=replay.action.created_on, undone_at__isnull=True
+        )
+    return own.filter(created_on__gt=replay.action.created_on, undone_at__isnull=False)
+
+
+def _rows_changed_since(
+    replay: Replay, table: Table, row_ids: list[int] | None = None
+) -> bool:
+    """
+    Whether a row was changed after the action. Undoing the assistant's own later
+    changes touches rows as well, and that alone doesn't count. It does hide when
+    anybody else changed the row, so those changes are looked up too.
+
+    :param row_ids: The rows that matter, by default all of them.
+    """
+
+    model = table.get_model()
+    _lock_rows(model)
+    rows = model.objects.all()
+    if row_ids is not None:
+        rows = rows.filter(id__in=row_ids)
+    since = replay.action.updated_on
+    cancelled = _own_actions_that_cancel_out(replay)
 
     own = {}
-    for action in Action.objects.filter(
-        user_id=replay.endpoint.user_id,
-        session=replay.action.session,
-        created_on__gt=replay.action.created_on,
-        undone_at__isnull=False,
-        type="update_rows",
-        params__table_id=replay.params["table_id"],
-    ):
-        for row_id in action.params["row_ids"]:
-            own[row_id] = max(own.get(row_id, action.updated_on), action.updated_on)
-
-    changed = model.objects.filter(updated_on__gt=replay.action.updated_on)
-    return any(
+    for own_row_ids, updated_on in cancelled.filter(
+        type="update_rows", params__table_id=table.id, updated_on__gt=since
+    ).values_list("params__row_ids", "updated_on"):
+        for row_id in own_row_ids:
+            own[row_id] = max(own.get(row_id, updated_on), updated_on)
+    if any(
         row_id not in own or updated_on > own[row_id]
-        for row_id, updated_on in changed.values_list("id", "updated_on").iterator()
+        for row_id, updated_on in rows.filter(updated_on__gt=since)
+        .values_list("id", "updated_on")
+        .iterator()
+    ):
+        return True
+
+    # Actions are cleaned up by their last change, and this one is older than those.
+    others = (
+        Action.objects.filter(
+            type__in=_ROW_WRITES, params__table_id=table.id, updated_on__gt=since
+        )
+        .exclude(id=replay.action.id)
+        .exclude(id__in=cancelled.values("id"))
+        .values_list("params__row_ids", "params__row_id")
+    )
+    for changed_row_ids, changed_row_id in others:
+        if changed_row_ids is None and changed_row_id is None:
+            return True
+        if rows.filter(id__in=changed_row_ids or [changed_row_id]).exists():
+            return True
+    # An assistant's writes to a protected table leave no action, only this.
+    return MCPProtectionMutationAudit.objects.filter(
+        tool_type="update_rows", table_id=table.id, created_on__gt=since
+    ).exists()
+
+
+def _field_changed_since(replay: Replay) -> bool:
+    """
+    Whether another change of the field came after this one and is still in effect. The
+    action of an undo is the one that was undone, so for everybody else its latest
+    change counts and not when it was first made.
+    """
+
+    changes = Action.objects.filter(
+        type="update_field", params__field_id=replay.params["field_id"]
+    ).exclude(id=replay.action.id)
+    own = Q(
+        user_id=replay.endpoint.user_id, session__in=mcp_session_ids(replay.endpoint)
+    )
+    return (
+        changes.filter(updated_on__gt=replay.action.updated_on).exclude(own).exists()
+        or changes.filter(
+            own, created_on__gt=replay.action.created_on, undone_at__isnull=True
+        ).exists()
     )
 
 
@@ -188,7 +298,9 @@ def _check_create_field(replay: Replay) -> None:
     if replay.redo:
         return
 
+    replay.refuse_if(_field_changed_since(replay), UndoRefusal.CHANGED_SINCE)
     model = table.get_model()
+    _lock_rows(model)
     field_object = model._field_objects.get(replay.params["field_id"])
     replay.refuse_if(field_object is None, UndoRefusal.MISSING)
     if field_object["type"].read_only:
@@ -203,8 +315,13 @@ def _check_create_field(replay: Replay) -> None:
 
 
 def _check_delete_field(replay: Replay) -> None:
-    replay.get_table()
+    table = replay.get_table()
     _check_field_not_protected(replay)
+    if replay.redo:
+        replay.refuse_if(
+            _field_changed_since(replay) or _rows_changed_since(replay, table),
+            UndoRefusal.CHANGED_SINCE,
+        )
 
 
 def _check_update_field(replay: Replay) -> None:
@@ -221,22 +338,11 @@ def _check_update_field(replay: Replay) -> None:
         field.id in get_additional_hidden_field_ids(replay.endpoint.user, table),
         UndoRefusal.NO_PERMISSION,
     )
-    # The action doesn't keep the new properties, so ask whether anybody else
-    # changed the field. Their action is newer than this one, so it is still there.
-    changed_by_others = (
-        Action.objects.filter(
-            type="update_field",
-            params__field_id=field.id,
-            created_on__gt=replay.action.updated_on,
-        )
-        .exclude(session=replay.action.session)
-        .exists()
-    )
-    replay.refuse_if(changed_by_others, UndoRefusal.CHANGED_SINCE)
+    # The action doesn't keep the new properties, so they can't be compared.
+    replay.refuse_if(_field_changed_since(replay), UndoRefusal.CHANGED_SINCE)
     # The replay puts a backup of the whole column back.
     replay.refuse_if(
-        params["backup_data"] is not None
-        and _rows_changed_since(replay, table.get_model()),
+        params["backup_data"] is not None and _rows_changed_since(replay, table),
         UndoRefusal.CHANGED_SINCE,
     )
 
@@ -257,8 +363,8 @@ def _check_create_table(replay: Replay) -> None:
     table = replay.get_table()
     since = replay.action.updated_on
     replay.refuse_if(
-        Field.objects.filter(table=table, created_on__gt=since).exists()
-        or _rows_changed_since(replay, table.get_model()),
+        _rows_changed_since(replay, table)
+        or Field.objects.filter(table=table, created_on__gt=since).exists(),
         UndoRefusal.CHANGED_SINCE,
     )
 
@@ -268,10 +374,10 @@ def _check_delete_table(replay: Replay) -> None:
     if replay.redo:
         table = replay.get_table()
         replay.refuse_if(
-            Field.objects.filter(
+            _rows_changed_since(replay, table)
+            or Field.objects.filter(
                 table=table, created_on__gt=replay.action.updated_on
-            ).exists()
-            or _rows_changed_since(replay, table.get_model()),
+            ).exists(),
             UndoRefusal.CHANGED_SINCE,
         )
 

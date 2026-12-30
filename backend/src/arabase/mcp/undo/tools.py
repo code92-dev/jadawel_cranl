@@ -20,8 +20,8 @@ class UndoInput(BaseModel):
         le=50,
         description=(
             "How many of the latest changes to leave in place, to undo the one before "
-            "them. What is skipped can't be undone any more. Only use it when the "
-            "user wants to keep those changes."
+            "them. You can't undo what is skipped any more, only the user can, in the "
+            "settings. Only use it when the user wants to keep those changes."
         ),
     )
 
@@ -67,8 +67,8 @@ class UndoMcpTool(MCPTool):
 class RedoMcpTool(MCPTool):
     """
     Redo the change that was undone last with 'undo'. Nothing can be redone once
-    another change was made through this connection after the undo. The answer has the
-    same shape as the one of 'undo'.
+    another change was made through this connection after the undo. What the user undid
+    in Jadawel stays undone. The answer has the same shape as the one of 'undo'.
     """
 
     type = "redo"
