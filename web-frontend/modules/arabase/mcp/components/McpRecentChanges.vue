@@ -47,7 +47,7 @@
             $t('mcpRecentChanges.undone')
           }}</Badge>
           <ButtonText
-            v-if="change.can_undo || change.can_redo"
+            v-if="!readOnly && (change.can_undo || change.can_redo)"
             type="secondary"
             :icon="change.can_undo ? 'iconoir-undo' : 'iconoir-redo'"
             :loading="replayingId === change.id"
@@ -60,9 +60,11 @@
                 : $t('mcpRecentChanges.redo')
             }}</ButtonText
           >
-          <span v-else-if="!change.undone" class="mcp-recent-changes__when">{{
-            $t('mcpRecentChanges.cannotUndo')
-          }}</span>
+          <span
+            v-else-if="!readOnly && !change.undone"
+            class="mcp-recent-changes__when"
+            >{{ $t('mcpRecentChanges.cannotUndo') }}</span
+          >
         </li>
       </ul>
     </template>
@@ -80,6 +82,8 @@ export default {
   name: 'McpRecentChanges',
   props: {
     endpointId: { type: Number, required: true },
+    /** They became a viewer since, so there is nothing here they can undo. */
+    readOnly: { type: Boolean, required: false, default: false },
   },
   data() {
     return {

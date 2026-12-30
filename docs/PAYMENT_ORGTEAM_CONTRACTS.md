@@ -16,7 +16,7 @@ CoreHandler.check_multiple_permissions iterates PERMISSION_MANAGERS and accepts 
 
 Verified core operations include workspace.read, workspace.create_application, workspace.create_invitation, workspace.list_workspace_users, workspace_user.update/delete, invitation.read/update/delete and application.read/update/duplicate/delete. Row operations include database.table.read_row, read_adjacent_row, update_row, move_row, delete_row, restore_row and read_row_history. The operation registry, not string heuristics, must define restricted-mode coverage.
 
-The existing Viewer manager only denies view-configuration writes. It is not sufficient proof of read-only rows. The organization adapter must explicitly cover row/data writes.
+The Viewer role is read-only for everything in the workspace since 2026-12-31, rows included (docs/VIEWER_ROLE.md). The organization adapter can rely on it.
 
 Before workspace-user update/delete signals exist; membership-added is a post-mutation signal. Seat enforcement cannot rely on the latter. Membership creation/invite acceptance and core API bridge points require transaction-aware verification before organization work is marked complete.
 

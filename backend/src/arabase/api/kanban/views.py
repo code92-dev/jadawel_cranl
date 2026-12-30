@@ -11,7 +11,9 @@ permission the gallery rows endpoint uses:
   select option, or the literal ``null`` for rows without a value.
 """
 
-from django.db.models import Count
+from typing import Optional, Set
+
+from django.db.models import Count, QuerySet
 
 from drf_spectacular.openapi import OpenApiParameter, OpenApiTypes
 from drf_spectacular.utils import extend_schema
@@ -32,19 +34,37 @@ from arabase.kanban.models import KanbanView
 from jadawel.api.decorators import map_exceptions
 from jadawel.api.errors import ERROR_USER_NOT_IN_GROUP
 from jadawel.api.schemas import get_error_schema
+from jadawel.contrib.database.api.constants import ADHOC_FILTERS_API_PARAMS_NO_COMBINE
+from jadawel.contrib.database.api.fields.errors import (
+    ERROR_FILTER_FIELD_NOT_FOUND,
+    ERROR_ORDER_BY_FIELD_NOT_FOUND,
+    ERROR_ORDER_BY_FIELD_NOT_POSSIBLE,
+)
 from jadawel.contrib.database.api.rows.serializers import (
     RowSerializer,
     get_row_serializer_class,
 )
 from jadawel.contrib.database.api.views.errors import (
     ERROR_VIEW_DOES_NOT_EXIST,
+    ERROR_VIEW_FILTER_TYPE_DOES_NOT_EXIST,
+    ERROR_VIEW_FILTER_TYPE_UNSUPPORTED_FIELD,
 )
 from jadawel.contrib.database.api.views.utils import (
     get_hidden_field_ids_for_view_user,
-    get_visible_field_ids,
+    get_view_filtered_queryset,
+)
+from jadawel.contrib.database.fields.exceptions import (
+    FilterFieldNotFound,
+    OrderByFieldNotFound,
+    OrderByFieldNotPossible,
 )
 from jadawel.contrib.database.table.operations import ListRowsDatabaseTableOperationType
-from jadawel.contrib.database.views.exceptions import ViewDoesNotExist
+from jadawel.contrib.database.views.exceptions import (
+    ViewDoesNotExist,
+    ViewFilterTypeDoesNotExist,
+    ViewFilterTypeNotAllowedForField,
+)
+from jadawel.contrib.database.views.filters import AdHocFilters
 from jadawel.contrib.database.views.handler import ViewHandler
 from jadawel.contrib.database.views.operations import ListViewRowsOperationType
 from jadawel.contrib.database.views.registries import view_type_registry
@@ -84,6 +104,49 @@ def _get_kanban_view(request: Request, view_id: int) -> KanbanView:
     return view
 
 
+def _get_rows(
+    request: Request,
+    view: KanbanView,
+    model,
+    hidden_field_ids: Optional[Set[int]],
+    order_by: Optional[str] = None,
+) -> QuerySet:
+    """
+    The rows of the board. The view's own filters and sorts apply, unless the request
+    brings others: somebody who may not change the view can still look at the board
+    in their own way, as in the grid and the gallery.
+
+    :param order_by: Replaces the sorts of the view, an empty string by none.
+    """
+
+    return get_view_filtered_queryset(
+        request.user,
+        view,
+        AdHocFilters.from_request(request),
+        order_by,
+        {"search": request.GET.get("search")},
+        model=model,
+        hidden_field_ids=hidden_field_ids,
+    )
+
+
+KANBAN_ADHOC_EXCEPTIONS = {
+    FilterFieldNotFound: ERROR_FILTER_FIELD_NOT_FOUND,
+    ViewFilterTypeDoesNotExist: ERROR_VIEW_FILTER_TYPE_DOES_NOT_EXIST,
+    ViewFilterTypeNotAllowedForField: ERROR_VIEW_FILTER_TYPE_UNSUPPORTED_FIELD,
+    OrderByFieldNotFound: ERROR_ORDER_BY_FIELD_NOT_FOUND,
+    OrderByFieldNotPossible: ERROR_ORDER_BY_FIELD_NOT_POSSIBLE,
+}
+
+ORDER_BY_API_PARAM = OpenApiParameter(
+    name="order_by",
+    location=OpenApiParameter.QUERY,
+    type=OpenApiTypes.STR,
+    description="Field ids separated by a comma, each with an optional `-` in front to "
+    "order descending. Replaces the sorts of the view.",
+)
+
+
 class KanbanViewView(APIView):
     permission_classes = ()
 
@@ -103,6 +166,7 @@ class KanbanViewView(APIView):
                 description="If provided, the stack counts only include rows that "
                 "match the search query.",
             ),
+            *ADHOC_FILTERS_API_PARAMS_NO_COMBINE,
         ],
         tags=["Database table kanban view"],
         operation_id="get_database_table_kanban_view",
@@ -122,6 +186,7 @@ class KanbanViewView(APIView):
         {
             UserNotInWorkspace: ERROR_USER_NOT_IN_GROUP,
             ViewDoesNotExist: ERROR_VIEW_DOES_NOT_EXIST,
+            **KANBAN_ADHOC_EXCEPTIONS,
         }
     )
     def get(self, request: Request, view_id: int) -> Response:
@@ -129,7 +194,6 @@ class KanbanViewView(APIView):
 
         view = _get_kanban_view(request, view_id)
 
-        search = request.GET.get("search")
         model = view.table.get_model()
         view_loaded.send(
             sender=self,
@@ -144,16 +208,12 @@ class KanbanViewView(APIView):
             select_field = view.single_select_field.specific
             field_name = f"field_{select_field.id}"
 
-            queryset = ViewHandler().get_queryset(
-                request.user,
+            queryset = _get_rows(
+                request,
                 view,
-                search,
                 model,
-                apply_sorts=False,
-                apply_filters=True,
-                only_search_by_field_ids=get_visible_field_ids(
-                    model, get_hidden_field_ids_for_view_user(request.user, view)
-                ),
+                get_hidden_field_ids_for_view_user(request.user, view),
+                order_by="",
             )
             # `.order_by()` clears the row model's Meta ordering, which would
             # otherwise leak into the GROUP BY and split an option into one
@@ -225,6 +285,8 @@ class KanbanStackRowsView(APIView):
                 description="If provided, only rows that match the search query are "
                 "returned.",
             ),
+            ORDER_BY_API_PARAM,
+            *ADHOC_FILTERS_API_PARAMS_NO_COMBINE,
             OpenApiParameter(
                 name="limit",
                 location=OpenApiParameter.QUERY,
@@ -242,7 +304,8 @@ class KanbanStackRowsView(APIView):
         operation_id="list_database_table_kanban_view_stack_rows",
         description=(
             "Lists one page of rows of a single stack of the kanban view. "
-            "Stored view filters and sorts apply to the rows of every stack."
+            "Stored view filters and sorts apply to the rows of every stack, unless "
+            "the request brings its own."
         ),
         responses={
             200: None,
@@ -260,6 +323,7 @@ class KanbanStackRowsView(APIView):
         {
             UserNotInWorkspace: ERROR_USER_NOT_IN_GROUP,
             ViewDoesNotExist: ERROR_VIEW_DOES_NOT_EXIST,
+            **KANBAN_ADHOC_EXCEPTIONS,
             KanbanViewHasNoSingleSelectField: (
                 ERROR_KANBAN_VIEW_HAS_NO_SINGLE_SELECT_FIELD
             ),
@@ -286,20 +350,11 @@ class KanbanStackRowsView(APIView):
                 raise KanbanViewStackDoesNotExist()
             stack_filter = {f"field_{select_field.id}__id": option_id}
 
-        search = request.GET.get("search")
         model = view.table.get_model()
         hidden_field_ids = get_hidden_field_ids_for_view_user(request.user, view)
-        visible_field_ids = get_visible_field_ids(model, hidden_field_ids)
 
-        queryset = ViewHandler().get_queryset(
-            request.user,
-            view,
-            search,
-            model,
-            apply_sorts=True,
-            apply_filters=True,
-            only_sort_by_field_ids=visible_field_ids,
-            only_search_by_field_ids=visible_field_ids,
+        queryset = _get_rows(
+            request, view, model, hidden_field_ids, request.GET.get("order_by")
         )
         queryset = queryset.filter(**stack_filter)
 

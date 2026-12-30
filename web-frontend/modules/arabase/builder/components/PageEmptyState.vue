@@ -29,15 +29,18 @@
       </span>
     </div>
     <h2 class="page-empty__heading">{{ $t('pageEmpty.title') }}</h2>
-    <p class="page-empty__text">{{ $t('pageEmpty.text') }}</p>
+    <p class="page-empty__text">
+      {{ canCreate ? $t('pageEmpty.text') : $t('pageEmpty.readOnly') }}
+    </p>
     <Button
+      v-if="canCreate"
       type="primary"
       size="large"
       icon="iconoir-plus"
       @click="$emit('add-element')"
       >{{ $t('pageEmpty.addElement') }}</Button
     >
-    <div class="page-empty__starts">
+    <div v-if="canCreate" class="page-empty__starts">
       <span class="page-empty__starts-label">{{
         $t('pageEmpty.quickStart')
       }}</span>
@@ -83,6 +86,7 @@ export default {
   setup(props) {
     return {
       builder: inject('builder'),
+      workspace: inject('workspace'),
       ...useDropElementTarget({ parentElement: null, page: props.page }),
     }
   },
@@ -90,6 +94,13 @@ export default {
     return { creating: null }
   },
   computed: {
+    canCreate() {
+      return this.$hasPermission(
+        'builder.page.create_element',
+        this.page,
+        this.workspace.id
+      )
+    },
     starts() {
       return QUICK_STARTS.filter((type) =>
         this.$registry.exists('element', type)

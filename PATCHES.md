@@ -2328,3 +2328,22 @@ adapted.
 | `backend/src/jadawel/core/mcp/sse.py` | The message listener stops when its session ends | It waited forever, so every client that disconnected left its tasks behind |
 
 **Tests:** `backend/tests/jadawel/core/mcp/test_mcp_database_reconnect.py`.
+
+### Read-only Viewer role (docs/VIEWER_ROLE.md)
+
+| File | Change | Reason |
+| ---- | ------ | ------ |
+| `backend/src/jadawel/contrib/database/api/views/utils.py` | Asks the plugins `may_write_by_form(user, table)` | A form that isn't shared is no way around the role |
+| `backend/src/jadawel/contrib/database/api/views/form/views.py` | Submitting and uploading treat a viewer as a visitor; an edit row link is refused for a signed-in viewer | Those two ways to change a row check no operation |
+| `backend/src/jadawel/contrib/database/export/file_writer.py`, `export/handler.py` | Fields hidden from the person are left out of the file | An export contained the edit row links |
+| `backend/src/jadawel/core/mcp/registries.py`, `core/mcp/__init__.py` | `register_tool_filter()`, asked when tools are listed and called | A viewer's assistant only gets the tools that read |
+| `backend/src/jadawel/core/import_export/handler.py`, `core/job_types.py`, `api/workspaces/views.py` | `get_workspace_to_import_into_or_raise()` also asks for the right to create applications | An import only asked for the right to export |
+| `backend/src/jadawel/core/snapshots/handler.py`, `snapshots/actions.py` | `perform_restore()` takes who restores it | It checked who made the snapshot, so an admin couldn't restore one made by somebody who is a viewer today |
+| `web-frontend/modules/automation/components/AutomationHeader.vue` | A viewer gets the history and the state of the workflow, and "View only" in place of the buttons | The whole header was empty |
+| `web-frontend/modules/builder/components/page/header/PageHeader.vue` | "View only" for a viewer | Says why nothing can be changed |
+| `web-frontend/modules/automation/components/workflow/sidePanels/NodeSidePanel.vue`, `web-frontend/modules/builder/components/event/WorkflowAction.vue` | A change in a read-only form isn't sent | The form can still be reached with the keyboard |
+| `web-frontend/modules/builder/components/page/header/DataSourceContext.vue`, `page/settings/PageVisibilitySettings.vue` | Ask for the permission | Sorting data sources and the visibility of a page didn't |
+| `web-frontend/modules/core/components/trash/TrashContents.vue`, `core/components/template/TemplateHeader.vue` | No restore, no emptying, and no installing into a workspace they only view | Same |
+| `web-frontend/modules/database/components/settings/{APIToken,APITokenForm,APITokenSettings}.vue` | A viewer's token can be read and deleted; no new one in that workspace | Same |
+| `web-frontend/modules/database/components/view/grid/GridView.vue` | `canUpdateRows()`, also asked before the delete key clears the selected cells | Only pasting asked |
+| `web-frontend/modules/database/pages/form.vue` | A refused edit row link says so | It showed a bare error |

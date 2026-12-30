@@ -10,10 +10,9 @@ import { PermissionManagerType } from '@jadawel/modules/core/permissionManagerTy
  * Without this entry the VIEWER dropdown item renders with an undefined
  * name.
  *
- * Enforcement is server-side (`viewer_role` permission manager in
- * `backend/src/arabase/permissions/`); the backend never lists this manager
- * in a workspace's permission managers, so `hasPermission` is never
- * consulted client-side.
+ * The backend never lists this manager in a workspace's permission managers, so
+ * its `hasPermission` is never consulted. `ViewerRolePermissionManagerType`
+ * below answers for the role.
  */
 export class ViewerRoleTranslationsPermissionManagerType extends PermissionManagerType {
   static getType() {
@@ -29,6 +28,25 @@ export class ViewerRoleTranslationsPermissionManagerType extends PermissionManag
         description: i18n.t('roles.viewer.description'),
       },
     }
+  }
+}
+
+/**
+ * Hides from a viewer what the backend would refuse.
+ *
+ * `viewer_role` (backend/src/arabase/permissions/viewer_role.py) sends the
+ * operations a viewer keeps, and nothing for anybody else. This only ever says no:
+ * an operation outside that list is refused and the other managers decide on the
+ * rest, so a mistake here can hide a button but never grant anything.
+ */
+export class ViewerRolePermissionManagerType extends PermissionManagerType {
+  static getType() {
+    return 'viewer_role'
+  }
+
+  hasPermission(permissions, operation, context, workspaceId) {
+    const allowed = permissions?.viewer_allowed_operations
+    return allowed && !allowed.includes(operation) ? false : undefined
   }
 }
 

@@ -3,7 +3,11 @@
     <template v-if="page === 'list'">
       <h2 class="box__title">{{ $t('apiTokenSettings.title') }}</h2>
       <div class="align-right">
-        <a class="button button--primary" @click.prevent="page = 'create'">
+        <a
+          v-if="canCreate"
+          class="button button--primary"
+          @click.prevent="page = 'create'"
+        >
           {{ $t('apiTokenSettings.createToken') }}
           <i class="iconoir-plus"></i>
         </a>
@@ -61,6 +65,7 @@
 </template>
 
 <script>
+import { isViewer } from '@jadawel/modules/arabase/viewerRole'
 import error from '@jadawel/modules/core/mixins/error'
 import APIToken from '@jadawel/modules/database/components/settings/APIToken'
 import APITokenForm from '@jadawel/modules/database/components/settings/APITokenForm'
@@ -79,6 +84,12 @@ export default {
     }
   },
   computed: {
+    /** Jadawel fork: not when they are a viewer everywhere. */
+    canCreate() {
+      return this.$store.getters['workspace/getAll'].some(
+        (workspace) => !isViewer(workspace)
+      )
+    },
     workspace() {
       return this.$store.getters['workspace/get'](1)
     },

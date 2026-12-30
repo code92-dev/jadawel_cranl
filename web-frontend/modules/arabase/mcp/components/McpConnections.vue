@@ -177,7 +177,7 @@
           </template>
         </Alert>
         <div v-if="toolsId === connection.id" class="mcp-connections__editor">
-          <McpToolPicker v-model="chosenTools" :tools="tools" />
+          <McpToolPicker v-model="chosenTools" :tools="toolsFor(connection)" />
           <div class="mcp-connections__editor-actions">
             <Button type="secondary" @click="toolsId = null">{{
               $t('action.cancel')
@@ -202,6 +202,7 @@
         <McpRecentChanges
           v-if="changesId === connection.id"
           :endpoint-id="connection.id"
+          :read-only="connection.read_only"
         />
       </article>
     </template>
@@ -213,7 +214,10 @@ import McpProtectionPolicyEditor from '@jadawel/modules/arabase/mcp/components/M
 import McpRecentChanges from '@jadawel/modules/arabase/mcp/components/McpRecentChanges'
 import McpToolPicker from '@jadawel/modules/arabase/mcp/components/McpToolPicker'
 import ConnectionsService from '@jadawel/modules/arabase/mcp/services/connections'
-import { allowedToolNames } from '@jadawel/modules/arabase/mcp/tools'
+import {
+  allowedToolNames,
+  toolsToGive,
+} from '@jadawel/modules/arabase/mcp/tools'
 import moment from '@jadawel/modules/core/moment'
 import { notifyIf } from '@jadawel/modules/core/utils/error'
 import { copyToClipboard } from '@jadawel/modules/database/utils/clipboard'
@@ -280,11 +284,17 @@ export default {
       copyToClipboard(this.mcpUrl)
       this.$refs.copied.show()
     },
+    toolsFor(connection) {
+      return toolsToGive(this.tools, connection.read_only)
+    },
     editTools(connection) {
       this.protectionId = null
       this.changesId = null
       this.toolsId = this.toolsId === connection.id ? null : connection.id
-      this.chosenTools = allowedToolNames(this.tools, connection.allowed_tools)
+      this.chosenTools = allowedToolNames(
+        this.toolsFor(connection),
+        connection.allowed_tools
+      )
     },
     toggleProtection(connection) {
       this.toolsId = null

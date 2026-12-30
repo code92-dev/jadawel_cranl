@@ -18,6 +18,11 @@ export function groupTools(tools) {
   }))
 }
 
+/** The tools somebody can give: in a workspace they only view, those that read. */
+export function toolsToGive(tools, readOnly) {
+  return readOnly ? tools.filter((tool) => tool.read_only) : tools
+}
+
 /** What a new connection starts with, so that changing data is opt-in. */
 export function readOnlyToolNames(tools) {
   return tools.filter((tool) => tool.read_only).map((tool) => tool.name)

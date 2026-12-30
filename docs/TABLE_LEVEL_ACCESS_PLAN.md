@@ -51,7 +51,7 @@ Access is workspace-wide and nothing narrower exists:
   does not constrain it either.
 - The fork already added a third role this way: `ViewerRolePermissionManagerType`
   (`backend/src/arabase/permissions/viewer_role.py`) stores `VIEWER` on that same
-  field, denies view-configuration mutations, and is inserted before `basic` in
+  field, refuses everything that changes the workspace (docs/VIEWER_ROLE.md), and is inserted before `basic` in
   `settings.PERMISSION_MANAGERS` from `ArabaseConfig.ready()`
   (`backend/src/arabase/apps.py:108-123`). No schema change, no core edit.
 - Upstream's per-scope RBAC lived in `baserow_enterprise`, which this fork

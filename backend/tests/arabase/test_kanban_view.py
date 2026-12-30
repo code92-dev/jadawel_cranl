@@ -6,6 +6,8 @@ value) with row counts, the stack endpoint returns one page of rows per
 stack, and the view supports decorations so row colors work on its cards.
 """
 
+import json
+
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -262,6 +264,54 @@ def test_kanban_board_stacks_under_a_filter_and_a_search(api_client, filtered_bo
         1,
         4,
     ]
+
+
+@pytest.mark.django_db
+def test_a_viewer_filters_and_sorts_the_board_for_themselves(
+    api_client, data_fixture, kanban_setup
+):
+    """What they choose replaces the view's own for them, and is saved nowhere."""
+
+    setup = kanban_setup
+    view_id = create_kanban_view(
+        api_client, setup, single_select_field=setup["status"].id
+    ).json()["id"]
+    viewer, viewer_token = data_fixture.create_user_and_token()
+    data_fixture.create_user_workspace(
+        workspace=setup["table"].database.workspace,
+        user=viewer,
+        permissions="VIEWER",
+    )
+    stack = stack_url(view_id, setup["option_open"].id)
+    notes = f"field_{setup['text'].id}"
+    nothing = json.dumps(
+        {
+            "filter_type": "AND",
+            "filters": [
+                {"field": setup["status"].id, "type": "empty", "value": ""},
+            ],
+        }
+    )
+
+    def get(url, **params):
+        response = api_client.get(url, params, **auth(viewer_token))
+        assert response.status_code == HTTP_200_OK, response.content
+        return response.json()
+
+    def notes_of(**params):
+        return [row[notes] for row in get(stack, **params)["results"]]
+
+    board = get(kanban_url(view_id), filters=nothing)
+    counts = {stack["id"]: stack["count"] for stack in board["stacks"]}
+    assert counts.pop(None) > 0
+    assert set(counts.values()) == {0}
+    assert notes_of(filters=nothing) == []
+    assert notes_of(order_by=notes) == ["one", "two"]
+    assert notes_of(order_by=f"-{notes}") == ["two", "one"]
+    assert notes_of(order_by="") == notes_of() == ["one", "two"]
+
+    refused = api_client.get(stack, {"order_by": "field_0"}, **auth(viewer_token))
+    assert refused.json()["error"] == "ERROR_ORDER_BY_FIELD_NOT_FOUND"
 
 
 @pytest.mark.django_db

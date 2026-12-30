@@ -5,6 +5,9 @@
       :device-type-selected="deviceTypeSelected"
       @selected="actionSetDeviceTypeSelected"
     />
+    <span v-if="isReadOnly" class="header__switch-container">
+      <ReadOnlyBadge />
+    </span>
     <PageActions />
   </header>
 </template>
@@ -13,6 +16,8 @@
 import DeviceSelector from '@jadawel/modules/builder/components/page/header/DeviceSelector'
 import PageHeaderMenuItems from '@jadawel/modules/builder/components/page/header/PageHeaderMenuItems'
 import PageActions from '@jadawel/modules/builder/components/page/header/PageActions'
+import ReadOnlyBadge from '@jadawel/modules/arabase/components/ReadOnlyBadge'
+import { isViewer } from '@jadawel/modules/arabase/viewerRole'
 import { mapActions, mapGetters } from 'vuex'
 
 export default {
@@ -21,9 +26,14 @@ export default {
     PageHeaderMenuItems,
     DeviceSelector,
     PageActions,
+    ReadOnlyBadge,
   },
+  inject: ['workspace'],
   computed: {
     ...mapGetters({ deviceTypeSelected: 'page/getDeviceTypeSelected' }),
+    isReadOnly() {
+      return isViewer(this.workspace)
+    },
     deviceTypes() {
       return Object.values(this.$registry.getOrderedList('device'))
     },

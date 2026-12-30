@@ -39,10 +39,10 @@ describe('Recent changes of an assistant', () => {
 
   afterEach(() => testApp.afterEach())
 
-  async function mount(changes) {
+  async function mount(changes, readOnly = false) {
     testApp.mock.onGet(URL).reply(200, { changes })
     const wrapper = await testApp.mount(McpRecentChanges, {
-      props: { endpointId: 9 },
+      props: { endpointId: 9, readOnly },
     })
     await flushPromises()
     return wrapper
@@ -61,6 +61,13 @@ describe('Recent changes of an assistant', () => {
     expect(get(wrapper, 'mcp-change-c2').text()).toContain(
       'mcpRecentChanges.cannotUndo'
     )
+  })
+
+  test('offers no undo to somebody who only looks', async () => {
+    const wrapper = await mount([change, untracked], true)
+    expect(get(wrapper, 'mcp-change-c1').text()).toContain('Orders')
+    expect(get(wrapper, 'mcp-replay-c1').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('mcpRecentChanges.cannotUndo')
   })
 
   test('says how many other changes came with it, apart from the name', async () => {

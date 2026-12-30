@@ -1,3 +1,4 @@
+import { viewerHasPermission } from '@jadawel/test/unit/arabase/viewer/viewerPermissions'
 import { KanbanViewType } from '@jadawel/modules/arabase/kanban/viewType'
 import kanbanStore from '@jadawel/modules/arabase/kanban/store'
 
@@ -172,7 +173,7 @@ describe('kanban view type row events', () => {
 })
 
 describe('kanban store', () => {
-  const createStore = (client) => {
+  const createStore = (client, hasPermission = () => true) => {
     const state = kanbanStore.state()
     // Lazy getters: evaluated on access, so they stay fresh after commits —
     // the same contract the real Vuex store gives the actions.
@@ -184,7 +185,11 @@ describe('kanban store', () => {
     }
     // A Vuex-like action context: `this` carries the client the way the real
     // store instance does after `registerModuleNuxtSafe`.
-    const self = { $client: client, getters }
+    const self = {
+      $client: client,
+      getters,
+      app: { $hasPermission: hasPermission },
+    }
     const store = {
       state,
       getters,
@@ -205,6 +210,7 @@ describe('kanban store', () => {
         {
           state,
           getters: localGetters,
+          rootGetters: { 'workspace/getSelected': { id: 1 } },
           commit: store.commit,
           dispatch: store.dispatch,
         },
@@ -241,6 +247,40 @@ describe('kanban store', () => {
       { id: 31 },
     ])
     expect(store.getter('view/kanban/getStackData')(1).hasNextPage).toBe(false)
+  })
+
+  test('asks for the filters and sorts of a viewer, which are not saved', async () => {
+    const requests = []
+    const get = (url, { params }) => {
+      requests.push(params)
+      return Promise.resolve({ data: { stacks: STACKS, results: [] } })
+    }
+    const view = {
+      id: 10,
+      filter_type: 'AND',
+      filters_disabled: false,
+      filter_groups: [],
+      filters: [{ id: 1, field: 5, type: 'equal', value: 'x', group: null }],
+      sortings: [{ field: 6, order: 'DESC', type: 'default' }],
+      group_bys: [],
+    }
+
+    await createStore({ get }).dispatch('fetch', { view })
+    expect(requests).toHaveLength(1 + STACKS.length)
+    for (const params of requests) {
+      expect(params).not.toHaveProperty('filters')
+      expect(params).not.toHaveProperty('order_by')
+    }
+
+    requests.length = 0
+    await createStore({ get }, viewerHasPermission).dispatch('fetch', { view })
+    expect(requests).toHaveLength(1 + STACKS.length)
+    for (const params of requests) {
+      expect(JSON.parse(params.filters).filters).toEqual([
+        { field: 5, type: 'equal', value: 'x' },
+      ])
+      expect(params.order_by).toBe('-field_6')
+    }
   })
 
   test('fetchStack appends the next page behind the load-more button', async () => {

@@ -66,7 +66,7 @@
                   {{ $t('apiToken.viewAPIDocs') }}
                 </nuxt-link>
               </li>
-              <li class="context__menu-item">
+              <li v-if="!isReadOnly" class="context__menu-item">
                 <a
                   class="context__menu-item-link"
                   :class="{
@@ -78,7 +78,7 @@
                   {{ $t('apiToken.generateNewToken') }}
                 </a>
               </li>
-              <li class="context__menu-item">
+              <li v-if="!isReadOnly" class="context__menu-item">
                 <a class="context__menu-item-link" @click="enableRename()">
                   <i class="context__menu-item-icon iconoir-edit-pencil"></i>
                   {{ $t('action.rename') }}
@@ -101,6 +101,7 @@
         </div>
         <div class="api-token__details">
           <div class="api-token__group">{{ workspace.name }}</div>
+          <ReadOnlyBadge v-if="isReadOnly" />
           <a class="api-token__expand" @click.prevent="open = !open">
             {{ $t('apiToken.showDatabases') }}
             <i
@@ -121,6 +122,7 @@
           <span class="margin-bottom-1">{{ operationName }}</span>
           <SwitchInput
             :value="isActive(operation)"
+            :disabled="isReadOnly"
             small
             @input="toggle(operation, $event)"
           ></SwitchInput>
@@ -141,6 +143,7 @@
             >
               <SwitchInput
                 :value="isDatabaseActive(database, operation)"
+                :disabled="isReadOnly"
                 small
                 @input="toggleDatabase(database, databases, operation, $event)"
               ></SwitchInput>
@@ -170,6 +173,7 @@
                   )
                 "
                 :checked="isTableActive(table, database, operation)"
+                :disabled="isReadOnly"
                 @input="
                   toggleTable(table, database, databases, operation, $event)
                 "
@@ -183,6 +187,8 @@
 </template>
 
 <script>
+import ReadOnlyBadge from '@jadawel/modules/arabase/components/ReadOnlyBadge'
+import { isViewer } from '@jadawel/modules/arabase/viewerRole'
 import { notifyIf } from '@jadawel/modules/core/utils/error'
 import { DatabaseApplicationType } from '@jadawel/modules/database/applicationTypes'
 import { copyToClipboard } from '@jadawel/modules/database/utils/clipboard'
@@ -190,6 +196,7 @@ import TokenService from '@jadawel/modules/database/services/token'
 
 export default {
   name: 'APIToken',
+  components: { ReadOnlyBadge },
   props: {
     token: {
       type: Object,
@@ -212,6 +219,13 @@ export default {
     }
   },
   computed: {
+    /**
+     * Jadawel fork: a viewer's token keeps reading and can be deleted, but not
+     * changed. Whatever else it was given, the server only lets it read.
+     */
+    isReadOnly() {
+      return isViewer(this.workspace)
+    },
     workspace() {
       return this.$store.getters['workspace/get'](this.token.workspace)
     },

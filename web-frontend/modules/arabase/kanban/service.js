@@ -5,16 +5,24 @@
  */
 export default (client) => {
   return {
-    fetchBoard({ viewId, search = '' }) {
-      const config = { params: {} }
+    fetchBoard({ viewId, search = '', adhoc = {} }) {
+      const config = { params: { ...adhoc } }
       if (search) {
         config.params.search = search
       }
       return client.get(`/database/views/kanban/${viewId}/`, config)
     },
-    fetchStackRows({ viewId, stackId, offset = 0, limit = 40, search = '' }) {
+    fetchStackRows({
+      viewId,
+      stackId,
+      offset = 0,
+      limit = 40,
+      search = '',
+      adhoc = {},
+    }) {
       const config = {
         params: {
+          ...adhoc,
           offset,
           limit,
         },

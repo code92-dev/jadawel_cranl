@@ -28,7 +28,7 @@
       needs an account anyway.
     -->
     <HtmlPageOnboarding
-      v-else-if="!view.html && !readOnly"
+      v-else-if="!view.html && !readOnly && canUpdate"
       :database="database"
       :view="view"
     ></HtmlPageOnboarding>

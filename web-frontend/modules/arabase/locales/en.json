@@ -483,7 +483,7 @@
   "roles": {
     "viewer": {
       "name": "Viewer",
-      "description": "Read-only access: sees all data and row colors, but cannot change view settings such as colors, filters, sorts or groupings."
+      "description": "Read-only access: sees everything a member sees, but cannot change anything."
     },
     "guest": {
       "name": "Guest",
@@ -496,6 +496,7 @@
   },
   "kanbanView": {
     "chooseGroupingField": "Choose the single select field to group the board by:",
+    "noGroupingField": "Nobody chose the field that groups this board yet.",
     "noSingleSelectField": "Add a single select field to the table first.",
     "emptyStack": "No value",
     "loadMore": "Load more"
@@ -964,11 +965,19 @@
       "rating_input": "Lets visitors give a score in stars."
     }
   },
+  "formEditLink": {
+    "notAllowed": "You can view this workspace, but not change its rows, so you cannot use this link."
+  },
+  "readOnlyBadge": {
+    "label": "View only",
+    "explanation": "You can see everything here. Only a member or an admin of the workspace can change it."
+  },
   "pageEmpty": {
     "title": "This page is empty",
     "text": "Build it from elements: a title, some text, a table of your data, a form. They take the app's theme.",
     "addElement": "Add an element",
-    "quickStart": "Or start with"
+    "quickStart": "Or start with",
+    "readOnly": "Nothing has been added to this page yet."
   },
   "quickStyles": {
     "title": "Box style",
