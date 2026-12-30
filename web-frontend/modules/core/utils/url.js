@@ -26,16 +26,19 @@ export function addQueryParamsToRedirectUrl(url, params) {
   return parsedUrl.toString()
 }
 
-const SAFE_URL_PROTOCOLS = [
-  'http:',
-  'https:',
-  'ftp:',
-  'ftps:',
-  'ftpes:',
-  'sftp:',
-  'mailto:',
-  'tel:',
-  'sms:',
+// Schemes that are a link without `//`. Another one is only recognized with it,
+// because `example.com:8080` looks like a scheme too.
+const PLAIN_URL_PROTOCOLS = ['mailto:', 'tel:', 'sms:']
+
+// Schemes that run script or open content with the origin of this page. Any other
+// one belongs to an application, like `slack://` or `whatsapp://`.
+const DANGEROUS_URL_PROTOCOLS = [
+  'javascript:',
+  'vbscript:',
+  'data:',
+  'blob:',
+  'filesystem:',
+  'file:',
 ]
 
 /**
@@ -51,7 +54,12 @@ export function getUrlScheme(value) {
 }
 
 export function ensureUrlProtocol(value) {
-  if (SAFE_URL_PROTOCOLS.includes(getUrlScheme(value))) {
+  const scheme = getUrlScheme(value)
+  if (
+    PLAIN_URL_PROTOCOLS.includes(scheme) ||
+    (/^ *[a-z][a-z0-9+.-]*:\/\//i.test(value) &&
+      !DANGEROUS_URL_PROTOCOLS.includes(scheme))
+  ) {
     return value
   }
   // Protocol-relative URLs only need the scheme, not another `//`.

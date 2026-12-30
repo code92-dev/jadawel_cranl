@@ -60,6 +60,18 @@ describe('WorkspaceInvitation', () => {
     ).toContain('/user/send-verify-email/')
   })
 
+  test('treats an unknown email verification as not verified', async () => {
+    testApp.store.dispatch('auth/forceUpdateUserData', {
+      user: { email_verified: null },
+    })
+    const wrapper = await mountInvitation()
+
+    expect(buttonTexts(wrapper)).toEqual([
+      'workspaceInvitation.sendVerificationEmail',
+      'workspaceInvitation.reject',
+    ])
+  })
+
   test('offers to accept once the email is verified in another tab', async () => {
     const wrapper = await mountInvitation()
 

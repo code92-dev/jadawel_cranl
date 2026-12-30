@@ -1,4 +1,9 @@
 import moment from '@jadawel/modules/core/moment'
+import { installStorageFallback } from '@jadawel/modules/core/utils/sandboxedStorage'
+
+// Not in `setup`: the plugin of `@nuxtjs/i18n` runs before this one and reads the
+// locale cookie, while every plugin file is evaluated before the first one runs.
+installStorageFallback(globalThis.window)
 
 export default defineNuxtPlugin({
   name: 'i18n',

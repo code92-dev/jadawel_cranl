@@ -4,21 +4,36 @@ import { isWebFrontendHostname } from '@jadawel/modules/core/utils/publishedSite
 export const EDITOR_EMBED_SANDBOX = 'allow-scripts'
 
 /**
- * What author HTML and Jadawel's own pages get on a Jadawel hostname. Never add
+ * What author HTML gets on a Jadawel hostname. Never add
  * `allow-same-origin`: the session cookie is readable by any script that has the
  * origin of Jadawel.
  */
 export const RESTRICTED_SANDBOX = 'allow-scripts allow-forms allow-popups'
 
 /**
+ * What a page of Jadawel gets, such as a public form or a shared view. It runs
+ * without its own origin (see `installStorageFallback`), but can open links and
+ * download exports.
+ */
+export const JADAWEL_URL_SANDBOX = `${RESTRICTED_SANDBOX} allow-popups-to-escape-sandbox allow-modals allow-downloads`
+
+/**
  * What an external site gets. It keeps its own origin, which maps, videos and forms
  * need for their cookies and storage, but can't navigate the page that embeds it.
  */
-export const EXTERNAL_SANDBOX = `${RESTRICTED_SANDBOX} allow-same-origin allow-popups-to-escape-sandbox allow-modals allow-downloads allow-presentation`
+export const EXTERNAL_SANDBOX = `${JADAWEL_URL_SANDBOX} allow-same-origin allow-presentation`
 
 // The name `UserFileHandler` gives an upload. The media server sends these with
 // their own PDF content type and a `sandbox` policy, so they can't run scripts.
 const UPLOADED_PDF_REGEX = /^\/media\/user_files\/\w+\.pdf$/i
+
+// Download links often name the file or its type in the query string. It decides
+// nothing about the origin: an external site keeps its own one either way.
+const isExternalPdf = (url) =>
+  /\.pdf$/i.test(url.pathname) ||
+  [...url.searchParams.values()].some((value) =>
+    /(\.pdf"?|^application\/pdf)$/i.test(value)
+  )
 
 /**
  * Parses the URL of an iframe the way the browser does, which ignores leading
@@ -61,10 +76,10 @@ export function getUrlSandbox(
   // Chrome doesn't show a PDF in a sandboxed iframe, whatever the permissions are.
   const isPdf = isJadawel
     ? UPLOADED_PDF_REGEX.test(url.pathname)
-    : /\.pdf$/i.test(url.pathname)
+    : isExternalPdf(url)
   if (isPdf) {
     return null
   }
 
-  return isJadawel ? RESTRICTED_SANDBOX : EXTERNAL_SANDBOX
+  return isJadawel ? JADAWEL_URL_SANDBOX : EXTERNAL_SANDBOX
 }
