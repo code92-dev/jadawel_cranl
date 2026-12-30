@@ -1,5 +1,6 @@
 """Anonymous callers can send anything. None of it may end in a server error."""
 
+import base64
 import json
 from urllib.parse import quote, urlencode
 
@@ -135,3 +136,36 @@ def test_token_and_revoke_answer_malformed_requests(client, path):
             assert response.status_code == 400, body
             assert response.json()["error"] == "invalid_request"
     assert client.post(path + "?x=%zz", form).status_code == 400
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("path", ["/oauth/token/", "/oauth/revoke_token/"])
+@pytest.mark.parametrize(
+    "credentials",
+    [
+        b"https%3A//%5B%3A%3A1:x",
+        b"https%3A//client.example%3A99999999/a.json:x",
+        b"a%00:x",
+        b"no colon",
+        b"\xff\xfe:x",
+        None,
+    ],
+)
+def test_token_and_revoke_answer_a_malformed_basic_header(client, path, credentials):
+    header = "é" if credentials is None else base64.b64encode(credentials).decode()
+    form = {"grant_type": "refresh_token", "refresh_token": "x", "token": "x"}
+    response = client.post(path, form, HTTP_AUTHORIZATION=f"Basic {header}")
+    assert response.status_code == 400, response.content
+    assert response.json()["error"] == "invalid_request"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("path", ["/oauth/token/", "/oauth/revoke_token/"])
+@pytest.mark.parametrize("encoding", ["nope", "utf-16", "a\x00"])
+def test_the_form_cannot_choose_how_basic_is_read(client, path, encoding):
+    header = base64.b64encode(b"some-client:x").decode()
+    form = {"grant_type": "refresh_token", "refresh_token": "x", "token": "x"}
+    response = client.post(
+        path, {**form, "encoding": encoding}, HTTP_AUTHORIZATION=f"Basic {header}"
+    )
+    assert response.status_code in (400, 401), response.content

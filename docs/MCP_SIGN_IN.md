@@ -85,8 +85,9 @@ like any other endpoint.
   access after they left the account.
 - The open addresses are limited per client IP. Behind another proxy or a hosting edge
   that needs `JADAWEL_CADDY_TRUSTED_PROXIES`, see `docs/CONFIGURATION.md` and, for CranL,
-  `docs/DEPLOY_CRANL.md`. A valid code or refresh token has its own limit, so others can
-  never use it up.
+  `docs/DEPLOY_CRANL.md`. A code or refresh token sent by the app it belongs to has its
+  own limit, so others can't use it up. The token addresses never fetch an app's
+  document; only starting a sign-in does.
 
 ## Undoing what an app did
 

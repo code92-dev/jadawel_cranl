@@ -220,3 +220,25 @@ class MCPOAuth2Validator(OAuth2Validator):
             pk=request.client.pk, updated__lt=now - LAST_USED_RESOLUTION
         ).update(updated=now)
         return result
+
+
+class MCPTokenEndpointValidator(MCPOAuth2Validator):
+    """
+    For the token and revocation endpoints, which never fetch a CIMD client's
+    document. Signing in stored the client, and deleting it deletes its codes and
+    tokens, so a client that isn't stored has nothing to exchange or revoke. Fetching
+    it would only let anonymous callers send requests to any host.
+    """
+
+    def _load_application(self, client_id, request):
+        # Always read again: `request.client` can come from the form.
+        request.client = None
+        client = get_application_model().objects.filter(client_id=client_id).first()
+        if client is not None and client.is_usable(request):
+            request.client = client
+        return request.client
+
+    def _authenticate_basic_auth(self, request):
+        # Without this, the library takes it from a form field with this name.
+        request.encoding = "utf-8"
+        return super()._authenticate_basic_auth(request)
