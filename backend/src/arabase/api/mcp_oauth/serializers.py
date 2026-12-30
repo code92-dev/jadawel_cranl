@@ -84,6 +84,9 @@ class ConsentGrantSerializer(serializers.Serializer):
 class ConsentWorkspaceSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     name = serializers.CharField()
+    read_only = serializers.BooleanField(
+        help_text="The user is a viewer there, so an app only gets tools that read."
+    )
     connection = ConsentGrantSerializer(allow_null=True)
 
 
@@ -108,6 +111,9 @@ class ConnectionSerializer(ClientSerializer):
     id = serializers.IntegerField()
     workspace_id = serializers.IntegerField()
     workspace_name = serializers.CharField()
+    read_only = serializers.BooleanField(
+        help_text="The user is a viewer there, so the app only has tools that read."
+    )
     allowed_tools = serializers.ListField(child=serializers.CharField())
     created = serializers.DateTimeField()
     signed_out = serializers.BooleanField(

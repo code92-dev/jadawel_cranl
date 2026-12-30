@@ -22,6 +22,7 @@ from arabase.mcp.protection.readiness import (
     ensure_policy_admission_allowed,
     ensure_protection_vault_ready,
 )
+from arabase.permissions.viewer_role import is_viewer_now
 from jadawel.core.handler import CoreHandler
 from jadawel.core.mcp.exceptions import MCPEndpointDoesNotExist
 from jadawel.core.mcp.models import MCPEndpoint
@@ -34,7 +35,7 @@ from jadawel.core.models import Workspace, WorkspaceUser
 
 
 class MCPToolsNotAvailable(Exception):
-    """A chosen tool doesn't exist or is switched off on this server."""
+    """A chosen tool doesn't exist, is switched off or is not for this person."""
 
     def __init__(self, names: list[str]):
         self.names = names
@@ -45,13 +46,19 @@ class MCPConnectionChanged(Exception):
     """The connection isn't what the person saw when they pressed Allow."""
 
 
-def check_tools(names: list[str]) -> list[str]:
+def check_tools(names: list[str], user, workspace: Workspace) -> list[str]:
     """
-    :raises MCPToolsNotAvailable: When a name isn't an enabled tool.
+    :raises MCPToolsNotAvailable: When a name isn't an enabled tool, or changes
+        something in a workspace where the user only reads.
     :return: The names in registry order.
     """
 
-    enabled = [tool.type for tool in mcp_tool_registry.get_enabled_tools()]
+    read_only = is_viewer_now(user.id, workspace.id)
+    enabled = [
+        tool.type
+        for tool in mcp_tool_registry.get_enabled_tools()
+        if tool.read_only or not read_only
+    ]
     unknown = sorted(set(names) - set(enabled))
     if unknown:
         raise MCPToolsNotAvailable(unknown)
@@ -121,7 +128,7 @@ class MCPConnectionHandler:
             workspace=workspace,
             context=workspace,
         )
-        allowed_tools = check_tools(allowed_tools)
+        allowed_tools = check_tools(allowed_tools, user, workspace)
         endpoint = (
             MCPEndpoint.objects.select_for_update(of=("self",))
             .filter(user=user, workspace=workspace, oauth_client_id=client_id)
@@ -230,5 +237,5 @@ class MCPConnectionHandler:
                 workspace=endpoint.workspace,
                 context=endpoint,
             )
-        endpoint.allowed_tools = check_tools(names)
+        endpoint.allowed_tools = check_tools(names, user, endpoint.workspace)
         endpoint.save(update_fields=["allowed_tools"])

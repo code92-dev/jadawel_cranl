@@ -217,6 +217,7 @@ class ArabaseConfig(AppConfig):
         from arabase.mcp.tool_catalog import describe_mcp_tools
         from arabase.mcp.undo.actions import register_mcp_undo_action_types
         from arabase.mcp.undo.tools import RedoMcpTool, UndoMcpTool
+        from arabase.mcp.viewer_tools import filter_tools_of_viewer
 
         mcp_tool_registry.register(UndoMcpTool())
         mcp_tool_registry.register(RedoMcpTool())
@@ -227,6 +228,7 @@ class ArabaseConfig(AppConfig):
         connect_mcp_protection_lifecycle()
         validate_mcp_tool_protection_contracts(mcp_tool_registry.get_all())
         mcp_tool_registry.register_call_interceptor(handle_mcp_tool_call)
+        mcp_tool_registry.register_tool_filter(filter_tools_of_viewer)
 
         # New application-builder apps start from the Jadawel theme preset
         # (docs/APPLICATION_REDESIGN.md).

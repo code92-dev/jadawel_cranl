@@ -53,6 +53,7 @@ from arabase.mcp.protection.models import (
 from arabase.mcp.protection.policy_commands import MCPProtectionPolicyNotReady
 from arabase.mcp.protection.readiness import MCPProtectionVaultNotReady
 from arabase.mcp.tool_catalog import TOOL_GROUPS
+from arabase.permissions.viewer_role import is_viewer
 from jadawel.api.decorators import map_exceptions, validate_body
 from jadawel.api.errors import ERROR_GROUP_DOES_NOT_EXIST, ERROR_USER_NOT_IN_GROUP
 from jadawel.api.mcp.errors import ERROR_MCP_ENDPOINT_DOES_NOT_EXIST
@@ -292,6 +293,7 @@ class MCPOAuthConsentView(APIView):
             {
                 "id": workspace.id,
                 "name": workspace.name,
+                "read_only": is_viewer(user, workspace.id),
                 "connection": connections.get(workspace.id),
             }
             for workspace in allowed
@@ -402,6 +404,7 @@ def _connection_data(user, endpoints) -> list[dict]:
                 "verified_host": _verified_host(application),
                 "workspace_id": endpoint.workspace_id,
                 "workspace_name": endpoint.workspace.name,
+                "read_only": is_viewer(user, endpoint.workspace_id),
                 "allowed_tools": [
                     tool.type for tool in mcp_tool_registry.get_allowed_tools(endpoint)
                 ],

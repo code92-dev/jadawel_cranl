@@ -301,11 +301,13 @@ def test_consent_get_lists_workspaces_and_enabled_tools(
         {
             "id": workspace_1.id,
             "name": "One",
+            "read_only": False,
             "connection": None,
         },
         {
             "id": workspace_2.id,
             "name": "Two",
+            "read_only": False,
             "connection": None,
         },
     ]
