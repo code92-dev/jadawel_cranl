@@ -35,6 +35,13 @@ class SyncDataSyncTableAlreadyRunning(Exception):
     """
 
 
+class DataSyncCredentialRequired(Exception):
+    """
+    Raised when an update changes the connection target without re-supplying the
+    credential.
+    """
+
+
 class TwoWayDataSyncNotSupported(Exception):
     """
     Raised when two-way sync is being enabled for a data sync type that doesn't support

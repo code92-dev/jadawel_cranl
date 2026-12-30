@@ -196,7 +196,11 @@ export default {
     },
     async submitted(formValues) {
       this.formValues = formValues
-      await this.fetchNonExistingProperties(this.chosenType, formValues)
+      await this.fetchNonExistingProperties(
+        this.database.id,
+        this.chosenType,
+        formValues
+      )
     },
     async create() {
       this.hideError()

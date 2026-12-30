@@ -2065,6 +2065,11 @@ class PublicViewLinkRowFieldLookupView(APIView):
         except ObjectDoesNotExist as exc:
             raise FieldDoesNotExist("The view field option does not exist.") from exc
 
+        # A saved group-by adds its field to the options above, but doesn't make a
+        # hidden field publicly visible.
+        if getattr(field_option, "hidden", False):
+            raise FieldDoesNotExist("The view field option does not exist.")
+
         search = query_params.get("search")
         search_mode = query_params.get("search_mode")
         link_row_field = field_option.field.specific

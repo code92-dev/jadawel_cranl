@@ -41,6 +41,9 @@ from redis.exceptions import LockNotOwnedError
 from jadawel.contrib.database.api.utils import get_include_exclude_field_ids
 from jadawel.contrib.database.db.schema import safe_django_schema_editor
 from jadawel.contrib.database.fields.exceptions import (
+    FieldDoesNotExist as DatabaseFieldDoesNotExist,
+)
+from jadawel.contrib.database.fields.exceptions import (
     FieldNotInTable,
     InvalidDefaultValueFunction,
 )
@@ -3203,6 +3206,15 @@ class ViewHandler(metaclass=jadawel_trace_methods(tracer)):
 
         return (valid_cached_values, need_computation)
 
+    def _get_hidden_field_ids(self, user: AbstractUser, view: View) -> Set[int]:
+        """The ids of the fields the user may not see, whatever the view shows."""
+
+        from jadawel.contrib.database.api.views.utils import (
+            get_hidden_field_ids_for_view_user,
+        )
+
+        return set(get_hidden_field_ids_for_view_user(user, view) or ())
+
     def get_view_field_aggregations(
         self,
         user: AbstractUser,
@@ -3262,7 +3274,18 @@ class ViewHandler(metaclass=jadawel_trace_methods(tracer)):
 
         # figure out which fields are visible
         visible_field_options = view_type.get_visible_field_options_in_order(view)
-        visible_field_ids = {o.field_id for o in visible_field_options}
+        if skip_perm_check:
+            # A saved group-by must not make its hidden field publicly visible, see
+            # `get_public_rows_queryset_and_field_ids`.
+            visible_field_ids = {
+                o.field_id
+                for o in visible_field_options
+                if not getattr(o, "hidden", False)
+            }
+        else:
+            visible_field_ids = {
+                o.field_id for o in visible_field_options
+            } - self._get_hidden_field_ids(user, view)
 
         if not adhoc_filters:
             adhoc_filters = AdHocFilters()
@@ -3399,6 +3422,14 @@ class ViewHandler(metaclass=jadawel_trace_methods(tracer)):
                 workspace=view.table.database.workspace,
                 context=view,
             )
+
+            if restrict_to_field_ids is None:
+                hidden_field_ids = self._get_hidden_field_ids(user, view)
+                for field_instance, _ in aggregations:
+                    if field_instance.id in hidden_field_ids:
+                        raise DatabaseFieldDoesNotExist(
+                            f"The field with id {field_instance.id} does not exist."
+                        )
 
         if model is None:
             model = view.table.get_model()

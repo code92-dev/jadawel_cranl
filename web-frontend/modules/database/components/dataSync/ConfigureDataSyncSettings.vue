@@ -125,7 +125,16 @@ export default {
       const valuesWithoutUndefined = Object.fromEntries(
         Object.entries(values).filter(([_, v]) => v !== undefined)
       )
-      await this.update(this.table, valuesWithoutUndefined, this.syncTableValue)
+      const updated = await this.update(
+        this.table,
+        valuesWithoutUndefined,
+        this.syncTableValue
+      )
+      if (!updated) {
+        return
+      }
+      // What is saved now is what the next change must be compared with.
+      this.dataSync = { ...this.dataSync, ...valuesWithoutUndefined }
       if (!this.syncTableValue) {
         this.completed = true
       }

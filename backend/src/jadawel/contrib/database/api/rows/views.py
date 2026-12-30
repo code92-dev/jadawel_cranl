@@ -78,8 +78,10 @@ from jadawel.contrib.database.api.views.errors import (
     ERROR_VIEW_FILTER_TYPE_UNSUPPORTED_FIELD,
 )
 from jadawel.contrib.database.api.views.utils import (
+    get_additional_hidden_field_ids,
     get_hidden_field_ids_for_table_user,
     get_hidden_field_ids_for_view_user,
+    get_visible_field_ids,
     serialize_single_row_metadata,
 )
 from jadawel.contrib.database.field_rules.collector import CascadeUpdatedRows
@@ -405,6 +407,11 @@ class RowsView(APIView):
         fields_base_queryset = Field.objects.select_related("content_type").filter(
             table=table
         )
+        # Fork: the fields the listing hides from a table-scoped guest can't be
+        # included, filtered, sorted or searched here either. See PATCHES.md.
+        hidden_field_ids = get_hidden_field_ids_for_table_user(request.user, table)
+        if hidden_field_ids:
+            fields_base_queryset = fields_base_queryset.exclude(id__in=hidden_field_ids)
         fields = get_include_exclude_fields(
             table,
             include,
@@ -419,7 +426,12 @@ class RowsView(APIView):
             content_type__model="linkrowfield"
         )
         link_row_joins = extract_link_row_joins_from_request(
-            request, link_row_fields, user_field_names=user_field_names
+            request,
+            link_row_fields,
+            user_field_names=user_field_names,
+            get_hidden_field_ids=lambda linked_table: get_additional_hidden_field_ids(
+                request.user, linked_table
+            ),
         )
         field_kwargs = {
             f"field_{link_row_join.link_row_field_id}": {"link_row_join": link_row_join}
@@ -451,17 +463,24 @@ class RowsView(APIView):
             )
             queryset = model.objects.all().enhance_by_fields(**field_kwargs)
 
+        visible_field_ids = get_visible_field_ids(model, hidden_field_ids)
         adhoc_filters = AdHocFilters.from_request(
-            request, user_field_names=user_field_names
+            request,
+            user_field_names=user_field_names,
+            only_filter_by_field_ids=visible_field_ids,
         )
         if adhoc_filters.has_any_filters:
             queryset = adhoc_filters.apply_to_queryset(model, queryset)
 
         if search:
-            queryset = queryset.search_all_fields(search, search_mode=search_mode)
+            queryset = queryset.search_all_fields(
+                search, visible_field_ids, search_mode=search_mode
+            )
 
         if order_by:
-            queryset = queryset.order_by_fields_string(order_by, user_field_names)
+            queryset = queryset.order_by_fields_string(
+                order_by, user_field_names, visible_field_ids
+            )
 
         paginator = PageNumberPagination(limit_page_size=settings.ROW_PAGE_SIZE_LIMIT)
         page = paginator.paginate_queryset(queryset, request, self)
@@ -470,6 +489,7 @@ class RowsView(APIView):
             RowSerializer,
             is_response=True,
             field_ids=[f.id for f in fields] if fields else None,
+            exclude_field_ids=hidden_field_ids,
             user_field_names=user_field_names,
             field_kwargs=field_kwargs,
         )
@@ -1260,7 +1280,11 @@ class RowMoveView(APIView):
         )
 
         serializer_class = get_row_serializer_class(
-            model, RowSerializer, is_response=True, user_field_names=user_field_names
+            model,
+            RowSerializer,
+            is_response=True,
+            user_field_names=user_field_names,
+            exclude_field_ids=get_hidden_field_ids_for_table_user(request.user, table),
         )
         serializer = serializer_class(row)
         return Response(serializer.data)
@@ -1829,6 +1853,12 @@ class RowAdjacentView(APIView):
 
         model = table.get_model()
 
+        hidden_field_ids = (
+            get_hidden_field_ids_for_view_user(request.user, view)
+            if view
+            else get_hidden_field_ids_for_table_user(request.user, table)
+        )
+
         adjacent_row = RowHandler().get_adjacent_row(
             model,
             row_id,
@@ -1836,17 +1866,13 @@ class RowAdjacentView(APIView):
             view=view,
             search=search,
             search_mode=search_mode,
+            only_search_by_field_ids=get_visible_field_ids(model, hidden_field_ids),
         )
 
         # Don't fail, just let the user know there isn't an adjacent row
         if adjacent_row is None:
             return Response(status=HTTP_204_NO_CONTENT)
 
-        hidden_field_ids = (
-            get_hidden_field_ids_for_view_user(request.user, view)
-            if view
-            else get_hidden_field_ids_for_table_user(request.user, table)
-        )
         serializer_class = get_row_serializer_class(
             model,
             RowSerializer,
@@ -1941,5 +1967,13 @@ class RowHistoryView(APIView):
         page = paginator.paginate_queryset(row_history, request, self)
 
         return paginator.get_paginated_response(
-            RowHistorySerializer(page, many=True).data
+            RowHistorySerializer(
+                page,
+                many=True,
+                context={
+                    "hidden_field_ids": get_hidden_field_ids_for_table_user(
+                        request.user, table
+                    )
+                },
+            ).data
         )

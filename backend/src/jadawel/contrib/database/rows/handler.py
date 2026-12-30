@@ -528,6 +528,7 @@ class RowHandler(metaclass=jadawel_trace_methods(tracer)):
         view=None,
         search=None,
         search_mode=None,
+        only_search_by_field_ids=None,
     ):
         """
         Fetches the adjacent row of the provided row in the provided table. By default,
@@ -546,6 +547,7 @@ class RowHandler(metaclass=jadawel_trace_methods(tracer)):
             the adjacent row will be fetched based on the search results.
         :param search_mode: The search mode that was used to fetch the row. If
             provided, the adjacent row will be fetched based on the search results.
+        :param only_search_by_field_ids: If provided, only these fields are searched.
         :return: The adjacent row instance if any, None otherwise.
         """
 
@@ -557,7 +559,9 @@ class RowHandler(metaclass=jadawel_trace_methods(tracer)):
             queryset = table_model.objects.all().enhance_by_fields()
 
         if search is not None:
-            queryset = queryset.search_all_fields(search, search_mode=search_mode)
+            queryset = queryset.search_all_fields(
+                search, only_search_by_field_ids, search_mode=search_mode
+            )
 
         return self.get_adjacent_row_in_queryset(queryset, row_id, previous=previous)
 
@@ -1936,10 +1940,18 @@ class RowHandler(metaclass=jadawel_trace_methods(tracer)):
             workspace=workspace,
             context=table,
         )
+        configuration = configuration or {}
+        if configuration.get("upsert_fields"):
+            # An upsert also changes rows that already exist.
+            CoreHandler().check_permissions(
+                user,
+                UpdateDatabaseRowOperationType.type,
+                workspace=workspace,
+                context=table,
+            )
         model = table.get_model()
 
         error_report = RowErrorReport(data)
-        configuration = configuration or {}
         update_handler = UpsertRowsMappingHandler(
             table=table,
             upsert_fields=configuration.get("upsert_fields") or [],

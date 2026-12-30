@@ -306,8 +306,11 @@ def test_postgresql_data_sync_get_properties(
 ):
     default_database = settings.DATABASES["default"]
     user, token = data_fixture.create_user_and_token()
+    database = data_fixture.create_database_application(user=user)
 
-    url = reverse("api:database:data_sync:properties")
+    url = reverse(
+        "api:database:data_sync:properties", kwargs={"database_id": database.id}
+    )
     response = api_client.post(
         url,
         {
@@ -425,6 +428,7 @@ def test_postgresql_data_sync_get_properties_unsupported_column_types(
 ):
     default_database = settings.DATABASES["default"]
     user, token = data_fixture.create_user_and_token()
+    database = data_fixture.create_database_application(user=user)
 
     with patch(
         "jadawel.contrib.database.data_sync.postgresql_data_sync_type.column_type_to_jadawel_field_type",
@@ -432,7 +436,9 @@ def test_postgresql_data_sync_get_properties_unsupported_column_types(
             "char": TextPostgreSQLSyncProperty,
         },
     ):
-        url = reverse("api:database:data_sync:properties")
+        url = reverse(
+            "api:database:data_sync:properties", kwargs={"database_id": database.id}
+        )
         response = api_client.post(
             url,
             {
@@ -797,6 +803,7 @@ def test_update_data_sync_table_changing_table_with_different_primary_key(
             data_sync=data_sync,
             synced_properties=["car_id"],
             postgresql_table=f"{create_postgresql_test_table}_2",
+            postgresql_password=default_database["PASSWORD"],
         )
         handler.sync_data_sync_table(user=user, data_sync=data_sync)
 

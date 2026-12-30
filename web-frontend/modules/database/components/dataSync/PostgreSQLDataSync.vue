@@ -33,7 +33,12 @@
       :error="fieldHasErrors(field.name)"
       required
       small-label
-      :protected-edit="update && field.protectedEdit"
+      :protected-edit="update && field.protectedEdit && !passwordRequired"
+      :helper-text="
+        field.protectedEdit && passwordRequired
+          ? $t('dataSyncType.credentialRequired')
+          : null
+      "
       class="margin-bottom-2"
       @enabled-protected-edit="values.postgresql_password = ''"
       @disable-protected-edit="values.postgresql_password = undefined"
@@ -155,6 +160,29 @@ export default {
       ],
     }
   },
+  computed: {
+    /**
+     * The backend refuses to use the stored password for another connection, so it
+     * must be entered again when anything else changes.
+     */
+    passwordRequired() {
+      return (
+        this.update &&
+        this.allowedValues.some(
+          (key) =>
+            key !== 'postgresql_password' &&
+            String(this.values[key]) !== String(this.defaultValues[key])
+        )
+      )
+    },
+  },
+  watch: {
+    passwordRequired(required) {
+      if (!required) {
+        this.values.postgresql_password = undefined
+      }
+    },
+  },
   validations() {
     return {
       values: {
@@ -174,7 +202,10 @@ export default {
           required: helpers.withMessage(
             this.$t('error.requiredField'),
             requiredIf(() => {
-              return this.values.postgresql_password !== undefined
+              return (
+                this.passwordRequired ||
+                this.values.postgresql_password !== undefined
+              )
             })
           ),
         },

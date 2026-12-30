@@ -656,3 +656,18 @@ class RowHistorySerializer(serializers.ModelSerializer):
             "after",
             "fields_metadata",
         ]
+
+    def to_representation(self, instance):
+        """Leaves the fields out that the `hidden_field_ids` context lists."""
+
+        representation = super().to_representation(instance)
+        hidden_field_ids = self.context.get("hidden_field_ids")
+        if hidden_field_ids:
+            hidden_keys = {f"field_{field_id}" for field_id in hidden_field_ids}
+            for name in ("before", "after", "fields_metadata"):
+                representation[name] = {
+                    key: value
+                    for key, value in (representation[name] or {}).items()
+                    if key not in hidden_keys
+                }
+        return representation

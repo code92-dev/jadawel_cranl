@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
-from typing import List
+from typing import TYPE_CHECKING, Callable, List
 
 from django.db.models import QuerySet
 
@@ -21,6 +21,9 @@ from jadawel.contrib.database.fields.models import (
 from jadawel.contrib.database.fields.utils import get_field_id_from_field_key
 from jadawel.core.db import specific_iterator
 from jadawel.core.utils import split_comma_separated_string
+
+if TYPE_CHECKING:
+    from jadawel.contrib.database.table.models import Table
 
 
 def get_include_exclude_field_ids(table, include=None, exclude=None):
@@ -213,7 +216,10 @@ class LinkRowJoin:
 
 
 def extract_link_row_joins_from_request(
-    request, link_row_fields: QuerySet["Field"], user_field_names: bool = False
+    request,
+    link_row_fields: QuerySet["Field"],
+    user_field_names: bool = False,
+    get_hidden_field_ids: Callable[["Table"], set[int]] | None = None,
 ) -> list[LinkRowJoin]:
     """
     Helper function to extract information about link row joins.
@@ -224,6 +230,8 @@ def extract_link_row_joins_from_request(
         that can be used.
     :param user_field_names: Whether user field names should be used both in
         the URL parameter and the output.
+    :param get_hidden_field_ids: Optionally returns the ids of the fields of a linked
+        table that the user may not see, and that can't be looked up.
     :return: A list of valid link row joins with link row fields and their
         lookups.
     """
@@ -252,6 +260,9 @@ def extract_link_row_joins_from_request(
         link_row_field = field.specific
         linked_table = link_row_field.link_row_table
         linked_table_model = linked_table.get_model()
+        hidden_field_ids = (
+            get_hidden_field_ids(linked_table) if get_hidden_field_ids else ()
+        )
         param_name = f"{link_row_field_ref}__join"
         if len(request.GET.getlist(param_name)) != 1:
             raise InvalidJoinParameterException()
@@ -267,6 +278,8 @@ def extract_link_row_joins_from_request(
                     if user_field_names
                     else linked_table_model.get_field_object(target_field_ref)
                 )
+                if field_obj["field"].id in hidden_field_ids:
+                    raise FieldDoesNotExist()
                 field_type = field_obj["type"]
                 if not field_type.can_be_target_of_adhoc_lookup:
                     raise IncompatibleField()

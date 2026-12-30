@@ -71,7 +71,7 @@ export default {
         this.loadingProperties = false
       }
     },
-    async fetchNonExistingProperties(type, values) {
+    async fetchNonExistingProperties(databaseId, type, values) {
       values.type = type
 
       this.loadingProperties = true
@@ -79,6 +79,7 @@ export default {
 
       try {
         const { data } = await DataSyncService(this.$client).fetchProperties(
+          databaseId,
           values
         )
         this.loadedProperties = true
@@ -120,7 +121,11 @@ export default {
         this.syncLoading = false
       }
     },
+    /**
+     * Returns whether the update was accepted.
+     */
     async update(table, values, syncTable = true) {
+      this.hideError()
       this.updateLoading = true
 
       try {
@@ -136,16 +141,24 @@ export default {
         if (syncTable) {
           await this.syncTable(this.table)
         }
+        return true
       } catch (error) {
-        if (error.handler && error.handler.code === 'ERROR_SYNC_ERROR') {
+        const messages = {
+          ERROR_SYNC_ERROR: error.handler?.detail,
+          ERROR_DATA_SYNC_CREDENTIAL_REQUIRED: this.$t(
+            'dataSyncType.credentialRequired'
+          ),
+        }
+        if (error.handler && error.handler.code in messages) {
           this.showError(
             this.$t('dataSyncType.syncError'),
-            error.handler.detail
+            messages[error.handler.code]
           )
           error.handler.handled()
-          return
+          return false
         }
         this.handleError(error)
+        return false
       } finally {
         this.updateLoading = false
       }
