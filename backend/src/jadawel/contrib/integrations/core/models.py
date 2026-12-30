@@ -85,6 +85,8 @@ class CoreGotoService(Service):
         null=True,
         blank=True,
         on_delete=models.SET_NULL,
+        # The migration adds a constraint that also works for an image without this.
+        db_constraint=False,
         related_name="+",
         help_text="The service to go to.",
     )
@@ -100,6 +102,8 @@ class CoreStartWorkflowService(Service):
         null=True,
         blank=True,
         on_delete=models.SET_NULL,
+        # The migration adds a constraint that also works for an image without this.
+        db_constraint=False,
         related_name="+",
         help_text="The workflow to start.",
     )

@@ -4,6 +4,9 @@ import django.db.models.deletion
 from django.db import migrations, models
 
 import jadawel.core.formula.field
+from jadawel.contrib.integrations.migrations.helpers.set_null_in_database import (
+    set_null_in_database,
+)
 
 
 class Migration(migrations.Migration):
@@ -41,6 +44,7 @@ class Migration(migrations.Migration):
                     "workflow",
                     models.ForeignKey(
                         blank=True,
+                        db_constraint=False,
                         help_text="The workflow to start.",
                         null=True,
                         on_delete=django.db.models.deletion.SET_NULL,
@@ -53,5 +57,10 @@ class Migration(migrations.Migration):
                 "abstract": False,
             },
             bases=("core.service",),
+        ),
+        set_null_in_database(
+            "integrations_corestartworkflowservice",
+            "workflow_id",
+            "automation_automationworkflow",
         ),
     ]

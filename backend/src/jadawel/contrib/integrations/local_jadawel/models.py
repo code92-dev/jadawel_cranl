@@ -145,6 +145,11 @@ class LocalJadawelUpsertRow(LocalJadawelTableService):
 
 
 class LocalJadawelManyRowsService(LocalJadawelTableService):
+    # The constraint is in the migration, so that the database empties this itself when
+    # an older image, which doesn't know this model, deletes the table.
+    table = models.ForeignKey(
+        Table, null=True, default=None, on_delete=models.SET_NULL, db_constraint=False
+    )
     rows = FormulaField(
         help_text="The rows: a list, or a text with a list in JSON, of objects with "
         "the names of fields as keys.",
