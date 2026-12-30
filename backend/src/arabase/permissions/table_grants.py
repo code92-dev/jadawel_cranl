@@ -87,6 +87,9 @@ EDITOR_ALLOWED: Set[str] = VIEWER_ALLOWED | {
     "database.table.update_row",
     "database.table.delete_row",
     "database.table.move_row",
+    # Checked per written cell on top of the row operation. The fields that are hidden
+    # from the guest are refused by `RowHandler`.
+    "database.table.field.write_values",
     "database.table.read_row_history",
     "database.table.view.create_row",
     "database.table.view.update_row",
@@ -392,6 +395,18 @@ class TableGrantPermissionManagerType(PermissionManagerType):
                 q=Q(id__in=Subquery(filtered.values("id")))
             )
         return decisions
+
+    # -- realtime --------------------------------------------------------
+
+    def get_table_payload_restriction(self, user, table):
+        """
+        Core hook: narrows the realtime events of a table down for a guest. Called
+        from `contrib/database/ws/pages.py` when someone starts listening to it.
+        """
+
+        from arabase.table_access.realtime import get_guest_restriction
+
+        return get_guest_restriction(user, table)
 
     # -- frontend --------------------------------------------------------
 

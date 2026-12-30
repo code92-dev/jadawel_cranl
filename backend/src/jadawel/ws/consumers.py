@@ -1,14 +1,20 @@
-from dataclasses import dataclass
+import time
+from dataclasses import dataclass, field
 from operator import attrgetter
 from typing import TYPE_CHECKING, Optional
 
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
-from jadawel.ws.registries import PageType, page_registry
+from jadawel.core.cache import local_cache
+from jadawel.ws.registries import PageType, PayloadRestriction, page_registry
 
 if TYPE_CHECKING:
     from django.contrib.auth.models import AbstractUser
+
+# A restriction is determined again when an event tells that it changed. This is the
+# upper limit in seconds for a change that no event told about.
+PAYLOAD_RESTRICTION_MAX_AGE = 30
 
 
 @dataclass
@@ -37,6 +43,41 @@ class PageScope:
 
     page_type: str
     page_parameters: dict[str, any]
+
+
+@dataclass
+class PageSubscription:
+    """
+    What the connection may receive from the channel group of a subscribed page.
+    """
+
+    page_scope: PageScope
+    restriction: PayloadRestriction | None
+    checked_at: float = field(default_factory=time.monotonic)
+
+
+def check_page_access(
+    user: "AbstractUser", web_socket_id: str, page_scope: PageScope
+) -> tuple[bool, PayloadRestriction | None]:
+    """
+    Checks if the user can be on the page.
+
+    :param user: The user of the connection.
+    :param web_socket_id: The web socket id of the connection.
+    :param page_scope: The page to check.
+    :return: Whether the user can be on the page, and what restricts the payloads
+        that the user receives there, if anything.
+    """
+
+    page_type = page_registry.get(page_scope.page_type)
+    parameters = page_scope.page_parameters
+
+    # The local cache is meant to live as long as a request, but it would live as long
+    # as the connection here, and keep answering with the permissions of back then.
+    with local_cache.context():
+        if not page_type.can_add(user, web_socket_id, **parameters):
+            return False, None
+        return True, page_type.get_payload_restriction(user, **parameters)
 
 
 class SubscribedPages:
@@ -128,6 +169,12 @@ class SubscribedPages:
 
 
 class CoreConsumer(AsyncJsonWebsocketConsumer):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # The subscription per channel group name.
+        self.page_subscriptions: dict[str, PageSubscription] = {}
+        self.had_payload_restriction = False
+
     async def connect(self):
         await self.accept()
 
@@ -220,14 +267,16 @@ class CoreConsumer(AsyncJsonWebsocketConsumer):
             "user", "web_socket_id", "resolved_page_type", "page_scope.page_parameters"
         )(context)
 
-        can_add = await database_sync_to_async(page_type.can_add)(
-            user, web_socket_id, **parameters
+        page_scope = PageScope(page_type=page_type.type, page_parameters=parameters)
+        can_add, restriction = await database_sync_to_async(check_page_access)(
+            user, web_socket_id, page_scope
         )
 
         if not can_add:
             return
 
         group_name = page_type.get_group_name(**parameters)
+        self._set_page_subscription(group_name, page_scope, restriction)
         await self.channel_layer.group_add(group_name, self.channel_name)
 
         permission_group_name = page_type.get_permission_channel_group_name(
@@ -236,7 +285,6 @@ class CoreConsumer(AsyncJsonWebsocketConsumer):
         if permission_group_name:
             await self.channel_layer.group_add(permission_group_name, self.channel_name)
 
-        page_scope = PageScope(page_type=page_type.type, page_parameters=parameters)
         self.scope["pages"].add(page_scope)
 
         await self.send_json(
@@ -266,6 +314,7 @@ class CoreConsumer(AsyncJsonWebsocketConsumer):
 
         group_name = page_type.get_group_name(**parameters)
         await self.channel_layer.group_discard(group_name, self.channel_name)
+        self.page_subscriptions.pop(group_name, None)
 
         page_scope = PageScope(page_type=page_type.type, page_parameters=parameters)
 
@@ -330,7 +379,89 @@ class CoreConsumer(AsyncJsonWebsocketConsumer):
                     }
                     await self._remove_page_scope(content, send_confirmation=True)
 
+    def _set_page_subscription(
+        self,
+        group_name: str,
+        page_scope: PageScope,
+        restriction: PayloadRestriction | None,
+    ):
+        self.page_subscriptions[group_name] = PageSubscription(page_scope, restriction)
+        if restriction is not None:
+            self.had_payload_restriction = True
+
+    async def _refresh_page_subscription(self, group_name: str):
+        """
+        Checks again if, and with what restriction, the user can be on the page.
+        Unsubscribes the connection from the page if not.
+        """
+
+        page_scope = self.page_subscriptions[group_name].page_scope
+        can_add, restriction = await database_sync_to_async(check_page_access)(
+            self.scope["user"], self.scope["web_socket_id"], page_scope
+        )
+        if can_add:
+            self._set_page_subscription(group_name, page_scope, restriction)
+        else:
+            await self._remove_page_scope(
+                {"remove_page": page_scope.page_type, **page_scope.page_parameters}
+            )
+
+    async def _get_payload_for_user(self, event: dict) -> dict | None:
+        """
+        Returns what the user of this connection may see of a payload that is
+        broadcasted to a channel group, or None if that's nothing.
+        """
+
+        payload = event["payload"]
+        group_name = event.get("group_name")
+
+        if group_name is None:
+            # Sent by a worker that still runs the previous version.
+            return None if self.had_payload_restriction else payload
+
+        subscription = self.page_subscriptions.get(group_name)
+        if subscription is None:
+            # Was still queued when the connection left the page.
+            return None
+
+        restriction = subscription.restriction
+        if restriction is None:
+            return payload
+
+        outdated = [
+            name
+            for name, other in self.page_subscriptions.items()
+            if other.restriction and other.restriction.is_outdated_by(payload)
+        ]
+        age = time.monotonic() - subscription.checked_at
+        if age > PAYLOAD_RESTRICTION_MAX_AGE and group_name not in outdated:
+            outdated.append(group_name)
+        for name in outdated:
+            await self._refresh_page_subscription(name)
+
+        subscription = self.page_subscriptions.get(group_name)
+        if subscription is None:
+            return None
+        if subscription.restriction is None:
+            return payload
+        return subscription.restriction.restrict(payload, previous=restriction)
+
     # Event handlers
+
+    async def refresh_page_permissions(self, event):
+        """
+        Checks all the subscribed pages again if the access of the user of this
+        connection has changed.
+
+        :param event: The event containing the ids of the users whose access changed.
+        """
+
+        user = self.scope["user"]
+        if user is None or user.id not in event["user_ids"]:
+            return
+
+        for group_name in list(self.page_subscriptions):
+            await self._refresh_page_subscription(group_name)
 
     async def force_disconnect_users(self, event):
         """
@@ -412,7 +543,6 @@ class CoreConsumer(AsyncJsonWebsocketConsumer):
         """
 
         web_socket_id = self.scope["web_socket_id"]
-        payload = event["payload"]
         ignore_web_socket_id = event["ignore_web_socket_id"]
         exclude_user_ids = set(event.get("exclude_user_ids", None) or [])
         user_id = self.scope["user"].id
@@ -421,7 +551,9 @@ class CoreConsumer(AsyncJsonWebsocketConsumer):
             return
 
         if not ignore_web_socket_id or ignore_web_socket_id != web_socket_id:
-            await self.send_json(payload)
+            payload = await self._get_payload_for_user(event)
+            if payload is not None:
+                await self.send_json(payload)
 
     async def users_removed_from_permission_group(self, event):
         """

@@ -172,12 +172,13 @@ describe('TableGrantsPermissionManagerType', () => {
     const viewer = { is_guest: true, table_grants: { 100: 'VIEWER' } }
     const editor = { is_guest: true, table_grants: { 100: 'EDITOR' } }
 
-    expect(manager.hasPermission(viewer, 'database.table.create_row')).toBe(
-      false
-    )
-    expect(
-      manager.hasPermission(editor, 'database.table.create_row')
-    ).toBeUndefined()
+    for (const operation of [
+      'database.table.create_row',
+      'database.table.field.write_values',
+    ]) {
+      expect(manager.hasPermission(viewer, operation)).toBe(false)
+      expect(manager.hasPermission(editor, operation)).toBeUndefined()
+    }
   })
 
   test('never grants anything on its own', () => {

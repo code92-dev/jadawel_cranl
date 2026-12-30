@@ -19,6 +19,7 @@ from arabase.table_access.exceptions import (
     TableNotInWorkspace,
 )
 from arabase.table_access.models import PendingTableGrant, TableAccessLevel, TableGrant
+from arabase.table_access.realtime import refresh_realtime_access
 from jadawel.contrib.database.models import Table
 from jadawel.core.handler import CoreHandler
 from jadawel.core.models import Workspace, WorkspaceInvitation, WorkspaceUser
@@ -26,7 +27,7 @@ from jadawel.core.operations import (
     CreateInvitationsWorkspaceOperationType,
     ListInvitationsWorkspaceOperationType,
 )
-from jadawel.core.signals import workspace_invitation_accepted
+from jadawel.core.signals import workspace_invitation_accepted, workspace_user_updated
 
 
 def _tables_in_workspace(workspace: Workspace, table_ids: Iterable[int]) -> List[Table]:
@@ -167,6 +168,7 @@ class TableAccessHandler:
                     for entry in tables
                 ]
             )
+            refresh_realtime_access([workspace_user.user_id])
         return grants
 
     def revoke_guest(
@@ -230,10 +232,23 @@ def materialise_pending_grants(
             for entry in pending
         ]
     )
+    refresh_realtime_access([user.id])
+
+
+def refresh_updated_workspace_user(
+    sender: Any, workspace_user: WorkspaceUser, **kwargs: Any
+) -> None:
+    """The role may have changed to or from guest while the user has a table open."""
+
+    refresh_realtime_access([workspace_user.user_id])
 
 
 def connect_table_access_signals() -> None:
     workspace_invitation_accepted.connect(
         materialise_pending_grants,
         dispatch_uid="arabase_materialise_pending_table_grants",
+    )
+    workspace_user_updated.connect(
+        refresh_updated_workspace_user,
+        dispatch_uid="arabase_refresh_realtime_access",
     )

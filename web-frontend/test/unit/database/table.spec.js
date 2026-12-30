@@ -12,6 +12,7 @@ describe('Table Component Tests', () => {
   beforeEach(() => {
     testApp = new TestApp()
     mockServer = testApp.mockServer
+    testApp.authenticate({})
     // The snapshot below asserts a core-only toolbar; the fork's row-coloring
     // types would add the Color menu item to it.
     scopeOutArabaseRowColoring(testApp.store.$registry)
@@ -24,7 +25,7 @@ describe('Table Component Tests', () => {
       await givenASingleSimpleTableInTheServer()
 
     const tableComponent = await testApp.mount(Table, {
-      route: `/database/${application.id}/table/${table.id}/${gridView.id}?token=fake`,
+      route: `/database/${application.id}/table/${table.id}/${gridView.id}`,
     })
 
     expect(tableComponent.html()).toMatchSnapshot()
@@ -57,7 +58,7 @@ describe('Table Component Tests', () => {
     mockServer.mock.onGet(`/database/field-rules/${table.id}/`).reply(200, [])
 
     const tableComponent = await testApp.mount(Table, {
-      route: `/database/${application.id}/table/${table.id}/${gridView.id}?token=fake`,
+      route: `/database/${application.id}/table/${table.id}/${gridView.id}`,
     })
 
     mockServer.resetMockEndpoints()
@@ -88,7 +89,7 @@ describe('Table Component Tests', () => {
       await givenASingleSimpleTableInTheServer()
 
     const tableComponent = await testApp.mount(Table, {
-      route: `/database/${application.id}/table/${table.id}/${gridView.id}?token=fake`,
+      route: `/database/${application.id}/table/${table.id}/${gridView.id}`,
     })
 
     await flushPromises()

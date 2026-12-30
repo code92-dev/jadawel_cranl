@@ -4,6 +4,37 @@ from jadawel.core.registry import Instance, Registry
 from jadawel.ws.tasks import broadcast_many_to_channel_group, broadcast_to_channel_group
 
 
+class PayloadRestriction:
+    """
+    Narrows the payloads of a page down to what one user may see. See
+    `PageType.get_payload_restriction`.
+    """
+
+    def is_outdated_by(self, payload: dict) -> bool:
+        """
+        :param payload: The payload that is about to be sent to the user.
+        :return: True if the payload announces a change after which this restriction
+            must be determined again.
+        """
+
+        return False
+
+    def restrict(
+        self, payload: dict, previous: Optional["PayloadRestriction"] = None
+    ) -> Optional[dict]:
+        """
+        :param payload: The payload that is broadcasted to the page. It must not be
+            changed in place, because it can be shared with other connections.
+        :param previous: The restriction that applied until this payload, if the
+            payload outdated it.
+        :return: What the user may see of the payload, or None to send nothing.
+        """
+
+        raise NotImplementedError(
+            "Each payload restriction must have its own restrict method."
+        )
+
+
 class PageType(Instance):
     """
     The page registry holds the pages where the users can subscribe/add himself to.
@@ -74,6 +105,22 @@ class PageType(Instance):
 
         :param kwargs: The additional parameters including their provided values.
         :return: The permission group name relevant to the page.
+        """
+
+        return None
+
+    def get_payload_restriction(self, user, **kwargs) -> Optional[PayloadRestriction]:
+        """
+        Everyone on a page receives the same payloads. If this user may see only a
+        part of them, then this must return what narrows them down. The consumer
+        keeps it for as long as the user stays on the page, so that it costs no query
+        per event.
+
+        It's only called for a user that is allowed on the page by `can_add`.
+
+        :param user: The user that is being added to the page.
+        :param kwargs: The additional parameters including their provided values.
+        :return: The restriction, or None if the user may receive every payload.
         """
 
         return None

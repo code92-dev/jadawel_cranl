@@ -53,6 +53,26 @@ async def send_message_to_channel_group(
         await channel_layer.close_pools()
 
 
+@app.task(name="jadawel.ws.tasks.refresh_page_permissions", bind=True)
+def refresh_page_permissions(self, user_ids: List[int]):
+    """
+    Must be called when the access of the provided users has changed. Their open
+    connections check the permissions again of every page they're subscribed to, and
+    leave the pages that they're no longer allowed on.
+
+    :param user_ids: The ids of the users whose access has changed.
+    """
+
+    from asgiref.sync import async_to_sync
+    from channels.layers import get_channel_layer
+
+    async_to_sync(send_message_to_channel_group)(
+        get_channel_layer(),
+        "users",
+        {"type": "refresh_page_permissions", "user_ids": user_ids},
+    )
+
+
 @app.task(name="jadawel.ws.tasks.broadcast_to_users", bind=True)
 def broadcast_to_users(
     self,
@@ -227,6 +247,7 @@ def broadcast_many_to_channel_group(
             channel_group_name,
             {
                 "type": "broadcast_to_group",
+                "group_name": channel_group_name,
                 "payload": payload,
                 "ignore_web_socket_id": ignore_web_socket_id,
                 "exclude_user_ids": exclude_user_ids,
@@ -269,6 +290,7 @@ def broadcast_to_channel_group(
         channel_group_name,
         {
             "type": "broadcast_to_group",
+            "group_name": channel_group_name,
             "payload": payload,
             "ignore_web_socket_id": ignore_web_socket_id,
             "exclude_user_ids": exclude_user_ids,

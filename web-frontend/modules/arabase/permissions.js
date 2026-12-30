@@ -112,6 +112,7 @@ const GUEST_EDITOR_OPERATIONS = [
   'database.table.update_row',
   'database.table.delete_row',
   'database.table.move_row',
+  'database.table.field.write_values',
   'database.table.read_row_history',
   'database.table.view.create_row',
   'database.table.view.update_row',

@@ -1,10 +1,6 @@
-import {
-  getTokenIfEnoughTimeLeft,
-  setToken,
-  setUserSessionCookie,
-} from '@jadawel/modules/core/utils/auth'
+import { getTokenIfEnoughTimeLeft } from '@jadawel/modules/core/utils/auth'
 
-export default defineNuxtRouteMiddleware(async (to) => {
+export default defineNuxtRouteMiddleware(async () => {
   const nuxtApp = useNuxtApp()
   const store = nuxtApp.$store
   const event = import.meta.server ? useRequestEvent() : null
@@ -14,18 +10,9 @@ export default defineNuxtRouteMiddleware(async (to) => {
     return
   }
 
-  const userSession = to.query.user_session
-  if (userSession) {
-    await setUserSessionCookie(nuxtApp, userSession)
-  }
-
-  // token can be in the query string (SSO) or in the cookies (previous session)
-  let refreshToken = to.query.token
-  if (refreshToken) {
-    await setToken(nuxtApp, refreshToken)
-  } else {
-    refreshToken = await getTokenIfEnoughTimeLeft(nuxtApp)
-  }
+  // Only the cookie of a previous session signs the user in. Never take a token from
+  // the query string: a link could then sign its visitor in to someone else's account.
+  const refreshToken = await getTokenIfEnoughTimeLeft(nuxtApp)
 
   if (refreshToken) {
     try {

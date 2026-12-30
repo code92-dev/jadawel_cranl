@@ -45,6 +45,16 @@ Tests are in `backend/tests/arabase/test_security_*.py` and beside the code they
 | `web-frontend/modules/builder/components/elements/components/TextElement.vue`, `core/{editor/mention,utils/string}.js` | Code blocks and mention names are escaped | Both end up in `v-html` |
 | `web-frontend/modules/builder/utils/urlResolution.js`, `core/utils/url.js` | The scheme is read the way a browser reads it (control characters, tabs, newlines) | `java\nscript:` passed the check |
 
+**Table guests, live updates and unsafe links**
+
+| File | Change | Reason |
+| ---- | ------ | ------ |
+| `backend/src/jadawel/ws/{registries,consumers,tasks}.py`, `contrib/database/ws/pages.py` | `PageType.get_payload_restriction` narrows the live events of a page per user, with a `get_table_payload_restriction` hook for permission managers (rule in `arabase/table_access/realtime.py`); access is checked again when it changes and at most 30 seconds later; a refused subscribe no longer crashes the socket | Live events carried complete rows, fields and history to guests |
+| `backend/src/jadawel/ws/signals.py` | `application_updated` leaves out `tables` | It named tables that were not granted |
+| `backend/src/jadawel/contrib/database/{rows/handler,api/rows/views}.py` | Row names and row writes respect the fields hidden from a guest | A hidden primary field could be read, and hidden cells written |
+| `web-frontend/modules/database/fieldTypes.js`, `core/components/Button.vue` | Select options are escaped in the API docs; buttons drop `javascript:`, `vbscript:` and `data:` links | Script injection from cell values |
+| `web-frontend/modules/core/middleware/authentication.js`, `test/unit/database/{table,view}.spec.js`, `e2e-tests/pages/{jadawelPage,workspacePage}.ts` | `?token=` and `?user_session=` no longer sign anyone in | A link could sign its visitor in to someone else's account |
+
 **Integrations, automations and published apps**
 
 | File | Change | Reason |

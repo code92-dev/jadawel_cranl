@@ -20,7 +20,8 @@ export class WorkspacePage extends JadawelPage {
     const realtimeReady = this.page.waitForEvent("websocket", {
       predicate: (socket) => socket.url().includes("/ws/core/"),
     });
-    await this.page.goto(`${this.baseUrl}?token=${this.user.refreshToken}`);
+    await this.setSessionCookie(this.user);
+    await this.page.goto(this.baseUrl);
     return await realtimeReady;
   }
 

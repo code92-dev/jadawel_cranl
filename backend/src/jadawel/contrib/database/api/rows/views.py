@@ -770,7 +770,13 @@ class RowNamesView(APIView):
 
             token_handler.check_table_permissions(request, "read", table, False)
 
-            result[table_id] = row_handler.get_row_names(table, row_ids)
+            result[table_id] = row_handler.get_row_names(
+                table,
+                row_ids,
+                hidden_field_ids=get_hidden_field_ids_for_table_user(
+                    request.user, table
+                ),
+            )
 
         return Response(result)
 
