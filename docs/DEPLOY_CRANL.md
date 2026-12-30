@@ -238,20 +238,35 @@ cd /jadawel/backend/src/jadawel
 ```
 
 The command also lists every workflow with a wait step. The older image cannot open
-these workflows or their history: remove the wait step and publish the workflow again
-before going back. Two places keep the step even then, and the command does not clear
-them:
+these workflows or their history, and it cannot delete a wait step or anything that has
+one. That stops more than the workflow itself:
 
-- **The trash.** The older image cannot delete a wait step, or a workflow or automation
-  that has one. Its clean-up takes the oldest entry first and stops at an error, so once
-  such an entry is due, after three days, nothing in the trash of the whole site is
-  permanently deleted anymore. Permanently delete these entries in the trash of their
-  workspace before going back.
-- **Earlier published versions.** On the older image, publishing a workflow again fails if
-  an earlier version of it had a wait step.
+- **The trash.** Its clean-up takes the oldest entry first and stops at an error. So once
+  a wait step in the trash is due, after three days, nothing in the trash of the whole
+  site is permanently deleted anymore, tables and rows included. The same goes for a
+  trashed workflow, automation or workspace that has one.
+- **Earlier published versions.** Publishing the workflow again fails, and so does the
+  hourly clean-up of old runs, for all workflows.
 
-Nothing is lost in either case, and both work again once the newer image is back. Runs that
-start waiting after the command are not covered, so deploy the older image right after it.
+So do this, in this order, while the container still runs the new image:
+
+1. Run `end_waiting_runs` without options and look at the list. Remove the wait step from
+   the workflows in `editor`, and publish those with `published` again. Delete a
+   `snapshot` that is listed.
+2. Remove the steps nobody uses anymore, from the trash, earlier versions and test runs:
+
+   ```bash
+   /jadawel/venv/bin/python manage.py end_waiting_runs --remove-steps        # only shows the numbers
+   /jadawel/venv/bin/python manage.py end_waiting_runs --remove-steps --yes  # ends the runs and removes the steps
+   ```
+
+3. The list at the end has to be empty. Then deploy the older image right away: runs that
+   start waiting and steps that are trashed after the command are not covered.
+
+The command never touches a workflow that is being edited, or its current published
+version, also when that is paused or disabled. What it removes is gone for good, together
+with the entries of that step in the history. A workflow in the trash can still be restored,
+without the step, and has to be published again.
 Leave the migrations in place: the older image works with the extra columns.
 
 ## MCP sign-in
