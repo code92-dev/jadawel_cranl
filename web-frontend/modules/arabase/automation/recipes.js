@@ -52,6 +52,13 @@ export const RECIPES = [
     // The row is read again after the wait: it may have changed meanwhile.
     steps: ['wait', 'local_jadawel_get_row', 'smtp_email'],
   },
+  {
+    key: 'remind_until_done',
+    category: 'notify',
+    trigger: 'local_jadawel_rows_created',
+    // The last step goes back to the wait, while the row read again isn't done.
+    steps: ['wait', 'smtp_email', 'local_jadawel_get_row', 'goto'],
+  },
   // Keep tables in order
   {
     key: 'task_for_new_row',

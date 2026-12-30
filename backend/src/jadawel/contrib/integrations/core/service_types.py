@@ -63,6 +63,7 @@ from jadawel.contrib.integrations.core.inbound_email import (
 )
 from jadawel.contrib.integrations.core.integration_types import SMTPIntegrationType
 from jadawel.contrib.integrations.core.models import (
+    CoreGotoService,
     CoreHTTPRequestService,
     CoreHTTPTriggerService,
     CoreInboundEmailTriggerService,
@@ -2461,6 +2462,116 @@ class CoreInboundEmailTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
             import_export_config=import_export_config,
             **kwargs,
         )
+
+
+class CoreGotoServiceType(CoreServiceType):
+    """
+    Decides whether to go to another service. What owns the services, like a workflow,
+    checks that destination and goes there.
+    """
+
+    type = "goto"
+    model_class = CoreGotoService
+    dispatch_types = [DispatchTypes.ACTION]
+
+    allowed_fields = ["condition", "destination_service_id"]
+    serializer_field_names = ["condition", "destination_service_id"]
+    simple_formula_fields = ["condition"]
+
+    # The destinations of the services of an import, which can only be set once all of
+    # them were imported.
+    PENDING_DESTINATIONS = "goto_destination_services"
+
+    class SerializedDict(ServiceDict):
+        condition: str
+        destination_service_id: int
+
+    @property
+    def serializer_field_overrides(self):
+        from jadawel.core.formula.serializers import FormulaSerializerField
+
+        return {
+            "condition": FormulaSerializerField(
+                help_text=CoreGotoService._meta.get_field("condition").help_text,
+                required=False,
+            ),
+            "destination_service_id": serializers.IntegerField(
+                help_text=CoreGotoService._meta.get_field(
+                    "destination_service"
+                ).help_text,
+                required=False,
+                allow_null=True,
+            ),
+        }
+
+    def create_instance_from_serialized(
+        self, serialized_values, id_mapping, *args, **kwargs
+    ):
+        destination_id = serialized_values.pop("destination_service_id", None)
+        service = super().create_instance_from_serialized(
+            serialized_values, id_mapping, *args, **kwargs
+        )
+        if destination_id is not None:
+            pending = id_mapping.setdefault(self.PENDING_DESTINATIONS, {})
+            pending[service.id] = destination_id
+        return service
+
+    def get_schema_name(self, service: CoreGotoService) -> str:
+        return f"Goto{service.id}Schema"
+
+    def generate_schema(
+        self,
+        service: CoreGotoService,
+        allowed_fields: Optional[List[str]] = None,
+    ) -> Optional[Dict[str, Any]]:
+        properties = {"went_back": {"type": "boolean", "title": _("Went back")}}
+        if allowed_fields is not None:
+            properties = {k: v for k, v in properties.items() if k in allowed_fields}
+
+        return {
+            "title": self.get_schema_name(service),
+            "type": "object",
+            "properties": properties,
+        }
+
+    def formulas_to_resolve(self, service: CoreGotoService) -> list[FormulaToResolve]:
+        if not self._has_condition(service):
+            return []
+
+        return [
+            FormulaToResolve(
+                "condition",
+                service.condition,
+                lambda value: ensure_boolean(value, False),
+                'property "condition"',
+            )
+        ]
+
+    def _has_condition(self, service: CoreGotoService) -> bool:
+        condition = JadawelFormulaObject.to_formula(service.condition)
+        return bool(condition["formula"].strip())
+
+    def dispatch_data(
+        self,
+        service: CoreGotoService,
+        resolved_values: Dict[str, Any],
+        dispatch_context: DispatchContext,
+    ) -> DispatchResult:
+        if not resolved_values.get("condition", True):
+            return DispatchResult(data={"went_back": False})
+
+        if service.destination_service_id is None:
+            raise ServiceImproperlyConfiguredDispatchException(
+                "The step to go back to is not chosen, or it was deleted."
+            )
+
+        return DispatchResult(
+            data={"went_back": True},
+            destination_service_id=service.destination_service_id,
+        )
+
+    def dispatch_transform(self, data: DispatchResult) -> DispatchResult:
+        return data
 
 
 class CoreWaitServiceType(CoreServiceType):

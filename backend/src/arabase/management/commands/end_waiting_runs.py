@@ -1,9 +1,9 @@
 """Ends the workflow runs an image from before the wait and retry steps can't finish.
 
 Such an image doesn't know the tasks these runs are waiting for, so they would stay
-"started" and count towards the limit of runs. It also doesn't know the wait step itself,
-so the workflows that have one are listed. This runs with the new image, just before the
-older one is deployed.
+"started" and count towards the limit of runs. An older image also can't open a workflow
+with a type of step that didn't exist yet, so the workflows that have one are listed. This
+runs with the new image, just before the older one is deployed.
 """
 
 from collections import defaultdict
@@ -18,8 +18,12 @@ from jadawel.contrib.automation.history.models import (
     AutomationNodeHistory,
     AutomationWorkflowHistory,
 )
-from jadawel.contrib.automation.nodes.models import CoreWaitActionNode
+from jadawel.contrib.automation.nodes.models import AutomationNode
+from jadawel.contrib.automation.nodes.registries import automation_node_type_registry
 from jadawel.contrib.automation.workflows.constants import WorkflowState
+
+# The types of steps that were added, the oldest first.
+ADDED_STEPS = ["wait", "goto"]
 
 REASON = (
     "The run was stopped because an older version of Jadawel, which can't go on with "
@@ -30,8 +34,8 @@ REASON = (
 class Command(BaseCommand):
     help = (
         "Ends the workflow runs that wait or that have to try a step again, and lists "
-        "the workflows with a wait step. Run it just before going back to an image from "
-        "before these existed."
+        "the workflows with a type of step that an older image may not know. Run it just "
+        "before going back to an older image."
     )
 
     def add_arguments(self, parser):
@@ -84,10 +88,8 @@ class Command(BaseCommand):
 
     def _list_workflows(self):
         places = defaultdict(set)
-        nodes = CoreWaitActionNode.objects_and_trash.select_related(
-            "workflow__automation__published_from__automation"
-        )
-        for node in nodes:
+        steps = defaultdict(set)
+        for step, node in self._get_added_steps():
             original = node.workflow.automation.published_from
             if node.trashed:
                 place = "trash"
@@ -98,11 +100,26 @@ class Command(BaseCommand):
             else:
                 place = "earlier version or test run"
             places[original or node.workflow].add(place)
+            steps[original or node.workflow].add(step)
 
-        self.stdout.write(f"{len(places)} workflows with a wait step:")
+        self.stdout.write(
+            f"{len(places)} workflows with a step an older image may not know:"
+        )
         for workflow in sorted(places, key=lambda workflow: workflow.id):
             self.stdout.write(
                 f"  workflow {workflow.id} of automation {workflow.automation_id}, "
                 f"workspace {workflow.automation.workspace_id}: "
-                f"{', '.join(sorted(places[workflow]))}"
+                f"{', '.join(sorted(places[workflow]))} "
+                f"({', '.join(sorted(steps[workflow], key=ADDED_STEPS.index))})"
             )
+
+    def _get_added_steps(self):
+        for step in ADDED_STEPS:
+            model = automation_node_type_registry.get(step).model_class
+            nodes = AutomationNode.objects_and_trash.filter(
+                id__in=model.objects_and_trash.values("automationnode_ptr_id")
+            )
+            for node in nodes.select_related(
+                "workflow__automation__published_from__automation"
+            ):
+                yield step, node

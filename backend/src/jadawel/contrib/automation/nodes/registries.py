@@ -136,6 +136,15 @@ class AutomationNodeType(
         :param node: The node instance that was just created.
         """
 
+    def after_import(self, node: AutomationNode, id_mapping: Dict[str, Any]) -> None:
+        """
+        A hook called after all the nodes of an import were created. Can be overridden
+        to set a reference to another node.
+
+        :param node: The node that was imported.
+        :param id_mapping: The new id for each old id, per data type.
+        """
+
     def get_service_type(self) -> Optional[ServiceTypeSubClass]:
         return (
             service_type_registry.get(self.service_type) if self.service_type else None

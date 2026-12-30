@@ -46,7 +46,16 @@
     "aiAgent": "موجه الذكاء الاصطناعي",
     "slackWriteMessageName": "إرسال رسالة سلاك",
     "slackWriteMessageLabel": "أرسل رسالة إلى #{channel}",
-    "waitLabel": "الانتظار"
+    "waitLabel": "الانتظار",
+    "gotoLabel": "الرجوع إلى خطوة",
+    "gotoDestinationInvalid": "حُذفت الخطوة المطلوب الرجوع إليها، أو لم تعد تسبق هذه الخطوة."
+  },
+  "gotoNodeForm": {
+    "destinationLabel": "الخطوة المطلوب الرجوع إليها",
+    "destinationHelper": "يتابع التشغيل من تلك الخطوة. يمكن أن يرجع التشغيل الواحد {max} مرة على الأكثر.",
+    "destinationEmpty": "لا توجد خطوة قبل هذه الخطوة يمكن الرجوع إليها.",
+    "conditionLabel": "فقط عندما يتحقق هذا الشرط",
+    "conditionHelper": "من دون شرط يرجع التشغيل كل مرة، حتى يتوقف عند الحد الأقصى."
   },
   "workflowNode": {
     "actionDelete": "حذف",

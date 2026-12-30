@@ -27,9 +27,12 @@ import {
   CoreHTTPTriggerServiceType,
   CoreIteratorServiceType,
   CoreWaitServiceType,
+  CoreGotoServiceType,
 } from '@jadawel/modules/integrations/core/serviceTypes'
 import { AIAgentServiceType } from '@jadawel/modules/integrations/ai/serviceTypes'
 import { uuid } from '@jadawel/modules/core/utils/string'
+import NodeGraphHandler from '@jadawel/modules/automation/utils/nodeGraphHandler'
+import GotoNodeForm from '@jadawel/modules/automation/components/form/GotoNodeForm'
 import { SlackWriteMessageServiceType } from '@jadawel/modules/integrations/slack/serviceTypes'
 
 export class NodeType extends Registerable {
@@ -151,9 +154,12 @@ export class NodeType extends Registerable {
    * Returns whether the node is in-error or not.
    * By default, this is derived from the service type's `isInError`
    * method, but can be overridden by the node type.
+   * @param {object} service - The service of the node.
+   * @param {object} node - The node itself, if the caller has it.
+   * @param {object} workflow - The workflow of the node, if the caller has it.
    * @returns {boolean} - Whether the properties are in-error.
    */
-  isInError({ service }) {
+  isInError({ service, node, workflow }) {
     return this.serviceType.isInError({ service })
   }
 
@@ -164,9 +170,10 @@ export class NodeType extends Registerable {
    * @param {object} service - The service of the node.
    * @param {object} node - The node for which the
    *  error message is being retrieved.
+   * @param {object} workflow - The workflow of the node, if the caller has it.
    * @returns {string} - The error message.
    */
-  getErrorMessage({ service, node }) {
+  getErrorMessage({ service, node, workflow }) {
     return this.serviceType.getErrorMessage({ service })
   }
 
@@ -739,6 +746,73 @@ export class CoreWaitNodeType extends ActionNodeTypeMixin(
 
   get serviceType() {
     return this.app.$registry.get('service', CoreWaitServiceType.getType())
+  }
+}
+
+export class CoreGotoNodeType extends ActionNodeTypeMixin(
+  UtilityNodeMixin(NodeType)
+) {
+  hasErrorPolicy = false
+
+  static getType() {
+    return 'goto'
+  }
+
+  getOrder() {
+    return 11
+  }
+
+  get name() {
+    return this.app.$i18n.t('nodeType.gotoLabel')
+  }
+
+  get serviceType() {
+    return this.app.$registry.get('service', CoreGotoServiceType.getType())
+  }
+
+  get formComponent() {
+    return GotoNodeForm
+  }
+
+  /**
+   * The steps the node can go back to, in the order they run: the ones it always comes
+   * after, in the same loop. The backend checks the same.
+   */
+  getDestinations({ workflow, node }) {
+    const graph = new NodeGraphHandler(workflow)
+    const parentIds = (positions) =>
+      positions
+        .filter(([, position]) => position === 'child')
+        .map(([parent]) => parent.id)
+        .join()
+
+    const positions = graph.getPreviousPositions(node)
+    return positions
+      .map(([previous]) => previous)
+      .filter(
+        (previous) =>
+          previous &&
+          !this.app.$registry.get('node', previous.type).isTrigger &&
+          parentIds(graph.getPreviousPositions(previous)) ===
+            parentIds(positions)
+      )
+  }
+
+  getErrorMessage({ service, node, workflow }) {
+    const error = super.getErrorMessage({ service })
+    if (error || !node || !workflow) {
+      return error
+    }
+
+    return this.getDestinations({ workflow, node }).some(
+      (destination) => destination.service.id === service.destination_service_id
+    )
+      ? ''
+      : this.app.$i18n.t('nodeType.gotoDestinationInvalid')
+  }
+
+  isInError(params) {
+    return Boolean(this.getErrorMessage(params))
   }
 }
 

@@ -25,6 +25,7 @@ import {
   CoreHttpRequestNodeType,
   CoreIteratorNodeType,
   CoreWaitNodeType,
+  CoreGotoNodeType,
   CoreSMTPEmailNodeType,
   CoreRouterNodeType,
   CorePeriodicTriggerNodeType,
@@ -120,6 +121,7 @@ export default defineNuxtPlugin({
     $registry.register('node', new CoreResponseNodeType(context))
     $registry.register('node', new CoreIteratorNodeType(context))
     $registry.register('node', new CoreWaitNodeType(context))
+    $registry.register('node', new CoreGotoNodeType(context))
     $registry.register('node', new SlackWriteMessageNodeType(context))
     $registry.register('node', new LocalJadawelDeleteRowActionNodeType(context))
     $registry.register('node', new LocalJadawelGetRowActionNodeType(context))

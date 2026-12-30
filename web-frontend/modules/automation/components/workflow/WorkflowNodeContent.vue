@@ -257,7 +257,11 @@ const loading = computed(() => {
   return store.getters['automationWorkflowNode/getLoading'](props.node)
 })
 const isInError = computed(() => {
-  return nodeType.value.isInError({ service: props.node.service })
+  return nodeType.value.isInError({
+    service: props.node.service,
+    node: props.node,
+    workflow: workflow.value,
+  })
 })
 
 /**
@@ -269,6 +273,7 @@ const errorMessage = computed(() => {
   return nodeType.value.getErrorMessage({
     service: props.node.service,
     node: props.node,
+    workflow: workflow.value,
   })
 })
 

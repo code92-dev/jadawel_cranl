@@ -259,7 +259,10 @@ const status = computed(() =>
 
 const badge = computed(() => statusBadge(status.value))
 
-/** Until when the step waits, or why it was stopped while it waited. */
+/**
+ * Until when the step waits, why it was stopped while it waited, or that the run went
+ * back to an earlier step.
+ */
 const note = computed(() => {
   const { status, resume_at: resumeAt, message } = nodeHistory.value
   if (status === 'waiting' && resumeAt) {
@@ -269,6 +272,9 @@ const note = computed(() => {
         .tz(getUserTimeZone())
         .format('YYYY-MM-DD HH:mm:ss'),
     })
+  }
+  if (nodeHistory.value.result?.went_back) {
+    return app.$i18n.t('automationRun.wentBack')
   }
   return status === 'cancelled' ? message : null
 })

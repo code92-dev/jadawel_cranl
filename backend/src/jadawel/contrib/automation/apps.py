@@ -19,6 +19,7 @@ class AutomationConfig(AppConfig):
         )
         from jadawel.contrib.automation.nodes.node_types import (
             AIAgentActionNodeType,
+            CoreGotoNodeType,
             CoreHttpRequestNodeType,
             CoreHTTPTriggerNodeType,
             CoreInboundEmailTriggerNodeType,
@@ -188,6 +189,7 @@ class AutomationConfig(AppConfig):
         automation_node_type_registry.register(CoreRouterActionNodeType())
         automation_node_type_registry.register(CoreResponseNodeType())
         automation_node_type_registry.register(CoreWaitNodeType())
+        automation_node_type_registry.register(CoreGotoNodeType())
         automation_node_type_registry.register(LocalJadawelRowsCreatedNodeTriggerType())
         automation_node_type_registry.register(LocalJadawelRowsUpdatedNodeTriggerType())
         automation_node_type_registry.register(LocalJadawelRowsDeletedNodeTriggerType())

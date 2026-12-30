@@ -8,6 +8,7 @@ from jadawel.contrib.automation.nodes.exceptions import (
     AutomationNodeMissingOutput,
     AutomationNodeReferenceNodeInvalid,
 )
+from jadawel.contrib.automation.nodes.goto import replace_goto_destination
 from jadawel.contrib.automation.nodes.handler import AutomationNodeHandler
 from jadawel.contrib.automation.nodes.models import AutomationNode
 from jadawel.contrib.automation.nodes.node_types import AutomationNodeType
@@ -422,6 +423,9 @@ class AutomationNodeService:
         )
 
         workflow.get_graph().replace(node_to_replace, new_node)
+        for goto_node in replace_goto_destination(node_to_replace, new_node):
+            # Without a user, so that the one who replaced the node receives it too.
+            automation_node_updated.send(self, user=None, node=goto_node)
 
         if workflow.simulate_until_node_id == node_to_replace.id:
             workflow.simulate_until_node = None

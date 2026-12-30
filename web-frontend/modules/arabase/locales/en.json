@@ -1096,6 +1096,10 @@
       "wait": {
         "name": "Wait",
         "description": "Pauses the workflow, for minutes or hours, before the next step."
+      },
+      "goto": {
+        "name": "Go back to a step",
+        "description": "Repeats the workflow from an earlier step, for as long as a condition is met."
       }
     }
   },
@@ -1260,6 +1264,17 @@
           "step1": "Wait",
           "step2": "Read the row again",
           "step3": "Send a reminder"
+        }
+      },
+      "remind_until_done": {
+        "name": "Remind until it is done",
+        "description": "Sends a reminder about a new row again and again, until the row says it is done.",
+        "labels": {
+          "trigger": "New row",
+          "step1": "Wait",
+          "step2": "Send a reminder",
+          "step3": "Read the row again",
+          "step4": "Go back unless it is done"
         }
       }
     }
@@ -1516,6 +1531,7 @@
     "statusStarted": "Running",
     "tryNumber": "Try {n}",
     "statusWaiting": "Waiting",
-    "waitingUntil": "Waits until {time}"
+    "waitingUntil": "Waits until {time}",
+    "wentBack": "Went back to an earlier step"
   }
 }

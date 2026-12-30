@@ -349,6 +349,42 @@ export class CoreWaitServiceType extends WorkflowActionServiceTypeMixin(
   }
 }
 
+export class CoreGotoServiceType extends WorkflowActionServiceTypeMixin(
+  ServiceType
+) {
+  static getType() {
+    return 'goto'
+  }
+
+  get name() {
+    return this.app.$i18n.t('serviceType.coreGoto')
+  }
+
+  get description() {
+    return this.app.$i18n.t('serviceType.coreGotoDescription')
+  }
+
+  get icon() {
+    return 'iconoir-undo'
+  }
+
+  getErrorMessage({ service }) {
+    if (!service?.destination_service_id) {
+      return this.app.$i18n.t('serviceType.errorGotoDestinationMissing')
+    }
+
+    return super.getErrorMessage({ service })
+  }
+
+  getDataSchema(service) {
+    return service.schema
+  }
+
+  getOrder() {
+    return 7
+  }
+}
+
 export class CoreResponseServiceType extends WorkflowActionServiceTypeMixin(
   ServiceType
 ) {

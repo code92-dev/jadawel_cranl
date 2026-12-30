@@ -1169,6 +1169,10 @@ AUTOMATION_WORKFLOW_TIMEOUT_HOURS = int(
 AUTOMATION_WAIT_MAX_SECONDS = int(
     os.getenv("JADAWEL_AUTOMATION_WAIT_MAX_SECONDS", 6 * 60 * 60)
 )
+# How often the "Go back to a step" steps of a single run can go back to an earlier step.
+AUTOMATION_MAX_JUMPS_PER_RUN = int(
+    os.getenv("JADAWEL_AUTOMATION_MAX_JUMPS_PER_RUN", 200)
+)
 AUTOMATION_WORKFLOW_HISTORY_MAX_DAYS = int(
     os.getenv("JADAWEL_AUTOMATION_WORKFLOW_HISTORY_MAX_DAYS", 30)
 )

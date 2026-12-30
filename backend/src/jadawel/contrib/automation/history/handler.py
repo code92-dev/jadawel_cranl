@@ -2,9 +2,10 @@ import time
 from datetime import datetime
 from typing import Dict, List, Optional, Union
 
+from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import IntegrityError, transaction
-from django.db.models import Exists, Prefetch, Q, QuerySet
+from django.db.models import Exists, F, Prefetch, Q, QuerySet
 from django.utils import timezone
 
 from jadawel.contrib.automation.history.constants import HistoryStatusChoices
@@ -196,6 +197,20 @@ class AutomationHistoryHandler:
             message=message,
         )
         return updated == 1
+
+    def count_jump(self, workflow_history: AutomationWorkflowHistory) -> bool:
+        """
+        Counts that a run goes back to an earlier step.
+
+        :return: Whether it may, False if it did that too often already.
+        """
+
+        return bool(
+            AutomationWorkflowHistory.objects.filter(
+                id=workflow_history.id,
+                jump_count__lt=settings.AUTOMATION_MAX_JUMPS_PER_RUN,
+            ).update(jump_count=F("jump_count") + 1)
+        )
 
     def halt_workflow_history(
         self,

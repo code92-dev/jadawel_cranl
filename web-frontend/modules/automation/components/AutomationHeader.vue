@@ -177,7 +177,11 @@ export default defineComponent({
 
       const _nodes = workflow.value.nodes.filter((node) => {
         const nodeType = app.$registry.get('node', node.type)
-        const isInError = nodeType.isInError({ service: node.service })
+        const isInError = nodeType.isInError({
+          service: node.service,
+          node,
+          workflow: workflow.value,
+        })
         return nodeType.isWorkflowAction === true && !isInError
       })
 
