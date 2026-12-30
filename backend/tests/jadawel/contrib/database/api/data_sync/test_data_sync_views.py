@@ -1,7 +1,8 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 from django.conf import settings
-from django.core.cache import cache
+from django.db import connection, transaction
 from django.urls import reverse
 
 import pytest
@@ -744,10 +745,19 @@ def test_async_sync_data_sync_table_already_running(api_client, data_fixture):
     assert response.status_code == HTTP_200_OK
     data_sync_id = response.json()["data_sync"]["id"]
 
-    cache.add(f"data_sync_{data_sync_id}_syncing_table", "locked", timeout=2)
-
     job = SyncDataSyncTableJob.objects.create(data_sync_id=data_sync_id, user=user)
-    run_async_job(job.id)
+
+    def run_job():
+        try:
+            run_async_job(job.id)
+        finally:
+            connection.close()
+
+    # The lock belongs to a database connection, so the job needs its own one.
+    with transaction.atomic():
+        assert DataSyncHandler()._acquire_table_sync_lock(data_sync_id)
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            executor.submit(run_job).result()
 
     job.refresh_from_db()
     assert job.human_readable_error == "The sync data sync job is already running."

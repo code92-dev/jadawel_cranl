@@ -131,12 +131,20 @@ def _get_form(endpoint: SanadEndpoint, view_id: int):
     return view
 
 
-def _table_fields(table) -> list:
+def _table_fields(user, table) -> list:
+    """The table's fields, without the ones hidden from a guest of the table."""
+
+    from jadawel.contrib.database.api.views.utils import (
+        get_additional_hidden_field_ids,
+    )
+
+    hidden_field_ids = get_additional_hidden_field_ids(user, table)
     return [
         field.specific
         for field in table.field_set.order_by("order", "id").prefetch_related(
             "select_options"
         )
+        if field.id not in hidden_field_ids
     ]
 
 
@@ -216,12 +224,12 @@ def _condition(fields_by_id: dict, question_ids: list, condition: FormCondition)
     }
 
 
-def _question_options(view, questions: list[FormQuestion]) -> tuple[dict, list]:
+def _question_options(user, view, questions: list[FormQuestion]) -> tuple[dict, list]:
     """Field options that make the form ask exactly ``questions``, in order."""
 
     from jadawel.contrib.database.fields.registries import field_type_registry
 
-    fields = _table_fields(view.table)
+    fields = _table_fields(user, view.table)
     fields_by_id = {field.id: field for field in fields}
     seen = set()
     options = {}
@@ -283,7 +291,7 @@ def _apply_questions(endpoint: SanadEndpoint, view, questions) -> list:
         UpdateViewFieldOptionsActionType,
     )
 
-    options, skipped = _question_options(view, questions)
+    options, skipped = _question_options(endpoint.user, view, questions)
     serializer_class = view.get_type().get_field_options_serializer_class()
     data = validate_data(
         serializer_class,
@@ -294,10 +302,10 @@ def _apply_questions(endpoint: SanadEndpoint, view, questions) -> list:
     return skipped
 
 
-def _every_question(table) -> list[FormQuestion]:
+def _every_question(user, table) -> list[FormQuestion]:
     return [
         FormQuestion(field_id=field.id)
-        for field in _table_fields(table)
+        for field in _table_fields(user, table)
         if not _unsupported_reason(field)
     ]
 
@@ -306,11 +314,11 @@ def _public_url(view) -> str:
     return f"{settings.PUBLIC_WEB_FRONTEND_URL}/form/{view.slug}"
 
 
-def _describe_form(view) -> dict:
+def _describe_form(user, view) -> dict:
     from jadawel.contrib.database.fields.registries import field_type_registry
 
     view.refresh_from_db()
-    fields = _table_fields(view.table)
+    fields = _table_fields(user, view.table)
     field_names = {field.id: field.name for field in fields}
     options = {
         option.field_id: option
@@ -345,11 +353,12 @@ def _describe_form(view) -> dict:
                 "show_when": [
                     {
                         "field_id": condition.field_id,
-                        "field_name": field_names.get(condition.field_id),
+                        "field_name": field_names[condition.field_id],
                         "type": condition.type,
                         "value": condition.value,
                     }
                     for condition in option.conditions.all()
+                    if condition.field_id in field_names
                 ]
                 if option.show_when_matching_conditions
                 else [],
@@ -393,16 +402,18 @@ def create_form(endpoint: SanadEndpoint, args: CreateFormInput) -> dict:
     view = CreateViewActionType.do(
         endpoint.user, table, "form", name=args.name, **values
     ).specific
-    questions = args.questions if args.questions is not None else _every_question(table)
+    questions = args.questions
+    if questions is None:
+        questions = _every_question(endpoint.user, table)
     skipped = _apply_questions(endpoint, view, questions)
     return {
-        **_describe_form(view),
+        **_describe_form(endpoint.user, view),
         "skipped_fields": skipped if args.questions is None else [],
     }
 
 
 def get_form(endpoint: SanadEndpoint, args: GetFormInput) -> dict:
-    return _describe_form(_get_form(endpoint, args.view_id))
+    return _describe_form(endpoint.user, _get_form(endpoint, args.view_id))
 
 
 def update_form(endpoint: SanadEndpoint, args: UpdateFormInput) -> dict:
@@ -414,7 +425,7 @@ def update_form(endpoint: SanadEndpoint, args: UpdateFormInput) -> dict:
         view = UpdateViewActionType.do(endpoint.user, view, **values).specific
     if args.questions is not None:
         _apply_questions(endpoint, view, args.questions)
-    return _describe_form(view)
+    return _describe_form(endpoint.user, view)
 
 
 def share_form(endpoint: SanadEndpoint, args: ShareFormInput) -> dict:
