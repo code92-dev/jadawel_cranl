@@ -27,6 +27,8 @@ export const state = () => ({
   // page that has any. `false` when they could not be loaded.
   app: null,
   appViewId: null,
+  // Counts the requests for it, so only the answer to the last one is used.
+  appRequest: 0,
 })
 
 export const mutations = {
@@ -47,8 +49,13 @@ export const mutations = {
     state.app = app
     state.appViewId = viewId
   },
+  NEXT_APP_REQUEST(state) {
+    state.appRequest += 1
+  },
   RESET(current) {
-    Object.assign(current, state())
+    // An answer that is still on its way must not count as the next one.
+    const appRequest = current.appRequest + 1
+    Object.assign(current, state(), { appRequest })
   },
 }
 
@@ -91,23 +98,34 @@ export const actions = {
       commit('SET_LOADING', false)
     }
   },
-  async fetchApp({ commit, state }, { viewId }) {
-    if (state.appViewId !== viewId) {
+  /**
+   * `contentDigest` names the document this window shows. What is known about
+   * another one is dropped at once: its approval says nothing about this one.
+   */
+  async fetchApp({ commit, state }, { viewId, contentDigest = null }) {
+    if (
       // Never show one page the settings of another while they load.
+      state.appViewId !== viewId ||
+      (contentDigest && state.app && state.app.content_digest !== contentDigest)
+    ) {
       commit('SET_APP', { viewId, app: null })
     }
+    commit('NEXT_APP_REQUEST')
+    const request = state.appRequest
     let app = false
     try {
       app = (await PageAppService(this.$client).fetch(viewId)).data
     } catch (error) {
       error.handler?.handled()
     }
-    // The person may have opened another page in the meantime.
-    if (state.appViewId === viewId) {
+    // The person may have opened another page, or the page may have changed again,
+    // in the meantime.
+    if (state.appViewId === viewId && state.appRequest === request) {
       commit('SET_APP', { viewId, app })
     }
   },
   setApp({ commit }, { viewId, app }) {
+    commit('NEXT_APP_REQUEST')
     commit('SET_APP', { viewId, app })
   },
   reset({ commit }) {

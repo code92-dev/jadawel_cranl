@@ -148,9 +148,10 @@ describe('PageAppApprovalPanel', () => {
     const { wrapper, dispatch } = await mountPanel({}, { post })
     await button(wrapper, 'approve').trigger('click')
     await flushPromises()
-    expect(dispatch).toHaveBeenCalledWith('page/view/html_page/fetchApp', {
-      viewId: 3,
-    })
+    expect(dispatch.mock.calls.map(([name]) => name)).toEqual([
+      'view/refreshViewAndDefaultValues',
+      'page/view/html_page/fetchApp',
+    ])
     expect(wrapper.text()).toContain('pageAppApproval.problems.changed')
   })
 

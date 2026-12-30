@@ -42,6 +42,7 @@ from arabase.mcp.undo.session import (
 )
 from arabase.table_access.constants import WORKSPACE_USER_PERMISSION_GUEST
 from arabase.table_access.models import TableAccessLevel, TableGrant
+from arabase.views.app.access import view_digest
 from arabase.views.app.handler import PageAppHandler
 from arabase.views.models import HtmlPageView
 from jadawel.api.sessions import set_untrusted_client_session_id
@@ -776,6 +777,28 @@ def test_undo_stops_an_interactive_page_until_it_is_the_approved_one(setup):
     assert view.html == PAGE_V2
     approval = handler.describe(setup.user, view)["approval"]
     assert approval["status"] == "approved"
+
+
+@pytest.mark.django_db
+def test_undo_and_redo_of_a_page_reach_open_windows(setup, view_updates):
+    table = {"key": "items", "table_id": setup.table.id, "rights": ["read"]}
+    view_id = call(
+        setup.endpoint,
+        "create_page_view",
+        table_id=setup.table.id,
+        name="App",
+        html=PAGE_V1,
+        app={"tables": [table], "screens": []},
+    )["view_id"]
+    call(setup.endpoint, "update_page_view", view_id=view_id, html=PAGE_V2)
+
+    for replay, html in ((setup.undo, PAGE_V1), (setup.redo, PAGE_V2)):
+        with view_updates() as sent:
+            replay()
+        view = HtmlPageView.objects.get(id=view_id)
+        payload = sent[-1][1]["view"]
+        assert payload["html"] == view.html == html
+        assert payload["page_app"]["content_digest"] == view_digest(view)
 
 
 @pytest.mark.django_db

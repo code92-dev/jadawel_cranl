@@ -36,6 +36,7 @@ from arabase.views.app.manifest import (
     tables_by_identity,
 )
 from arabase.views.models import HtmlPageView, PageApp
+from arabase.views.realtime import announce_page_change
 from jadawel.contrib.database.fields.registries import field_type_registry
 from jadawel.contrib.database.table.models import Table
 from jadawel.contrib.database.views.operations import UpdateViewOperationType
@@ -182,6 +183,7 @@ class PageAppHandler:
         if is_empty(manifest):
             _forget_approval(page_app)
         page_app.save()
+        announce_page_change(user, view.id)
         return None if is_empty(manifest) else page_app
 
     def _check_reachable(
