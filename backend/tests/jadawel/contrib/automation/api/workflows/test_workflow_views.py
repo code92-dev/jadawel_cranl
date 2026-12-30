@@ -750,14 +750,16 @@ def test_get_workflow_histories_query_count(data_fixture, django_assert_num_quer
     _create_histories(3)
     local_cache.clear()
 
-    expected_queries = 10
+    expected_queries = 11
     with django_assert_num_queries(expected_queries):
         queryset = handler.get_workflow_histories(workflow)
         queryset.aggregate(
             success_count=Count("id", filter=Q(status=HistoryStatusChoices.SUCCESS)),
             fail_count=Count("id", filter=Q(status=HistoryStatusChoices.ERROR)),
         )
-        AutomationWorkflowHistorySerializer(list(queryset), many=True).data
+        histories = list(queryset)
+        handler.load_node_histories(histories)
+        AutomationWorkflowHistorySerializer(histories, many=True).data
 
     _create_histories(3)
     local_cache.clear()
@@ -768,7 +770,9 @@ def test_get_workflow_histories_query_count(data_fixture, django_assert_num_quer
             success_count=Count("id", filter=Q(status=HistoryStatusChoices.SUCCESS)),
             fail_count=Count("id", filter=Q(status=HistoryStatusChoices.ERROR)),
         )
-        AutomationWorkflowHistorySerializer(list(queryset), many=True).data
+        histories = list(queryset)
+        handler.load_node_histories(histories)
+        AutomationWorkflowHistorySerializer(histories, many=True).data
 
 
 @pytest.mark.django_db

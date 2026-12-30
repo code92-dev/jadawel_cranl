@@ -2319,6 +2319,8 @@ gave the idea of one formula; nothing was copied.
 | `backend/src/jadawel/core/generative_ai/{exceptions,registries}.py`, `contrib/integrations/ai/service_types.py` | `TemporaryGenerativeAIPromptError` for timeouts, connection errors, 408, 429 and 5xx | Only those are retried, not a wrong key or an unusable answer |
 | `backend/src/jadawel/core/services/exceptions.py`, `contrib/integrations/core/service_types.py` | `RemoteUnreachableDispatchException` for a refused SMTP connection and an unknown host | These are retried too |
 | `web-frontend/modules/automation/components/workflow/sidePanels/WorkflowHistory.vue` | The stop link is shown for every run that can be stopped | Same as the first history row |
+| `backend/src/jadawel/contrib/automation/history/{handler,service,exceptions}.py`, `api/history/{views,urls,errors}.py`, `api/workflows/{views,serializers}.py` | The list of runs can leave out their steps; the steps of a run come in pages, and a result is loaded on its own (the addresses are those of Baserow 3). Without `node_histories=false` the list still has them, with limits | Every result of up to 100 runs was loaded at once |
+| `web-frontend/modules/automation/services/history.js`, `store/automationHistory.js`, `components/workflow/sidePanels/{WorkflowHistory,NodeHistory}.vue` | The steps are loaded when a run is opened (`arabase/automation/components/RunSteps.vue`), and a result when it's opened | Same |
 
 ### Dashboard filters (docs/DASHBOARD_FILTERS.md)
 

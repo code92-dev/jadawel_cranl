@@ -169,6 +169,10 @@ step fails" section: stop the run (the default), or try again up to 5 times. The
 - Only the failed step runs again. What it changed in the database is undone first,
   unless its own result was the reason to try again.
 - The history shows each try with its error. Testing a single step never retries.
+- The history loads the steps of a run when it is opened, 100 at a time with a note of how
+  many there are, and the result of a step when that is opened. A browser that still has the
+  page of the version before gets the first 100 steps of each run, and results up to 1 MB
+  (compressed) together.
 
 Splitting into branches, repeating for each item, waiting and answering a web request
 don't have this section: they would fail in the same way again.

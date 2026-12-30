@@ -57,8 +57,7 @@ export const hasError = (entry) =>
  * iteration of a loop, and goes on after that.
  */
 export const canBeStopped = (run) =>
-  run.status === 'started' ||
-  (run.node_histories || []).some(({ status }) => status === 'waiting')
+  run.status === 'started' || Boolean(run.is_waiting)
 
 const STATUS_BADGES = {
   success: { color: 'green', label: 'historySidePanel.statusSuccessBadge' },

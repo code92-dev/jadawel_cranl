@@ -1570,6 +1570,10 @@
     "tryNumber": "Try {n}",
     "statusWaiting": "Waiting",
     "waitingUntil": "Waits until {time}",
-    "wentBack": "Went back to an earlier step"
+    "wentBack": "Went back to an earlier step",
+    "stepsShown": "Showing the first {shown} of {total} steps.",
+    "showMoreSteps": "Show more",
+    "stepsFailed": "The steps of this run could not be loaded.",
+    "tryAgain": "Try again"
   }
 }

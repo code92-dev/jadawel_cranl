@@ -42,7 +42,7 @@ const mountHistory = ({ item, cancel, hasPermission = true }) => {
             '<div><slot name="header" :expanded="true" /><slot /></div>',
         },
         Icon: true,
-        NodeHistory: true,
+        RunSteps: true,
       },
     },
   })
@@ -54,8 +54,8 @@ const runningItem = (extra = {}) => ({
   id: 11,
   status: 'started',
   started_on: '2026-09-15T10:00:00Z',
-  // The fork's history endpoint nests the node histories in every run.
-  node_histories: [],
+  node_history_count: 0,
+  is_waiting: false,
   ...extra,
 })
 
@@ -120,7 +120,7 @@ describe('WorkflowHistory cancellation', () => {
 
   test('hides the cancel link for finished runs and titles cancelled ones', () => {
     const { wrapper } = mountHistory({
-      item: { id: 11, status: 'cancelled', node_histories: [] },
+      item: { id: 11, status: 'cancelled', is_waiting: false },
       cancel: vi.fn(),
     })
     expect(wrapper.find('.workflow-history__cancel').exists()).toBe(false)
@@ -179,21 +179,20 @@ describe('WorkflowHistory cancellation', () => {
   })
 
   test('offers to stop a failed run that still waits', () => {
-    const waiting = { id: 1, node: 5, status: 'waiting', attempt: 1 }
-    const failed = (nodeHistories) =>
+    const failed = (isWaiting) =>
       mountHistory({
         item: runningItem({
           status: 'error',
           message: 'It failed',
-          node_histories: nodeHistories,
+          is_waiting: isWaiting,
         }),
         cancel: vi.fn(),
       }).wrapper
 
-    expect(
-      failed([waiting]).find('.workflow-history__cancel-link').exists()
-    ).toBe(true)
-    expect(failed([]).find('.workflow-history__cancel-link').exists()).toBe(
+    expect(failed(true).find('.workflow-history__cancel-link').exists()).toBe(
+      true
+    )
+    expect(failed(false).find('.workflow-history__cancel-link').exists()).toBe(
       false
     )
   })

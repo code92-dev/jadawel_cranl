@@ -24,23 +24,7 @@
     </template>
 
     <template #default>
-      <div
-        v-if="
-          item.status !== 'started' &&
-          !item.node_histories.length &&
-          item.message
-        "
-        class="workflow-history__message"
-      >
-        {{ item.message }}
-      </div>
-      <NodeHistory
-        v-for="entry in entries"
-        v-else
-        :key="entry.key"
-        :entry="entry"
-        :depth="0"
-      />
+      <RunSteps :run="item" />
       <div class="workflow-history__run-time">
         {{ totalRunTimeMessage }}
       </div>
@@ -76,11 +60,8 @@ import { ResponseErrorMessage } from '@jadawel/modules/core/plugins/clientHandle
 import historySuccessIcon from '@jadawel/modules/core/assets/images/history-success.svg?url'
 import historyFailedIcon from '@jadawel/modules/core/assets/images/history-failed.svg?url'
 import historyDisabledIcon from '@jadawel/modules/core/assets/images/history-disabled.svg?url'
-import NodeHistory from '@jadawel/modules/automation/components/workflow/sidePanels/NodeHistory.vue'
-import {
-  buildHistoryTree,
-  canBeStopped,
-} from '@jadawel/modules/arabase/automation/historyTree'
+import RunSteps from '@jadawel/modules/arabase/automation/components/RunSteps'
+import { canBeStopped } from '@jadawel/modules/arabase/automation/historyTree'
 
 const app = useNuxtApp()
 const store = useStore()
@@ -202,12 +183,6 @@ const historyTitlePrefix = computed(() => {
     ? `[${app.$i18n.t('historySidePanel.testRun')}] `
     : ''
 })
-
-/**
- * The steps in the order they ran. Only those outside of a loop are rendered here,
- * NodeHistory renders the steps in its iterations.
- */
-const entries = computed(() => buildHistoryTree(props.item.node_histories))
 
 const historyIconPath = computed(() => {
   switch (props.item.status) {

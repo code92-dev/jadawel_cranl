@@ -76,6 +76,8 @@ const actions = {
       // by the list endpoint is not part of it and must keep its value.
       const values = { ...data }
       delete values.plugin_data
+      // The steps are loaded separately, when the run is opened.
+      delete values.node_histories
       commit('INCREMENT_FETCH_REQUEST_ID')
       commit('UPDATE_WORKFLOW_HISTORY_ITEM', {
         id: data.id,

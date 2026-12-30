@@ -199,6 +199,34 @@ class AutomationWorkflowHistorySerializer(AutomationHistorySerializer):
         )
 
 
+class AutomationWorkflowHistorySummarySerializer(AutomationHistorySerializer):
+    """A run in the list of runs, without its steps."""
+
+    node_history_count = serializers.IntegerField(
+        help_text="How many steps the run has. They have their own endpoint."
+    )
+    is_waiting = serializers.BooleanField(
+        help_text="Whether a step of the run is waiting. A run that failed can be too."
+    )
+
+    class Meta:
+        model = AutomationWorkflowHistory
+        fields = AutomationHistorySerializer.Meta.fields + (
+            "is_test_run",
+            "cancellation_requested_on",
+            "node_history_count",
+            "is_waiting",
+        )
+
+
+class AutomationNodeHistoryResultSerializer(serializers.Serializer):
+    result = serializers.JSONField(help_text="What the step returned.")
+
+
+class AutomationWorkflowHistoryQueryParamsSerializer(serializers.Serializer):
+    node_histories = serializers.BooleanField(required=False, default=True)
+
+
 class AutomationWorkflowHistoryPagination(PageNumberPagination):
     def get_paginated_response(self, data, *, success_count: int, fail_count: int):
         response = super().get_paginated_response(data)

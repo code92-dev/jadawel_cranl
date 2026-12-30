@@ -1,3 +1,5 @@
+from typing import Dict, List, Union
+
 from django.contrib.auth.models import AbstractUser
 from django.db.models import QuerySet
 
@@ -5,7 +7,13 @@ from jadawel.contrib.automation.history.exceptions import (
     AutomationWorkflowHistoryDoesNotExist,
 )
 from jadawel.contrib.automation.history.handler import AutomationHistoryHandler
-from jadawel.contrib.automation.history.models import AutomationWorkflowHistory
+from jadawel.contrib.automation.history.models import (
+    AutomationNodeHistory,
+    AutomationWorkflowHistory,
+)
+from jadawel.contrib.automation.workflows.exceptions import (
+    AutomationWorkflowDoesNotExist,
+)
 from jadawel.contrib.automation.workflows.handler import AutomationWorkflowHandler
 from jadawel.contrib.automation.workflows.operations import (
     ReadAutomationWorkflowOperationType,
@@ -44,6 +52,67 @@ class AutomationHistoryService:
         )
 
         return self.handler.get_workflow_histories(workflow)
+
+    def _check_can_read(
+        self, user: AbstractUser, workflow_history: AutomationWorkflowHistory
+    ) -> None:
+        """
+        Whoever may read the workflow may read its runs.
+
+        :raises AutomationWorkflowHistoryDoesNotExist: If the run is a simulation run,
+            or if its workflow doesn't exist anymore.
+        """
+
+        try:
+            if workflow_history.simulate_until_node_id is not None:
+                raise AutomationWorkflowDoesNotExist()
+            workflow = self.workflow_handler.get_workflow(
+                workflow_history.original_workflow_id
+            )
+        except AutomationWorkflowDoesNotExist as e:
+            raise AutomationWorkflowHistoryDoesNotExist(workflow_history.id) from e
+
+        CoreHandler().check_permissions(
+            user,
+            ReadAutomationWorkflowOperationType.type,
+            workspace=workflow.automation.workspace,
+            context=workflow,
+        )
+
+    def get_node_histories(
+        self, user: AbstractUser, workflow_history_id: int
+    ) -> QuerySet[AutomationNodeHistory]:
+        """
+        Returns the steps of a run, in the order they started.
+
+        :param user: The user requesting them.
+        :param workflow_history_id: The id of the run.
+        :raises AutomationWorkflowHistoryDoesNotExist: If the run doesn't exist or
+            is a simulation run.
+        """
+
+        workflow_history = self.handler.get_workflow_history(workflow_history_id)
+        self._check_can_read(user, workflow_history)
+        return self.handler.get_node_histories(
+            AutomationNodeHistory.objects.filter(workflow_history=workflow_history)
+        )
+
+    def get_node_history_result(
+        self, user: AbstractUser, node_history_id: int
+    ) -> Union[Dict, List]:
+        """
+        Returns the result of a step of a run.
+
+        :param user: The user requesting it.
+        :param node_history_id: The id of the step of the run.
+        :raises AutomationNodeHistoryDoesNotExist: If the step doesn't exist.
+        :raises AutomationWorkflowHistoryDoesNotExist: If its run is a simulation run.
+        """
+
+        node_history = self.handler.get_node_history(node_history_id)
+        self._check_can_read(user, node_history.workflow_history)
+        node_result = node_history.node_results.order_by("id").first()
+        return node_result.result if node_result else {}
 
     def request_cancellation(
         self, user: AbstractUser, workflow_history_id: int
