@@ -112,8 +112,6 @@ VIEWER_ALLOWED_OPERATIONS: FrozenSet[str] = frozenset(
         "database.table.read_adjacent_row",
         "database.table.read_row_history",
         "database.table.run_export",
-        "database.table.list_webhooks",
-        "database.table.webhook.read",
         "database.data_sync.get",
         "database.data_sync.list_jobs",
         "database.data_sync.list_properties",
@@ -260,6 +258,9 @@ VIEWER_DENIED_OPERATIONS: FrozenSet[str] = frozenset(
         "database.table.restore_row",
         "database.table.import_rows",
         "database.data_sync.sync_table",
+        # A webhook keeps what it sent, and that is read as nobody in particular.
+        "database.table.list_webhooks",
+        "database.table.webhook.read",
         "database.table.create_webhook",
         "database.table.webhook.update",
         "database.table.webhook.delete",

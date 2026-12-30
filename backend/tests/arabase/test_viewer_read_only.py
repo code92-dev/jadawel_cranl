@@ -308,7 +308,19 @@ REQUESTS = {
         lambda w: {"view_id": w.grid.id},
         lambda w: None,
     ),
-    # Webhooks and tokens.
+    # Webhooks and tokens. The log of a webhook has complete rows, so it isn't read.
+    "list the webhooks": (
+        "get",
+        DB + "webhooks:list",
+        lambda w: {"table_id": w.table.id},
+        lambda w: None,
+    ),
+    "read a webhook": (
+        "get",
+        DB + "webhooks:item",
+        lambda w: {"webhook_id": w.webhook.id},
+        lambda w: None,
+    ),
     "create a webhook": (
         "post",
         DB + "webhooks:list",
@@ -549,7 +561,6 @@ READS = {
     ),
     "views": (DB + "views:list", lambda w: {"table_id": w.table.id}),
     "a grid": (DB + "views:grid:list", lambda w: {"view_id": w.grid.id}),
-    "webhooks": (DB + "webhooks:list", lambda w: {"table_id": w.table.id}),
     "snapshots": (
         "api:snapshots:list",
         lambda w: {"application_id": w.database.id},
