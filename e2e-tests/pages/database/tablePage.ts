@@ -159,8 +159,11 @@ export class TablePage extends JadawelPage {
 
   async getWidthOfFirstFileFieldCellImage() {
     await this.waitForFileFieldCellImage();
-    return await this.fileCellImageLocator.first().evaluate((element) => {
-      return (element as HTMLImageElement).naturalWidth;
+    return await this.fileCellImageLocator.first().evaluate(async (element) => {
+      const image = element as HTMLImageElement;
+      // The width is 0 until the image has loaded. It stays 0 if it can't load.
+      await image.decode().catch(() => {});
+      return image.naturalWidth;
     });
   }
 
