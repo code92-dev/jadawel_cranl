@@ -385,6 +385,42 @@ export class CoreGotoServiceType extends WorkflowActionServiceTypeMixin(
   }
 }
 
+export class CoreStartWorkflowServiceType extends WorkflowActionServiceTypeMixin(
+  ServiceType
+) {
+  static getType() {
+    return 'start_workflow'
+  }
+
+  get name() {
+    return this.app.$i18n.t('serviceType.coreStartWorkflow')
+  }
+
+  get description() {
+    return this.app.$i18n.t('serviceType.coreStartWorkflowDescription')
+  }
+
+  get icon() {
+    return 'iconoir-play'
+  }
+
+  getErrorMessage({ service }) {
+    if (!service?.workflow_id) {
+      return this.app.$i18n.t('serviceType.errorStartWorkflowMissing')
+    }
+
+    return super.getErrorMessage({ service })
+  }
+
+  getDataSchema(service) {
+    return service.schema
+  }
+
+  getOrder() {
+    return 8
+  }
+}
+
 export class CoreResponseServiceType extends WorkflowActionServiceTypeMixin(
   ServiceType
 ) {

@@ -146,6 +146,13 @@ export const RECIPES = [
     steps: ['router'],
   },
   {
+    key: 'start_shared_workflow',
+    category: 'connect',
+    trigger: 'local_jadawel_rows_created',
+    // The other workflow starts with a web request, and can be started by many.
+    steps: ['start_workflow'],
+  },
+  {
     key: 'ai_fill_row',
     category: 'connect',
     trigger: 'local_jadawel_rows_created',

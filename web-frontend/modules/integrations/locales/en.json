@@ -90,7 +90,10 @@
     "errorWaitSecondsMissing": "The number of seconds is missing.",
     "coreGoto": "Go back to a step",
     "coreGotoDescription": "Go back to an earlier step and continue from there.",
-    "errorGotoDestinationMissing": "Choose the step to go back to."
+    "errorGotoDestinationMissing": "Choose the step to go back to.",
+    "coreStartWorkflow": "Start another workflow",
+    "coreStartWorkflowDescription": "Start another workflow of this workspace.",
+    "errorStartWorkflowMissing": "Choose the workflow to start."
   },
   "userSourceType": {
     "localJadawel": "Jadawel table authentication"

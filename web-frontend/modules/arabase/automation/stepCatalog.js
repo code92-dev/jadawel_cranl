@@ -65,6 +65,7 @@ export const STEP_CATALOG = {
   router: { category: 'logic', icon: 'iconoir-git-fork' },
   iterator: { category: 'logic', icon: 'iconoir-repeat' },
   goto: { category: 'logic', icon: 'iconoir-undo' },
+  start_workflow: { category: 'logic', icon: 'iconoir-play' },
   wait: { category: 'logic', icon: 'iconoir-timer' },
   ai_agent: { category: 'ai', icon: 'iconoir-sparks' },
   http_request: { category: 'web', icon: 'iconoir-send' },

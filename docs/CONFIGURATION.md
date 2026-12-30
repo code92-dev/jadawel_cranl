@@ -89,6 +89,7 @@ Limits of the automation steps:
 | Variable | Description | Default |
 |---|---|---|
 | `JADAWEL_AUTOMATION_MAX_JUMPS_PER_RUN` | How often the "Go back to a step" steps of a single run can go back, all together. After that the run is stopped with an error, so a condition that never becomes false can't keep the worker busy. Read by both the backend and the web-frontend. | `200` |
+| `JADAWEL_AUTOMATION_MAX_CHAIN_LENGTH` | How many runs can start each other in a chain, by starting another workflow or by changing a row that a workflow listens to. The next one is not started, and its history says why. Read by both the backend and the web-frontend. | `10` |
 
 ### Inbound email (the "When an email arrives" trigger)
 

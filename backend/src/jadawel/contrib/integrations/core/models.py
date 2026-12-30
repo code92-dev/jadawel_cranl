@@ -90,6 +90,27 @@ class CoreGotoService(Service):
     )
 
 
+class CoreStartWorkflowService(Service):
+    """
+    A service that starts another workflow of the same workspace.
+    """
+
+    workflow = models.ForeignKey(
+        "automation.AutomationWorkflow",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        help_text="The workflow to start.",
+    )
+    payload = FormulaField(
+        default="",
+        blank=True,
+        help_text="What a workflow that starts with a web request receives as the body "
+        "of that request.",
+    )
+
+
 class CoreWaitService(Service):
     """
     A service that waits a number of seconds before the workflow goes on.

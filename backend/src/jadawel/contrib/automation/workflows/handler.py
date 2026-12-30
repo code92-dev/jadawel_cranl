@@ -33,6 +33,10 @@ from jadawel.contrib.automation.nodes.signals import automation_node_updated
 from jadawel.contrib.automation.nodes.tasks import dispatch_node_celery_task
 from jadawel.contrib.automation.nodes.types import AutomationNodeDict
 from jadawel.contrib.automation.types import AutomationWorkflowDict
+from jadawel.contrib.automation.workflows.chain import (
+    check_chain_length,
+    get_chain_depth,
+)
 from jadawel.contrib.automation.workflows.constants import (
     ALLOW_TEST_RUN_MINUTES,
     WORKFLOW_DIRTY_CACHE_KEY,
@@ -1192,6 +1196,8 @@ class AutomationWorkflowHandler(metaclass=jadawel_trace_methods(tracer)):
         # another execution
         self.reset_workflow_temporary_states(original_workflow)
 
+        check_chain_length()
+
         self._check_too_many_errors(workflow)
 
         self._check_is_rate_limited(workflow)
@@ -1286,6 +1292,7 @@ class AutomationWorkflowHandler(metaclass=jadawel_trace_methods(tracer)):
             is_test_run=is_test_run,
             event_payload=event_payload,
             simulate_until_node=simulate_until_node,
+            chain_depth=get_chain_depth(),
         )
 
         automation_workflow_dispatch_started.send(

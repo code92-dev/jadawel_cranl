@@ -1100,6 +1100,10 @@
       "goto": {
         "name": "Go back to a step",
         "description": "Repeats the workflow from an earlier step, for as long as a condition is met."
+      },
+      "start_workflow": {
+        "name": "Start another workflow",
+        "description": "Runs another published workflow of this workspace, and can pass data on to it."
       }
     }
   },
@@ -1264,6 +1268,14 @@
           "step1": "Wait",
           "step2": "Read the row again",
           "step3": "Send a reminder"
+        }
+      },
+      "start_shared_workflow": {
+        "name": "Share steps between workflows",
+        "description": "New rows start another workflow, so several workflows can use the same steps.",
+        "labels": {
+          "trigger": "New row",
+          "step1": "Start the shared workflow"
         }
       },
       "remind_until_done": {

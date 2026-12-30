@@ -1,4 +1,4 @@
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from django.contrib.auth.models import AbstractUser
 
@@ -62,6 +62,9 @@ class AutomationNodeType(
     # Whether the node can be retried when it fails, see `ERROR_POLICY_FIELDS`.
     # Without an error policy those fields are not accepted, exported or used.
     has_error_policy = False
+    # Set to False by the types that must not be repeated once they succeeded, because
+    # everything they did would be done twice.
+    supports_retry_condition = True
 
     class SerializedDict(AutomationNodeDict): ...
 
@@ -181,16 +184,27 @@ class AutomationNodeType(
         values["workflow"] = node.workflow_id
         return values
 
+    @property
+    def error_policy_fields(self) -> List[str]:
+        """The fields of `ERROR_POLICY_FIELDS` that nodes of this type have."""
+
+        if not self.has_error_policy:
+            return []
+        if self.supports_retry_condition:
+            return ERROR_POLICY_FIELDS
+        return [field for field in ERROR_POLICY_FIELDS if field != "retry_condition"]
+
     def get_property_names(self):
         """
         Leaves the error policy out of the export of the nodes that don't have one, and
         ignores it when such a node is imported.
         """
 
-        names = super().get_property_names()
-        if self.has_error_policy:
-            return names
-        return [name for name in names if name not in ERROR_POLICY_FIELDS]
+        return [
+            name
+            for name in super().get_property_names()
+            if name not in ERROR_POLICY_FIELDS or name in self.error_policy_fields
+        ]
 
     def export_serialized(self, instance, import_export_config=None, **kwargs):
         """

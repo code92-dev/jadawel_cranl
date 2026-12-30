@@ -28,11 +28,13 @@ import {
   CoreIteratorServiceType,
   CoreWaitServiceType,
   CoreGotoServiceType,
+  CoreStartWorkflowServiceType,
 } from '@jadawel/modules/integrations/core/serviceTypes'
 import { AIAgentServiceType } from '@jadawel/modules/integrations/ai/serviceTypes'
 import { uuid } from '@jadawel/modules/core/utils/string'
 import NodeGraphHandler from '@jadawel/modules/automation/utils/nodeGraphHandler'
 import GotoNodeForm from '@jadawel/modules/automation/components/form/GotoNodeForm'
+import StartWorkflowNodeForm from '@jadawel/modules/automation/components/form/StartWorkflowNodeForm'
 import { SlackWriteMessageServiceType } from '@jadawel/modules/integrations/slack/serviceTypes'
 
 export class NodeType extends Registerable {
@@ -78,6 +80,12 @@ export class NodeType extends Registerable {
    * backend. It's an instance property because the mixins set it that way.
    */
   hasErrorPolicy = false
+
+  /**
+   * Whether a condition can say that a node that succeeded must be tried again, like
+   * `supports_retry_condition` in the backend.
+   */
+  supportsRetryCondition = true
 
   /**
    * The node type's description.
@@ -809,6 +817,61 @@ export class CoreGotoNodeType extends ActionNodeTypeMixin(
     )
       ? ''
       : this.app.$i18n.t('nodeType.gotoDestinationInvalid')
+  }
+
+  isInError(params) {
+    return Boolean(this.getErrorMessage(params))
+  }
+}
+
+export class CoreStartWorkflowNodeType extends ActionNodeTypeMixin(
+  UtilityNodeMixin(NodeType)
+) {
+  supportsRetryCondition = false
+
+  static getType() {
+    return 'start_workflow'
+  }
+
+  getOrder() {
+    return 12
+  }
+
+  get name() {
+    return this.app.$i18n.t('nodeType.startWorkflowLabel')
+  }
+
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      CoreStartWorkflowServiceType.getType()
+    )
+  }
+
+  get formComponent() {
+    return StartWorkflowNodeForm
+  }
+
+  /** The automations whose workflows can be started: those of the same workspace. */
+  getAutomations(automation) {
+    return this.app.$store.getters['application/getAllOfWorkspace'](
+      automation.workspace
+    )
+      .filter(({ type }) => type === automation.type)
+      .sort((a, b) => a.order - b.order)
+  }
+
+  getErrorMessage({ service, node, workflow }) {
+    const error = super.getErrorMessage({ service })
+    if (error || !workflow) {
+      return error
+    }
+
+    return this.app.$store.getters['application/getAll'].some((application) =>
+      (application.workflows || []).some(({ id }) => id === service.workflow_id)
+    )
+      ? ''
+      : this.app.$i18n.t('nodeType.startWorkflowNotFound')
   }
 
   isInError(params) {

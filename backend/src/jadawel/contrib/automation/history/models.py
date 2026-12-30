@@ -84,6 +84,12 @@ class AutomationWorkflowHistory(AutomationHistory):
         help_text='How often a "Go back to a step" step of this run went back to an earlier step.',
     )
 
+    chain_depth = models.PositiveIntegerField(
+        default=0,
+        db_default=0,
+        help_text="How many runs, one started by the other, came before this run.",
+    )
+
     class Meta(AutomationHistory.Meta):
         indexes = [
             models.Index(

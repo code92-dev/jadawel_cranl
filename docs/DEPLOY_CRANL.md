@@ -238,7 +238,7 @@ cd /jadawel/backend/src/jadawel
 ```
 
 The command also lists every workflow with a type of step that was added later, and
-between brackets which: `wait` first, then `goto`. An image that
+between brackets which: `wait` first, then `goto` and `start_workflow`. An image that
 does not know a type cannot open these workflows or their history, and a run fails or
 stops there: remove the step and publish the workflow again before going back. An image
 that does know `wait` only needs that for the later types, and it can go on with waiting
