@@ -73,8 +73,8 @@ preference — it is the only option that costs nothing to ship:
 
 - The mail that matters is not sent by our code. Password resets, workspace
   invitations and notification digests are built and dispatched by Jadawel's
-  own code paths through Django's email framework, queued onto Celery by
-  `djcelery_email` (`base.py:1007`). Pointing those at Resend means giving
+  own code paths through Django's email framework, which queues them in the
+  database (see "How emails are sent"). Pointing those at Resend means giving
   Django an SMTP host. The Python SDK would instead require writing a custom
   `EmailBackend` and would leave every upstream call site untouched until it
   was wired in.
@@ -190,9 +190,60 @@ Set `FROM_EMAIL` only after the domain verifies. Against an unverified domain
 Resend rejects every send, which is louder than the console backend but no less
 broken.
 
+## How emails are sent
+
+Every email first becomes a row in the `arabase_outgoingemail` table
+(`backend/src/arabase/outgoing_email/queue.py`). The normal Celery worker sends
+the rows, about a second at a time, so other tasks run in between. There is no
+extra process.
+
+- **Limit.** `JADAWEL_MAX_EMAILS_PER_MINUTE` (default 50) is the number of emails
+  that go out in any 60 seconds, for all workers together. When switching to
+  another mail service, such as SNDR through CranL, look up what it allows and set
+  the variable to that number or a little less. If it's set too high, the service
+  answers with a temporary refusal; the queue then pauses and nothing is lost.
+- **Order.** Password resets, email confirmations and changes of address go first,
+  then invitations and other single emails, then notification digests. All but the
+  first group are also spread over the minute, so a password reset waits at most
+  about 6 seconds behind a long queue.
+- **Mail server down, or refusing for now.** Nothing is sent for 30 seconds, and
+  longer after each further failure, up to 5 minutes. Emails that wait during this
+  are given up on after 3 days.
+- **One email refused.** It is tried 6 times in about 4.5 hours and holds up nothing
+  else. After that the row gets the status `failed` with the reason in `last_error`,
+  and is kept for 7 days.
+- **Restart or deploy.** Waiting emails stay in the database. If a worker is killed
+  while it hands over an email, that email is sent again after 5 minutes. If the
+  mail server had just accepted it, the recipient gets it twice, both with the same
+  `Message-ID`. A normal stop finishes the current email first.
+
+The message is stored encrypted, because it can hold a password reset link, and is
+emptied as soon as it is sent. Rows of sent emails are kept for an hour.
+
+To see what is waiting or failed:
+
+```sql
+SELECT status, priority, count(*), min(created_on), max(last_error)
+FROM arabase_outgoingemail GROUP BY 1, 2;
+```
+
+Emails that an automation sends through this mail server don't use the queue and
+don't count towards the limit: the workflow needs to know whether it worked. Going
+back to an image from before the queue leaves waiting emails in the table until a
+newer image runs again.
+
+Measured with one worker, a limit of 50 and a mail server that needs 0.1 seconds per
+email, for 60 seconds:
+
+| | Before | After |
+|---|---|---|
+| 60 single emails: sent | 7 | 50 |
+| Live updates that ran meanwhile | 0 of 120 | 119 of 119, at most 0.6 s late |
+| 100 digests waiting: password resets sent | none | each within 0.2 s |
+
 ## Verifying
 
-Mail is queued through Celery, so a failure surfaces in the worker log rather
+Mail is queued, so a failure surfaces in the worker log and in `last_error` rather
 than in the request — a green response in the UI proves nothing. There are
 three tests, in increasing order of what they prove.
 

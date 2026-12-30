@@ -93,7 +93,6 @@ INSTALLED_APPS = [
     "rest_framework_simplejwt",
     "corsheaders",
     "drf_spectacular",
-    "djcelery_email",
     "health_check",
     "health_check.db",
     "health_check.cache",
@@ -1216,7 +1215,11 @@ JADAWEL_SEAT_USAGE_JOB_CRONTAB = get_crontab_from_env(
     "JADAWEL_SEAT_USAGE_JOB_CRONTAB", default_crontab=ONE_AM_CRONTAB_STR
 )
 
-EMAIL_BACKEND = "djcelery_email.backends.CeleryEmailBackend"
+# Queues every email in the database. A worker sends them through
+# `CELERY_EMAIL_BACKEND`, look into `arabase.outgoing_email.queue`.
+EMAIL_BACKEND = "arabase.outgoing_email.backend.QueuedEmailBackend"
+# Django waits forever by default, which keeps the worker that sends busy.
+EMAIL_TIMEOUT = 30
 
 if os.getenv("EMAIL_SMTP", ""):
     CELERY_EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
@@ -1286,13 +1289,8 @@ MAX_NOTIFICATIONS_LISTED_PER_EMAIL = int(
     os.getenv("JADAWEL_MAX_NOTIFICATIONS_LISTED_PER_EMAIL", 10)
 )
 
-# Look into `CeleryEmailBackend` for more information about these settings.
-CELERY_EMAIL_CHUNK_SIZE = int(os.getenv("CELERY_EMAIL_CHUNK_SIZE", 10))
-# Use a multiple of CELERY_EMAIL_CHUNK_SIZE to have a sensible rate limit.
-MAX_EMAILS_PER_MINUTE = int(os.getenv("JADAWEL_MAX_EMAILS_PER_MINUTE", 50))
-CELERY_EMAIL_TASK_CONFIG = {
-    "rate_limit": f"{int(MAX_EMAILS_PER_MINUTE / CELERY_EMAIL_CHUNK_SIZE)}/m",
-}
+# How many emails all workers together send in any 60 seconds. 0 means no limit.
+MAX_EMAILS_PER_MINUTE = int(os.getenv("JADAWEL_MAX_EMAILS_PER_MINUTE") or 50)
 
 JADAWEL_SEND_VERIFY_EMAIL_RATE_LIMIT = RateLimit.from_string(
     os.getenv("JADAWEL_SEND_VERIFY_EMAIL_RATE_LIMIT", "5/h")

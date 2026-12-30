@@ -51,6 +51,16 @@ How AI apps sign in to `/mcp`. Nothing has to be set. See `docs/MCP_SIGN_IN.md`.
 | `JADAWEL_MCP_OAUTH_AUTHORIZE_RATE_LIMITS` | Sign-in requests per client IP, same format. | `30/m,300/h` |
 | `JADAWEL_MCP_OAUTH_REGISTRATION_RATE_LIMITS` | App registrations per client IP, same format. | `10/m,60/h` |
 
+### Outgoing email
+
+How emails wait and are sent is described in `docs/EMAIL_SETUP.md#how-emails-are-sent`.
+
+| Variable | Description | Default |
+|---|---|---|
+| `JADAWEL_MAX_EMAILS_PER_MINUTE` | How many emails all workers together send in any 60 seconds. Set it to what your mail service allows. `0` means no limit. Emails that an automation sends itself don't count. | `50` |
+
+`CELERY_EMAIL_CHUNK_SIZE` no longer does anything and can be removed.
+
 ### MCP protected fields
 
 These settings are backend-only. Never expose the Redis credential or fingerprint

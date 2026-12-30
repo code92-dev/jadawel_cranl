@@ -80,6 +80,7 @@ x-backend-variables:
   EMAIL_SMTP_PASSWORD:
   EMAIL_SMTP_SSL_CERTFILE_PATH:
   EMAIL_SMTP_SSL_KEYFILE_PATH:
+  JADAWEL_MAX_EMAILS_PER_MINUTE:
   FROM_EMAIL:
 
   # Set these to use AWS S3 bucket to store user files.
