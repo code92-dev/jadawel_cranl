@@ -175,11 +175,13 @@ describe('htmlPageView store', () => {
       fieldOptions: {},
       app: null,
       appViewId: null,
+      appRequest: 0,
     })
 
     mutations.RESET(current)
 
-    expect(current).toEqual(state())
+    // An answer that is still on its way is not taken for a new one.
+    expect(current).toEqual({ ...state(), appRequest: 1 })
     expect(state()).toEqual({
       loading: false,
       loaded: false,
@@ -190,7 +192,38 @@ describe('htmlPageView store', () => {
       fieldOptions: {},
       app: null,
       appViewId: null,
+      appRequest: 0,
     })
+  })
+
+  test('only the answer to the last question about the page counts', async () => {
+    const current = state()
+    const commit = (name, payload) => mutations[name](current, payload)
+    const answers = []
+    const fetchApp = (contentDigest) =>
+      actions.fetchApp.call(
+        {
+          $client: {
+            get: () => new Promise((resolve) => answers.push(resolve)),
+          },
+        },
+        { commit, state: current },
+        { viewId: 5, contentDigest }
+      )
+    const app = (digest) => ({ content_digest: digest })
+
+    const first = fetchApp('a')
+    const second = fetchApp('b')
+    answers[1]({ data: app('b') })
+    answers[0]({ data: app('a') })
+    await Promise.all([first, second])
+    expect(current.app).toEqual(app('b'))
+
+    // The same document keeps what is known; another one never sees it.
+    fetchApp('b')
+    expect(current.app).toEqual(app('b'))
+    fetchApp('c')
+    expect(current.app).toBe(null)
   })
 
   test('getters return their fields', () => {

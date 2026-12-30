@@ -49,6 +49,7 @@ from arabase.mcp.protection.models import (
 from arabase.views.constants import MAX_ROW_LIMIT
 from arabase.views.handler import HtmlPageRevisionHandler
 from arabase.views.models import HtmlPageView
+from arabase.views.realtime import announce_page_change
 from jadawel.contrib.database.fields.models import Field
 from jadawel.contrib.database.fields.operations import ReadFieldOperationType
 from jadawel.contrib.database.views.operations import UpdateViewOperationType
@@ -165,7 +166,10 @@ def _revoke_approvals(
 
 
 def _safe_update_view(view: HtmlPageView, values: dict[str, Any], user) -> None:
-    """Apply a content-blind artifact promotion without the undo HTML payload."""
+    """Apply a content-blind artifact promotion without the undo HTML payload.
+
+    Open windows are told once it is saved.
+    """
 
     if view.html != values.get("html", view.html):
         HtmlPageRevisionHandler().snapshot(view, user)
@@ -173,6 +177,7 @@ def _safe_update_view(view: HtmlPageView, values: dict[str, Any], user) -> None:
         setattr(view, key, value)
     fields = list(values.keys()) + ["updated_on"]
     view.save(update_fields=fields)
+    announce_page_change(user, view.id)
 
 
 @transaction.atomic

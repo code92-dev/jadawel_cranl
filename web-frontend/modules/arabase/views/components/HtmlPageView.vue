@@ -419,6 +419,7 @@ export default {
       }
       await this.$store.dispatch(this.storeKey + 'fetchApp', {
         viewId: this.view.id,
+        contentDigest: this.view.page_app.content_digest,
       })
     },
     /**

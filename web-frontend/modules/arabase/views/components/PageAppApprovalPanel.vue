@@ -9,98 +9,108 @@
     </Button>
   </div>
   <Modal ref="modal">
-    <template v-if="approval">
-      <h2 class="box__title">{{ $t('pageAppApproval.title') }}</h2>
-      <p class="page-app-approval__status">
-        {{ $t(`pageAppApproval.status.${approval.status}`) }}
+    <div class="page-app-approval__dialog">
+      <template v-if="approval">
+        <h2 class="box__title">{{ $t('pageAppApproval.title') }}</h2>
+        <p class="page-app-approval__status">
+          {{ $t(`pageAppApproval.status.${approval.status}`) }}
+        </p>
+        <ul class="page-app-approval__tables">
+          <li
+            v-for="table in approval.tables"
+            :key="table.key"
+            class="page-app-approval__table"
+          >
+            <p class="page-app-approval__sentence">
+              {{ sentence(table) }}
+              <Badge v-if="!approval.is_new && table.is_new" color="yellow">
+                {{ $t('pageAppApproval.new') }}
+              </Badge>
+            </p>
+            <p v-if="newRights(table)" class="page-app-approval__new">
+              {{
+                $t('pageAppApproval.newRights', { rights: newRights(table) })
+              }}
+            </p>
+            <p v-if="table.fields.length" class="page-app-approval__fields">
+              {{
+                $t('pageAppApproval.fields', {
+                  fields: list(table.fields.map((field) => field.name)),
+                })
+              }}
+            </p>
+            <p v-if="newFields(table)" class="page-app-approval__new">
+              {{
+                $t('pageAppApproval.newFields', { fields: newFields(table) })
+              }}
+            </p>
+            <p v-if="table.protected_fields" class="page-app-approval__fields">
+              {{
+                $t('pageAppApproval.protectedFields', {
+                  count: table.protected_fields,
+                })
+              }}
+            </p>
+            <p v-if="table.missing" class="page-app-approval__missing">
+              {{ $t('pageAppApproval.missingRights') }}
+            </p>
+          </li>
+        </ul>
+        <p class="page-app-approval__note">
+          {{ $t('pageAppApproval.limits') }}
+        </p>
+        <p class="page-app-approval__note">{{ history }}</p>
+        <Alert v-if="canApprove" type="warning">
+          <template #title>{{ $t('pageAppApproval.trustTitle') }}</template>
+          <p>{{ $t('pageAppApproval.trust') }}</p>
+        </Alert>
+        <Alert v-if="approval.external_resources" type="warning">
+          <template #title>{{ $t('pageAppApproval.externalTitle') }}</template>
+          <p>{{ $t('pageAppApproval.external') }}</p>
+        </Alert>
+        <Alert v-if="isChanged" type="error">
+          <template #title>{{ $t('pageAppApproval.notApproved') }}</template>
+          <p>{{ $t('pageAppApproval.problems.changed') }}</p>
+          <Button
+            type="secondary"
+            size="small"
+            data-test-id="recheck-page-app"
+            @click="recheck"
+          >
+            {{ $t('pageAppApproval.recheck') }}
+          </Button>
+        </Alert>
+        <Alert v-else-if="problem" type="error">
+          <template #title>{{ $t('pageAppApproval.notApproved') }}</template>
+          <p>{{ $t(`pageAppApproval.problems.${problem}`) }}</p>
+        </Alert>
+        <div class="page-app-approval__actions">
+          <Button
+            v-if="approval.can_withdraw"
+            type="danger"
+            :disabled="saving"
+            data-test-id="withdraw-page-app"
+            @click="run('withdraw')"
+          >
+            {{ $t('pageAppApproval.withdraw') }}
+          </Button>
+          <Button
+            v-if="canApprove"
+            type="primary"
+            :disabled="saving || isStale || isChanged"
+            :loading="saving"
+            data-test-id="approve-page-app"
+            @click="run('approve')"
+          >
+            {{ $t('pageAppApproval.approve') }}
+          </Button>
+        </div>
+      </template>
+      <p v-else-if="app === false" class="page-app-approval__status">
+        {{ $t('pageApp.reasons.offline') }}
       </p>
-      <ul class="page-app-approval__tables">
-        <li
-          v-for="table in approval.tables"
-          :key="table.key"
-          class="page-app-approval__table"
-        >
-          <p class="page-app-approval__sentence">
-            {{ sentence(table) }}
-            <Badge v-if="!approval.is_new && table.is_new" color="yellow">
-              {{ $t('pageAppApproval.new') }}
-            </Badge>
-          </p>
-          <p v-if="newRights(table)" class="page-app-approval__new">
-            {{ $t('pageAppApproval.newRights', { rights: newRights(table) }) }}
-          </p>
-          <p v-if="table.fields.length" class="page-app-approval__fields">
-            {{
-              $t('pageAppApproval.fields', {
-                fields: list(table.fields.map((field) => field.name)),
-              })
-            }}
-          </p>
-          <p v-if="newFields(table)" class="page-app-approval__new">
-            {{ $t('pageAppApproval.newFields', { fields: newFields(table) }) }}
-          </p>
-          <p v-if="table.protected_fields" class="page-app-approval__fields">
-            {{
-              $t('pageAppApproval.protectedFields', {
-                count: table.protected_fields,
-              })
-            }}
-          </p>
-          <p v-if="table.missing" class="page-app-approval__missing">
-            {{ $t('pageAppApproval.missingRights') }}
-          </p>
-        </li>
-      </ul>
-      <p class="page-app-approval__note">
-        {{ $t('pageAppApproval.limits') }}
-      </p>
-      <p class="page-app-approval__note">{{ history }}</p>
-      <Alert v-if="canApprove" type="warning">
-        <template #title>{{ $t('pageAppApproval.trustTitle') }}</template>
-        <p>{{ $t('pageAppApproval.trust') }}</p>
-      </Alert>
-      <Alert v-if="approval.external_resources" type="warning">
-        <template #title>{{ $t('pageAppApproval.externalTitle') }}</template>
-        <p>{{ $t('pageAppApproval.external') }}</p>
-      </Alert>
-      <Alert v-if="isChanged" type="error">
-        <template #title>{{ $t('pageAppApproval.notApproved') }}</template>
-        <p>{{ $t('pageAppApproval.problems.changed') }}</p>
-        <Button
-          type="secondary"
-          size="small"
-          data-test-id="recheck-page-app"
-          @click="recheck"
-        >
-          {{ $t('pageAppApproval.recheck') }}
-        </Button>
-      </Alert>
-      <Alert v-else-if="problem" type="error">
-        <template #title>{{ $t('pageAppApproval.notApproved') }}</template>
-        <p>{{ $t(`pageAppApproval.problems.${problem}`) }}</p>
-      </Alert>
-      <div class="page-app-approval__actions">
-        <Button
-          v-if="approval.can_withdraw"
-          type="danger"
-          :disabled="saving"
-          data-test-id="withdraw-page-app"
-          @click="run('withdraw')"
-        >
-          {{ $t('pageAppApproval.withdraw') }}
-        </Button>
-        <Button
-          v-if="canApprove"
-          type="primary"
-          :disabled="saving || isStale || isChanged"
-          :loading="saving"
-          data-test-id="approve-page-app"
-          @click="run('approve')"
-        >
-          {{ $t('pageAppApproval.approve') }}
-        </Button>
-      </div>
-    </template>
+      <div v-else class="loading"></div>
+    </div>
   </Modal>
 </template>
 
@@ -193,9 +203,31 @@ export default {
       modal.methods.show.call(this, ...args)
     },
     /** From here on the person looks at what is there now. */
-    recheck() {
+    async recheck() {
       this.shownDigest = this.approval?.request_digest ?? null
-      this.problem = this.isStale ? 'stale' : null
+      this.problem = null
+      if (this.approval && this.isStale) {
+        await this.reload()
+        this.problem = this.approval && this.isStale ? 'stale' : null
+      }
+    },
+    /**
+     * Load the page itself and then what it asks for. Live updates normally do
+     * this, but one may be late or lost, and the person must always be able to go
+     * on without reloading the window.
+     */
+    async reload() {
+      try {
+        await this.$store.dispatch('view/refreshViewAndDefaultValues', {
+          view: this.view,
+        })
+        await this.$store.dispatch(this.storeKey + 'fetchApp', {
+          viewId: this.view.id,
+          contentDigest: this.view.page_app?.content_digest,
+        })
+      } catch (error) {
+        notifyIf(error, 'view')
+      }
     },
     list(items) {
       return new Intl.ListFormat(this.$i18n.locale, {
@@ -236,7 +268,7 @@ export default {
         : this.list(added.map((field) => field.name))
     },
     async run(action) {
-      if (action === 'approve' && this.isChanged) {
+      if (!this.approval || (action === 'approve' && this.isChanged)) {
         return
       }
       this.saving = true
@@ -261,7 +293,7 @@ export default {
         if (['changed', 'missing_rights', 'impersonated'].includes(reason)) {
           error.handler?.handled()
           // Show what is there now; the person decides again.
-          await this.$store.dispatch(this.storeKey + 'fetchApp', { viewId })
+          await this.reload()
           this.problem = reason
         } else {
           notifyIf(error, 'view')

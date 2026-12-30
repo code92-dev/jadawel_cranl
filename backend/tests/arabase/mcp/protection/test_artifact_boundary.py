@@ -512,3 +512,32 @@ def test_direct_view_patch_routes_html_to_a_new_draft(api_client, protected_page
 def test_artifact_html_never_accepts_a_mask_envelope():
     with pytest.raises(ValidationError):
         validate_artifact_html('<div data="$jadawelProtected">secret</div>')
+
+
+@pytest.mark.django_db
+def test_open_windows_get_a_page_only_once_its_draft_is_approved(
+    protected_page, view_updates
+):
+    user, workspace, table, secret, _visible, endpoint, view = protected_page
+    with view_updates() as sent:
+        result = services.update_page_view(
+            user,
+            workspace,
+            view.id,
+            html=PAGE_V2,
+            endpoint=endpoint,
+            protected_field_ids=[secret.id],
+        )
+    # Nobody sees a draft, in no way.
+    assert PAGE_V2 not in str(sent)
+
+    # The approver's own window too: approving answers without the page.
+    user.web_socket_id = "own-window"
+    with view_updates() as sent:
+        approve_artifact_draft(user=user, draft_id=result["draft_id"])
+    [(group, payload, ignored_window)] = sent
+    assert group == f"table-{table.id}"
+    assert ignored_window is None
+    assert payload["view"]["html"] == PAGE_V2
+    # The document, never the protected values it may show.
+    assert "rows" not in payload["view"]

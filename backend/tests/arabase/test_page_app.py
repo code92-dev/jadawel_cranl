@@ -8,7 +8,7 @@ the person who approved it meant, or than the person looking at it may do.
 import json
 from unittest.mock import patch
 
-from django.db import connection
+from django.db import connection, transaction
 from django.shortcuts import reverse
 from django.test.utils import CaptureQueriesContext
 
@@ -1255,3 +1255,77 @@ def test_listing_does_not_ask_the_database_per_row(approved):
     few = queries()
     model.objects.bulk_create([model(order=i) for i in range(2, 40)])
     assert queries() <= few + 1
+
+
+# -- open windows --------------------------------------------------------------
+
+
+def test_an_edit_over_mcp_reaches_open_windows(approved, view_updates):
+    args = (approved.admin, approved.workspace, approved.view.id)
+    with view_updates() as sent:
+        mcp.update_page_view(*args, html=V2, endpoint=approved.endpoint)
+
+    group, payload, ignored_window = sent[-1]
+    # Only who listens to the table, as with every other change of a view.
+    assert {item[0] for item in sent} == {f"table-{approved.customers.id}"}
+    assert ignored_window is None
+    assert payload["view_id"] == approved.view.id
+    assert payload["view"]["html"] == V2
+    page_app = payload["view"]["page_app"]
+    assert page_app["content_digest"] == approved.digest()
+    assert page_app["revision"] == PageApp.objects.get().revision
+    # What it asks for and who approved it stays behind the page's own address.
+    assert set(page_app) == {"enabled", "kit", "revision", "content_digest"}
+    assert "filters" not in payload["view"]
+
+
+def test_open_windows_get_the_page_with_its_new_request(approved, view_updates):
+    args = (approved.admin, approved.workspace, approved.view.id)
+    more = approved.manifest(invoices=True)
+    with view_updates() as sent:
+        mcp.update_page_view(*args, html=V2, app=more, endpoint=approved.endpoint)
+    revision = PageApp.objects.get().revision
+    assert sent[-1][1]["view"]["html"] == V2
+    assert sent[-1][1]["view"]["page_app"]["revision"] == revision
+
+    # Also when nothing else changes.
+    for ask in (
+        lambda: mcp.update_page_view(*args, app=more, endpoint=approved.endpoint),
+        lambda: PageAppHandler().request(
+            approved.admin, approved.view, more, via="sanad"
+        ),
+    ):
+        with view_updates() as sent:
+            ask()
+        assert PageApp.objects.get().revision > revision
+        revision = PageApp.objects.get().revision
+        assert sent[-1][1]["view"]["page_app"]["revision"] == revision
+
+
+def test_a_restore_over_mcp_reaches_open_windows(approved, view_updates):
+    args = (approved.admin, approved.workspace, approved.view.id)
+    mcp.update_page_view(*args, html=V2, endpoint=approved.endpoint)
+    revision = mcp.list_page_revisions(*args)[0]["revision_id"]
+    with view_updates() as sent:
+        mcp.restore_page_revision(*args, revision, endpoint=approved.endpoint)
+    assert sent[-1][1]["view"]["html"] == V1
+    assert sent[-1][1]["view"]["page_app"]["content_digest"] == approved.digest()
+
+
+def test_an_edit_that_is_rolled_back_reaches_nobody(approved, view_updates):
+    args = (approved.admin, approved.workspace, approved.view.id)
+    with view_updates() as sent:
+        with pytest.raises(RuntimeError), transaction.atomic():
+            mcp.update_page_view(*args, html=V2, endpoint=approved.endpoint)
+            raise RuntimeError
+    assert sent == []
+    assert HtmlPageView.objects.get().html == V1
+
+
+def test_an_edit_over_mcp_is_not_sent_to_the_public_link(approved, view_updates):
+    ViewHandler().update_view(approved.admin, approved.view, public=True)
+    args = (approved.admin, approved.workspace, approved.view.id)
+    with view_updates() as sent:
+        mcp.update_page_view(*args, html=V2, endpoint=approved.endpoint)
+    assert sent
+    assert {item[0] for item in sent} == {f"table-{approved.customers.id}"}

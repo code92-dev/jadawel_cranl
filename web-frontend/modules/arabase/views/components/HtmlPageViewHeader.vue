@@ -167,6 +167,10 @@ export default {
           view: this.view,
           values,
           readOnly: this.readOnly,
+          // The document, its policy and its digest only ever change together,
+          // with the server's answer. New HTML next to the digest of the approved
+          // one would run with an approval that was never given to it.
+          optimisticUpdate: false,
         })
       } catch (error) {
         notifyIf(error, 'view')

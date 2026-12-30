@@ -259,7 +259,8 @@ shown: the number of the request, its tables, fields and rights with their names
 the document. The server works it out again and refuses with `changed` when anything
 differs, also a field that was created meanwhile. The number never comes back, not
 even when a page asks for nothing in between. The screen keeps the digest from when it
-was opened: if a live update changes it, the person has to look again first. A staff
+was opened: if it changes, the person has to look again first. The screen loads the page and
+its request again by itself after a refusal, so it does not depend on the live update. A staff
 member who is signed in as somebody else cannot approve. They, or anyone who can change the page,
 can withdraw it at once.
 
@@ -322,8 +323,17 @@ logo and the page's name, for people with an account.
 | `POST tables/<key>/rows/list/` | rows; a POST so filters stay out of addresses and logs |
 | `POST tables/<key>/rows/`, `GET`/`PATCH …/<row id>/` | one row |
 
-A page that is open in another window does not learn of a change made there until it is
-reloaded or refreshed; until then the server refuses its calls as `stale`.
+**Windows that are open during a change.** Every change of the HTML, the settings or the
+request sends `view_updated` to who listens to the table, after it is saved: from the
+browser, over MCP and Sanad, on undo, redo and restore, and when a protected draft is
+approved (`views/realtime.py`). It carries the view as `GET` gives it, never the approval,
+and the public link gets nothing. The window then shows the new document and asks again
+what it may do. The HTML, its policy and its digest always change together there, also for
+who makes the change (`optimisticUpdate: false`): new HTML next to the digest of the
+approved document would run with an approval nobody gave it. The full-screen address does
+not listen; it learns of a change when it is reloaded, and an approval or a withdrawal is
+seen by other windows when they are refreshed. Until then the server refuses the calls of
+an older document as `stale`.
 
 ## Fields, rows and limits
 

@@ -110,6 +110,7 @@ describe('HtmlPageViewHeader', () => {
       view,
       values: { html: '<p>b</p>' },
       readOnly: false,
+      optimisticUpdate: false,
     })
   })
 
@@ -127,6 +128,7 @@ describe('HtmlPageViewHeader', () => {
       view,
       values: { html: '<p>b</p>' },
       readOnly: false,
+      optimisticUpdate: false,
     })
   })
 
@@ -251,6 +253,7 @@ describe('HtmlPageViewHeader', () => {
       view,
       values: { row_limit: 50 },
       readOnly: false,
+      optimisticUpdate: false,
     })
   })
 
