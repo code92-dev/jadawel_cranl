@@ -55,6 +55,7 @@ Tests are in `backend/tests/arabase/test_security_*.py` and beside the code they
 | `backend/src/jadawel/contrib/automation/nodes/node_types.py` | Published workflows of a trashed workspace no longer run | They kept running |
 | `backend/src/jadawel/core/services/registries.py`, `contrib/automation/nodes/service.py`, `contrib/builder/{data_sources,workflow_actions}/service.py` | An integration must belong to the application that uses it | Another workspace's integration could be used by id |
 | `backend/src/jadawel/contrib/builder/{elements/permission_manager,pages/handler,workflow_actions/service,data_sources/service,data_sources/builder_dispatch_context}.py`, `api/{data_providers/serializers,data_sources/views,elements/views,workflow_actions/views}.py` | Actions and data of a published app follow the visibility of the page and all parent elements; editor endpoints refuse published pages | Hidden buttons could be run, and the editor endpoints returned every property of a published app |
+| `backend/src/jadawel/contrib/integrations/local_jadawel/mixins.py` | A filter or search that is empty because the visitor is signed out matches nothing (rule in `arabase/builder/signed_out_filters.py`) | Empty values are skipped, so a public page showing "only my rows" by email, name or role returned every row. Owner decision, 2026-12-30 |
 
 **Accounts and workspaces**
 

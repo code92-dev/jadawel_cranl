@@ -1,0 +1,174 @@
+"""A signed-out visitor gets no rows from a filter on who is signed in."""
+
+from django.http import HttpRequest
+from django.urls import reverse
+
+import pytest
+
+from jadawel.contrib.builder.data_sources.builder_dispatch_context import (
+    BuilderDispatchContext,
+)
+from jadawel.contrib.builder.data_sources.handler import DataSourceHandler
+from jadawel.core.user_sources.user_source_user import UserSourceUser
+
+
+@pytest.fixture
+def app(api_client, data_fixture):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    table, fields, rows = data_fixture.build_table(
+        user=user,
+        database=data_fixture.create_database_application(workspace=workspace),
+        columns=[("Email", "text"), ("Title", "text")],
+        rows=[["a@x.test", "one"], ["b@x.test", "two"], ["public", "three"]],
+    )
+    builder = data_fixture.create_builder_application(user=user, workspace=workspace)
+    published = data_fixture.create_builder_application(workspace=None)
+    data_fixture.create_builder_custom_domain(builder=builder, published_to=published)
+    page = data_fixture.create_builder_page(builder=published)
+    integration = data_fixture.create_local_jadawel_integration(
+        user=user, application=builder
+    )
+
+    class App:
+        email, title = fields
+
+        def data_source(self, *filters, kind="list_rows", **kwargs):
+            data_source = getattr(
+                data_fixture, f"create_builder_local_jadawel_{kind}_data_source"
+            )(user=user, page=page, integration=integration, table=table, **kwargs)
+            for order, (field, filter_type, value) in enumerate(filters):
+                data_fixture.create_local_jadawel_table_service_filter(
+                    service=data_source.service,
+                    field=field,
+                    type=filter_type,
+                    value=value,
+                    value_is_formula=True,
+                    order=order,
+                )
+            row = "0." if kind == "list_rows" else ""
+            for field in fields:
+                data_fixture.create_builder_heading_element(
+                    page=page,
+                    value=f"get('data_source.{data_source.id}.{row}{field.db_column}')",
+                )
+            return data_source
+
+        def titles(self, data_source):
+            """The titles a signed-out visitor receives."""
+
+            response = api_client.post(
+                reverse(
+                    "api:builder:domains:public_dispatch_all",
+                    kwargs={"page_id": page.id},
+                ),
+                {},
+                format="json",
+            )
+            assert response.status_code == 200
+            result = response.json()[str(data_source.id)]
+            if "results" in result:
+                return [row["Title"] for row in result["results"]]
+            return result.get("Title", result.get("_error"))
+
+        def titles_signed_in(self, data_source, email):
+            """
+            The titles a signed-in visitor receives. This build has no user source to
+            sign in with, so the visitor is put on the request directly.
+            """
+
+            request = HttpRequest()
+            request.user_source_user = UserSourceUser(None, None, 1, "Visitor", email)
+            result = DataSourceHandler().dispatch_data_source(
+                data_source,
+                BuilderDispatchContext(
+                    request, page, only_expose_public_allowed_properties=False
+                ),
+            )
+            return [row["Title"] for row in result["results"]]
+
+    return App()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "detail,filter_type",
+    [
+        ("email", "equal"),
+        ("email", "contains"),
+        ("email", "contains_not"),
+        ("username", "equal"),
+        ("role", "equal"),
+        ("id", "equal"),
+    ],
+)
+def test_signed_out_visitor_gets_no_rows(app, detail, filter_type):
+    data_source = app.data_source((app.email, filter_type, f"get('user.{detail}')"))
+
+    assert app.titles(data_source) == []
+
+
+@pytest.mark.django_db
+def test_signed_in_visitor_gets_their_rows(app):
+    data_source = app.data_source((app.email, "equal", "get('user.email')"))
+
+    assert app.titles_signed_in(data_source, email="b@x.test") == ["two"]
+
+
+@pytest.mark.django_db
+def test_signed_out_visitor_gets_no_rows_from_search(app):
+    data_source = app.data_source(search_query="get('user.email')")
+
+    assert app.titles(data_source) == []
+
+
+@pytest.mark.django_db
+def test_signed_out_visitor_gets_no_single_row(app):
+    data_source = app.data_source(
+        (app.email, "equal", "get('user.email')"), kind="get_row"
+    )
+
+    assert app.titles(data_source) not in ("one", "two", "three")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("kind,row", [("list_rows", "0."), ("get_row", "")])
+def test_signed_out_visitor_gets_no_rows_through_another_data_source(app, kind, row):
+    mine = app.data_source((app.email, "equal", "get('user.email')"), kind=kind)
+    related = app.data_source(
+        (
+            app.title,
+            "equal",
+            f"get('data_source.{mine.id}.{row}{app.title.db_column}')",
+        )
+    )
+
+    assert app.titles(related) in ([], "ERROR_SERVICE_IMPROPERLY_CONFIGURED")
+    assert app.titles_signed_in(related, email="b@x.test") == ["two"]
+
+
+@pytest.mark.django_db
+def test_other_filter_of_an_or_still_applies(app):
+    data_source = app.data_source(
+        (app.email, "equal", "get('user.email')"),
+        (app.email, "equal", "'public'"),
+        filter_type="OR",
+    )
+
+    assert app.titles(data_source) == ["three"]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "filter_type,value",
+    [
+        # An empty value that has nothing to do with the visitor is still skipped.
+        ("equal", "''"),
+        # The filter has no value, whatever was left in it.
+        ("not_empty", "get('user.email')"),
+    ],
+)
+def test_other_empty_filters_are_unchanged(app, filter_type, value):
+    data_source = app.data_source((app.email, filter_type, value))
+
+    assert app.titles(data_source) == ["one", "two", "three"]

@@ -1,7 +1,8 @@
 from typing import TYPE_CHECKING, Dict, Generator, List, Optional, Tuple, Type, Union
 
-from django.db.models import OrderBy, Prefetch, QuerySet
+from django.db.models import OrderBy, Prefetch, Q, QuerySet
 
+from arabase.builder.signed_out_filters import is_unknown_to_signed_out_visitor
 from jadawel.contrib.database.api.utils import extract_field_ids_from_list
 from jadawel.contrib.database.fields.field_filters import FilterBuilder
 from jadawel.contrib.database.fields.models import Field
@@ -9,6 +10,7 @@ from jadawel.contrib.database.search.handler import SearchHandler
 from jadawel.contrib.database.views.filters import AdHocFilters
 from jadawel.contrib.database.views.handler import ViewHandler
 from jadawel.contrib.database.views.registries import view_filter_type_registry
+from jadawel.contrib.database.views.view_filters import EmptyViewFilterType
 from jadawel.contrib.integrations.local_jadawel.api.serializers import (
     LocalJadawelTableServiceFilterSerializerMixin,
     LocalJadawelTableServiceSortSerializerMixin,
@@ -288,6 +290,16 @@ class LocalJadawelTableServiceFilterableMixin:
                     ) from exc
             else:
                 resolved_value = service_filter.value["formula"]
+
+            # Fork: an empty value is skipped by most filters, which would show every
+            # row to a signed-out visitor. See PATCHES.md.
+            if not isinstance(
+                view_filter_type, EmptyViewFilterType
+            ) and is_unknown_to_signed_out_visitor(
+                service_filter.value, resolved_value, dispatch_context
+            ):
+                service_filter_builder.filter(Q(pk__in=[]))
+                continue
 
             service_filter_builder.filter(
                 view_filter_type.get_filter(
@@ -776,6 +788,11 @@ class LocalJadawelTableServiceSearchableMixin:
             queryset = queryset.search_all_fields(
                 service_search_query, search_mode=search_mode
             )
+        elif is_unknown_to_signed_out_visitor(
+            service.search_query, service_search_query, dispatch_context
+        ):
+            # Fork: see `get_dispatch_filters`.
+            queryset = queryset.none()
         adhoc_search_query = dispatch_context.search_query()
         if adhoc_search_query is not None and dispatch_context.is_publicly_searchable:
             # This mixin's `get_queryset` method does not validate any adhoc
