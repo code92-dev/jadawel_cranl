@@ -4,7 +4,7 @@ from django.contrib.auth.models import AbstractUser
 
 from arabase.views.constants import MAX_REVISIONS
 from arabase.views.exceptions import HtmlPageViewRevisionDoesNotExist
-from arabase.views.models import HtmlPageView, HtmlPageViewRevision, PageApp
+from arabase.views.models import HtmlPageView, HtmlPageViewRevision
 
 
 class HtmlPageRevisionHandler:
@@ -27,6 +27,8 @@ class HtmlPageRevisionHandler:
         go back to, and a row of empty string is noise in the history.
         """
 
+        from arabase.views.app.access import get_requested_manifest
+
         if not view.html:
             return None
 
@@ -34,9 +36,7 @@ class HtmlPageRevisionHandler:
             html_page_view=view,
             html=view.html,
             created_by=user if user and user.is_authenticated else None,
-            app_manifest=PageApp.objects.filter(view_id=view.id)
-            .values_list("requested_manifest", flat=True)
-            .first(),
+            app_manifest=get_requested_manifest(view),
         )
         self._trim(view)
         return revision

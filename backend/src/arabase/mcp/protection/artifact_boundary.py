@@ -273,6 +273,27 @@ def _first_endpoint(*candidates: Callable[[], Any]) -> Any:
     return None
 
 
+def _nothing_to_protect(view: HtmlPageView, state: HtmlPageArtifactState) -> bool:
+    """Whether a page without an approval is simply one with no protected output.
+
+    Only a label: what a page or feed may show is decided by ``_runtime_access``.
+    Anything that cannot be proven keeps reading as blocked.
+    """
+
+    latest_draft = _latest_draft(view.id)
+    endpoints = [
+        endpoint
+        for endpoint in (state.endpoint, _endpoint_of(latest_draft))
+        if endpoint is not None
+    ]
+    try:
+        return bool(endpoints) and not any(
+            protected_output_for_view(view, endpoint) for endpoint in endpoints
+        )
+    except (ArtifactExposureBlocked, SafeMCPToolError):
+        return False
+
+
 def _page_artifact_summary(
     view: HtmlPageView, state: HtmlPageArtifactState
 ) -> dict[str, Any]:
@@ -294,6 +315,8 @@ def _page_artifact_summary(
         artifact_state = "public_only"
     elif pending_draft is not None:
         artifact_state = "pending_approval"
+    elif _nothing_to_protect(view, state):
+        artifact_state = "not_required"
     else:
         artifact_state = "blocked"
     return {

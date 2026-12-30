@@ -1,6 +1,6 @@
 <template>
   <div
-    v-if="visible && state && state.artifact_state !== 'unmanaged'"
+    v-if="visible && needsAttention"
     class="mcp-artifact-approval"
     role="status"
     aria-live="polite"
@@ -100,6 +100,13 @@ export default {
   computed: {
     visible() {
       return !this.readOnly && this.canUpdate
+    },
+    /** Nothing to say about a page that has nothing protected on it. */
+    needsAttention() {
+      return (
+        !!this.state &&
+        !['unmanaged', 'not_required'].includes(this.state.artifact_state)
+      )
     },
     stateLabel() {
       if (!this.state) {

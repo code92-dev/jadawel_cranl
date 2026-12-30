@@ -59,6 +59,10 @@
         <template #title>{{ $t('pageAppApproval.trustTitle') }}</template>
         <p>{{ $t('pageAppApproval.trust') }}</p>
       </Alert>
+      <Alert v-if="approval.external_resources" type="warning">
+        <template #title>{{ $t('pageAppApproval.externalTitle') }}</template>
+        <p>{{ $t('pageAppApproval.external') }}</p>
+      </Alert>
       <Alert v-if="problem" type="error">
         <template #title>{{ $t('pageAppApproval.notApproved') }}</template>
         <p>{{ $t(`pageAppApproval.problems.${problem}`) }}</p>
@@ -103,8 +107,8 @@ const WAITING = [
 /**
  * What an interactive page asks to do, in plain words, for a person to approve or
  * take back. Assistants can only ask; this is the one place that says yes, and it
- * says yes to exactly what it shows: the request's version and the document's
- * digest go with it, and the server refuses when either has changed since.
+ * says yes to exactly what it shows: a digest of the tables, fields, rights and
+ * document goes with it, and the server refuses when any has changed since.
  */
 export default {
   name: 'PageAppApprovalPanel',
@@ -217,8 +221,7 @@ export default {
       try {
         const { data } = await (action === 'approve'
           ? service.approve(viewId, {
-              requestedVersion: this.approval.requested_version,
-              contentDigest: this.app.content_digest,
+              requestDigest: this.approval.request_digest,
             })
           : service.withdraw(viewId))
         await this.$store.dispatch(this.storeKey + 'setApp', {

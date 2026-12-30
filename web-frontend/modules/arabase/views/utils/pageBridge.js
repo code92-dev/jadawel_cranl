@@ -101,6 +101,9 @@ export function checkCall(message) {
  *   'invalid', into the `{ code, message, … }` the page gets.
  * @param {Function} onGo Called with the screen and params the page asks for.
  * @param {Function} onHeight Called with the height the page reports.
+ * @param {Function} onAlive Called when the document answers a `jadawel:ping`.
+ * @param {Function} onGone Called when the document is gone. Not every browser says
+ *   so, which is what the ping is for.
  */
 export function createPageBridge({
   port,
@@ -108,6 +111,8 @@ export function createPageBridge({
   describeError,
   onGo,
   onHeight,
+  onAlive,
+  onGone,
 }) {
   const waiting = []
   let active = 0
@@ -160,6 +165,8 @@ export function createPageBridge({
     }
     if (message.type === 'jadawel:height') {
       onHeight(message.height)
+    } else if (message.type === 'jadawel:pong') {
+      onAlive()
     } else if (message.type === 'jadawel:go') {
       onGo(message.screen, message.params)
     } else if (message.type === 'jadawel:call') {
@@ -178,12 +185,19 @@ export function createPageBridge({
     }
   }
 
+  port.onclose = () => {
+    if (open) {
+      onGone()
+    }
+  }
+
   return {
     send,
     close() {
       open = false
       waiting.length = 0
       port.onmessage = null
+      port.onclose = null
       port.close()
     },
   }

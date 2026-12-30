@@ -7,6 +7,7 @@
 @import '@jadawel/modules/core/assets/scss/colors';
 
 .html-page-view {
+  position: relative;
   block-size: 100%;
   inline-size: 100%;
   overflow: auto;
@@ -21,6 +22,11 @@
   // The document inside is untrusted, so it never gets a transparent
   // background it could use to blend into the surrounding app chrome.
   background-color: #fff;
+}
+
+// Also where a long page reaches further than the cover over it.
+.html-page-view__frame--hidden {
+  visibility: hidden;
 }
 
 // An interactive page fills the window and scrolls inside its frame, so its own
@@ -40,6 +46,26 @@
   display: flex;
   flex-direction: column;
   block-size: 100dvh;
+}
+
+.page-app-screen__bar {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 10px;
+  block-size: 36px;
+  padding-inline: 16px;
+  border-block-end: 1px solid $palette-neutral-200;
+  background-color: $white;
+}
+
+.page-app-screen__name {
+  overflow: hidden;
+  color: $palette-neutral-800;
+  font-size: 13px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .page-app-screen__page {
@@ -136,6 +162,18 @@
   justify-content: center;
   block-size: 100%;
   padding-inline: 32px;
+  text-align: center;
+}
+
+.html-page-view__cover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 32px;
+  background-color: $white;
   text-align: center;
 }
 

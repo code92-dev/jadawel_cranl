@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 
@@ -27,6 +28,7 @@ describe('PageAppApprovalPanel', () => {
   const approval = {
     status: 'asks_for_more',
     requested_version: 4,
+    request_digest: 'request-4',
     requested_by: 'Noura',
     requested_at: '2026-12-30T10:00:00Z',
     requested_via: 'mcp',
@@ -89,20 +91,41 @@ describe('PageAppApprovalPanel', () => {
     expect(wrapper.vm.newFields(customers)).toBe('Age')
   })
 
+  test.each(['mcp', 'sanad', 'copy', 'starter'])(
+    'a request made through %s is explained in both languages',
+    async (via) => {
+      for (const language of ['en', 'ar']) {
+        // Read as a file: an imported one arrives compiled.
+        const texts = JSON.parse(
+          readFileSync(`modules/arabase/locales/${language}.json`, 'utf8')
+        )
+        expect(texts.pageAppApproval.requested[via]).toContain('{date}')
+      }
+      const { wrapper } = await mountPanel({ requested_via: via })
+      expect(wrapper.text()).toContain(`pageAppApproval.requested.${via}`)
+    }
+  )
+
+  test('it says when external resources are switched on', async () => {
+    const off = await mountPanel({ external_resources: false })
+    expect(off.wrapper.text()).not.toContain('pageAppApproval.external')
+    const on = await mountPanel({ external_resources: true })
+    expect(on.wrapper.text()).toContain('pageAppApproval.external')
+  })
+
   test('a first request marks nothing as new', async () => {
     const { wrapper } = await mountPanel({ is_new: true, status: 'waiting' })
     expect(wrapper.text()).not.toContain('pageAppApproval.newRights')
     expect(wrapper.text()).not.toContain('pageAppApproval.newFields')
   })
 
-  test('approving sends the version and document that were shown', async () => {
+  test('approving names exactly what was shown', async () => {
     const post = vi.fn(() => Promise.resolve({ data: { revision: 5 } }))
     const { wrapper, dispatch } = await mountPanel({}, { post })
     await button(wrapper, 'approve').trigger('click')
     await flushPromises()
     expect(post).toHaveBeenCalledWith('/arabase/pages/3/app/approve/', {
-      requested_version: 4,
-      content_digest: 'digest-1',
+      request_digest: 'request-4',
     })
     expect(dispatch).toHaveBeenCalledWith('page/view/html_page/setApp', {
       viewId: 3,

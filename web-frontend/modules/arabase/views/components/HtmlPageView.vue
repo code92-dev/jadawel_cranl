@@ -60,12 +60,28 @@
       :key="frameKey"
       ref="frame"
       class="html-page-view__frame"
+      :class="{ 'html-page-view__frame--hidden': silent }"
       :title="view.name"
       :srcdoc="document"
       sandbox="allow-scripts"
       referrerpolicy="no-referrer"
       @load="onFrameLoad"
     ></iframe>
+    <!--
+      Over the frame, not instead of it: a page that was only busy goes on where it
+      was, with what somebody typed into it.
+    -->
+    <div v-if="silent" class="html-page-view__cover" role="alert">
+      <p class="html-page-view__empty-title">
+        {{ $t('htmlPageView.silentTitle') }}
+      </p>
+      <p class="html-page-view__empty-description">
+        {{ $t('htmlPageView.silentDescription') }}
+      </p>
+      <Button type="secondary" class="margin-top-2" @click="reloadFrame">
+        {{ $t('htmlPageView.stoppedReload') }}
+      </Button>
+    </div>
   </div>
 </template>
 
@@ -92,6 +108,11 @@ import { visibleFieldsInOrder } from '@jadawel/modules/arabase/views/utils/field
 // within the period; once or twice may be a page that reloads itself.
 const MAX_LEAVES = 3
 const LEAVE_PERIOD = 60 * 1000
+
+// How often the document is asked whether it is still there, and how long it may
+// stay silent before the frame is covered.
+const PING_PERIOD = 1000
+const MAX_SILENCE = 4000
 
 // Screen changes a page may make in a period, so it cannot flood the history.
 const MAX_SCREEN_CHANGES = 20
@@ -144,6 +165,7 @@ export default {
       mounted: false,
       kitScript: null,
       stopped: false,
+      silent: false,
       generation: 0,
     }
   },
@@ -357,6 +379,8 @@ export default {
     // are ever rendered.
     this.bridge = null
     this.frameLoads = 0
+    this.lastPing = 0
+    this.lastAnswer = 0
     this.leaves = []
     this.screenChanges = []
     this.ownSaves = 0
@@ -364,6 +388,7 @@ export default {
   mounted() {
     window.addEventListener('message', this.onMessage)
     window.addEventListener('blur', this.onWindowBlur)
+    this.pingTimer = setInterval(this.ping, PING_PERIOD)
     this.mounted = true
     this.loadKit()
     this.fetchApp()
@@ -371,6 +396,7 @@ export default {
   beforeUnmount() {
     window.removeEventListener('message', this.onMessage)
     window.removeEventListener('blur', this.onWindowBlur)
+    clearInterval(this.pingTimer)
     this.disconnect()
   },
   methods: {
@@ -452,24 +478,51 @@ export default {
         describeError: (error) => describePageError(error, this.$t),
         onGo: this.goToScreen,
         onHeight: this.applyHeight,
+        onAlive: this.onAlive,
+        onGone: this.onLeft,
       })
+      this.onAlive()
       this.sendState()
       this.send()
     },
     disconnect() {
       this.bridge?.close()
       this.bridge = null
+      this.silent = false
+    },
+    onAlive() {
+      this.lastAnswer = Date.now()
+      this.silent = false
+    },
+    /**
+     * Ask the document whether it is still there. One that sends its frame away
+     * before it finished loading causes no second `load`, and what comes instead
+     * need never finish either; but nothing can answer on the port any more.
+     */
+    ping() {
+      const now = Date.now()
+      if (now - this.lastPing > 3 * PING_PERIOD) {
+        // This window itself was asleep or busy, so silence says nothing.
+        this.lastAnswer = now
+      }
+      this.lastPing = now
+      if (this.bridge) {
+        this.silent = now - this.lastAnswer > MAX_SILENCE
+        this.bridge.send({ type: 'jadawel:ping' })
+      }
     },
     /**
      * A frame loads once, with the document we gave it. A second time means that
      * document sent the frame somewhere else, which our policy cannot prevent.
-     * Its port is already dead; put our document back, or stop trying.
      */
     onFrameLoad() {
       this.frameLoads += 1
-      if (this.frameLoads === 1) {
-        return
+      if (this.frameLoads > 1) {
+        this.onLeft()
       }
+    },
+    /** Our document is gone from the frame: put it back, or stop trying. */
+    onLeft() {
       const now = Date.now()
       this.leaves = this.leaves.filter((time) => now - time < LEAVE_PERIOD)
       this.leaves.push(now)

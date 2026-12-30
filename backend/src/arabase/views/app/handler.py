@@ -1,5 +1,8 @@
 """Asking for, approving and withdrawing what an interactive page may do."""
 
+import hashlib
+import json
+from dataclasses import dataclass
 from typing import Optional
 
 from django.conf import settings
@@ -34,6 +37,7 @@ from arabase.views.app.manifest import (
 )
 from arabase.views.models import HtmlPageView, PageApp
 from jadawel.contrib.database.fields.registries import field_type_registry
+from jadawel.contrib.database.table.models import Table
 from jadawel.contrib.database.views.operations import UpdateViewOperationType
 from jadawel.core.handler import CoreHandler
 
@@ -72,6 +76,76 @@ def _lock(view: HtmlPageView) -> tuple[HtmlPageView, Optional[PageApp]]:
     return current, page_app
 
 
+@dataclass
+class AskedTable:
+    """One requested table as it is now."""
+
+    entry: dict
+    # None when it is not there, or its protection cannot be worked out.
+    table: Optional[Table]
+    # What an approval would give: every field there is now when the request names
+    # none, always without the protected ones.
+    fields: dict
+    protected: int = 0
+
+
+def _asked_tables(view: HtmlPageView, requested: dict) -> list[AskedTable]:
+    workspace_id = view.table.database.workspace_id
+    tables = workspace_tables(
+        workspace_id, [entry["table_id"] for entry in requested["tables"]]
+    )
+    protected = protected_field_ids(workspace_id, tables)
+    result = []
+    for entry in requested["tables"]:
+        table = tables.get(entry["table_id"])
+        if table is None or protected[table.id] is None:
+            result.append(AskedTable(entry, None, {}))
+            continue
+        fields = table_fields(table)
+        if entry["fields"] is not None:
+            fields = {i: field for i, field in fields.items() if i in entry["fields"]}
+        kept_back = set(fields) & protected[table.id]
+        result.append(
+            AskedTable(
+                entry,
+                table,
+                {i: field for i, field in fields.items() if i not in kept_back},
+                len(kept_back),
+            )
+        )
+    return result
+
+
+def _request_digest(
+    view: HtmlPageView, page_app: PageApp, asked: list[AskedTable]
+) -> str:
+    """Identifies exactly what an approval would allow right now.
+
+    It holds everything the approval screen shows (tables, fields and rights, with
+    their names), the document, and the number of the request, which never comes
+    back. So whatever happens while the screen is open makes it different.
+    """
+
+    content = [
+        view.id,
+        page_app.requested_version,
+        view_digest(view),
+        page_app.requested_manifest["kit"],
+        page_app.requested_manifest["screens"],
+        [
+            [
+                item.entry["key"],
+                item.entry["table_id"],
+                item.table.name if item.table else None,
+                item.entry["rights"],
+                sorted([field.id, field.name] for field in item.fields.values()),
+            ]
+            for item in asked
+        ],
+    ]
+    return hashlib.sha256(json.dumps(content).encode("utf-8")).hexdigest()
+
+
 class PageAppHandler:
     @transaction.atomic
     def request(
@@ -90,11 +164,11 @@ class PageAppHandler:
         manifest = clean_manifest(manifest)
         self._check_reachable(user, view, manifest)
         _view, page_app = _lock(view)
-        if is_empty(manifest):
-            if page_app is not None:
-                page_app.delete()
+        if is_empty(manifest) and page_app is None:
             return None
 
+        # Never deleted when nothing is asked for any more: the number of a request
+        # must not come back.
         page_app = page_app or PageApp(view_id=view.id, revision=0, requested_version=0)
         if page_app.approved_manifest is not None:
             page_app.approved_manifest = narrow(page_app.approved_manifest, manifest)
@@ -104,8 +178,10 @@ class PageAppHandler:
         page_app.requested_at = timezone.now()
         page_app.requested_via = via
         page_app.revision += 1
+        if is_empty(manifest):
+            _forget_approval(page_app)
         page_app.save()
-        return page_app
+        return None if is_empty(manifest) else page_app
 
     def _check_reachable(
         self, user: AbstractUser, view: HtmlPageView, manifest: dict
@@ -130,56 +206,40 @@ class PageAppHandler:
 
     @transaction.atomic
     def approve(
-        self,
-        user: AbstractUser,
-        view: HtmlPageView,
-        requested_version: int,
-        content_digest: str,
+        self, user: AbstractUser, view: HtmlPageView, request_digest: str
     ) -> PageApp:
-        """Allow exactly the request and the document the person was shown.
+        """Allow exactly the request, fields and document the person was shown.
 
-        :raises PageAppApprovalRefused: ``changed`` when either is no longer the
-            current one, ``missing_rights`` when they lack a right themselves.
+        :param request_digest: From the approval that was shown (``describe``).
+        :raises PageAppApprovalRefused: ``missing_rights`` when they lack a right
+            themselves, ``changed`` when anything differs from what they saw.
         """
 
         _check_can_change(user, view)
         current, page_app = _lock(view)
-        if page_app is None:
-            raise PageAppApprovalRefused("changed")
-        if (
-            page_app.requested_version != requested_version
-            or view_digest(current) != content_digest
-        ):
+        if page_app is None or not page_app.requested_manifest["tables"]:
             raise PageAppApprovalRefused("changed")
 
-        requested = page_app.requested_manifest
-        workspace_id = view.table.database.workspace_id
-        tables = workspace_tables(
-            workspace_id, [entry["table_id"] for entry in requested["tables"]]
-        )
-        protected = protected_field_ids(workspace_id, tables)
-        approved = []
-        for entry in requested["tables"]:
-            table = tables.get(entry["table_id"])
-            if table is None or protected[table.id] is None:
+        asked = _asked_tables(current, page_app.requested_manifest)
+        for item in asked:
+            # With no fields named this is everything there is, which includes what
+            # this person cannot see: then they are not the one who can approve it.
+            if not item.fields or lacks(
+                user, item.table, item.entry["rights"], item.fields
+            ):
                 raise PageAppApprovalRefused("missing_rights")
-            field_ids = entry["fields"]
-            if field_ids is None:
-                # Everything there is today, which includes what this person
-                # cannot see: then they are not the one who can approve it.
-                field_ids = set(table_fields(table))
-            field_ids = sorted(
-                (set(field_ids) & set(table_fields(table))) - protected[table.id]
-            )
-            if not field_ids or lacks(user, table, entry["rights"], field_ids):
-                raise PageAppApprovalRefused("missing_rights")
-            approved.append({**entry, "fields": field_ids})
+        if _request_digest(current, page_app, asked) != request_digest:
+            raise PageAppApprovalRefused("changed")
 
-        page_app.approved_manifest = {**requested, "tables": approved}
+        # The fields by id, so one added later is not part of it.
+        page_app.approved_manifest = {
+            **page_app.requested_manifest,
+            "tables": [{**item.entry, "fields": sorted(item.fields)} for item in asked],
+        }
         page_app.approved_version = page_app.requested_version
         page_app.approved_by = user
         page_app.approved_at = timezone.now()
-        page_app.approved_digest = content_digest
+        page_app.approved_digest = view_digest(current)
         page_app.revision += 1
         page_app.save()
         return page_app
@@ -194,11 +254,7 @@ class PageAppHandler:
             raise PageAppApprovalRefused("changed")
         if page_app.approved_by_id != user.id:
             _check_can_change(user, view)
-        page_app.approved_manifest = None
-        page_app.approved_version = None
-        page_app.approved_by = None
-        page_app.approved_at = None
-        page_app.approved_digest = ""
+        _forget_approval(page_app)
         page_app.revision += 1
         page_app.save()
         return page_app
@@ -212,6 +268,8 @@ class PageAppHandler:
         editing holds every approved right themselves: then the new code can do
         nothing they could not. Any way of changing a page that does not call this
         (undo, a restore, a new one) stops the page until it is approved again.
+        Switching external resources on never keeps it: the person who approved it
+        did not accept how much easier data then gets out.
         """
 
         if not {"html", "allow_external_resources"} & set(values):
@@ -230,6 +288,11 @@ class PageAppHandler:
                     "allow_external_resources", current.allow_external_resources
                 ),
             )
+            if (
+                values.get("allow_external_resources")
+                and not current.allow_external_resources
+            ):
+                return
             if page_app.approved_digest != view_digest(current) or (
                 page_app.approved_digest == new_digest
             ):
@@ -327,17 +390,15 @@ class PageAppHandler:
         requested = page_app.requested_manifest
         approved = page_app.approved_manifest
         allowed = tables_by_identity(approved)
-        workspace_id = view.table.database.workspace_id
-        tables = workspace_tables(
-            workspace_id, [entry["table_id"] for entry in requested["tables"]]
-        )
-        protected = protected_field_ids(workspace_id, tables)
-        described = []
-        for entry in requested["tables"]:
-            before = allowed.get((entry["key"], entry["table_id"]))
-            described.append(
-                self._approval_table(user, entry, before, tables, protected)
+        asked = _asked_tables(view, requested)
+        described = [
+            self._approval_table(
+                user,
+                item,
+                allowed.get((item.entry["key"], item.entry["table_id"])),
             )
+            for item in asked
+        ]
 
         document_changed = (
             approved is not None and page_app.approved_digest != view_digest(view)
@@ -356,9 +417,14 @@ class PageAppHandler:
         else:
             status = "approved"
         missing = any(table["missing"] for table in described)
-        may_change = can_change_page(user, view)
+        can_approve = can_change_page(user, view) and bool(described) and not missing
         return {
             "status": status,
+            # To be sent back with an approval. Only for who can give one: it is
+            # made of names somebody else may not see.
+            "request_digest": (
+                _request_digest(view, page_app, asked) if can_approve else None
+            ),
             "requested_version": page_app.requested_version,
             "requested_by": _name(page_app.requested_by),
             "requested_at": page_app.requested_at,
@@ -367,23 +433,22 @@ class PageAppHandler:
             "approved_by": _name(page_app.approved_by),
             "approved_at": page_app.approved_at,
             "is_new": approved is None,
+            "external_resources": view.allow_external_resources,
             "tables": described,
-            "can_approve": may_change and bool(described) and not missing,
+            "can_approve": can_approve,
             "can_withdraw": approved is not None,
         }
 
     def _approval_table(
         self,
         user: AbstractUser,
-        entry: dict,
+        item: AskedTable,
         before: Optional[dict],
-        tables: dict,
-        protected: dict,
     ) -> dict:
         """One table in plain terms. Names of what this person cannot see
         themselves are not given; they are counted."""
 
-        table = tables.get(entry["table_id"])
+        entry, table = item.entry, item.table
         person = person_access(user, table) if table else None
         rights = [
             {
@@ -404,14 +469,10 @@ class PageAppHandler:
             "protected_fields": 0,
             "missing": True,
         }
-        if not person or not person.rights or protected[table.id] is None:
+        if not person or not person.rights:
             return result
 
-        fields = table_fields(table)
-        wanted = set(fields if entry["fields"] is None else entry["fields"])
-        wanted &= set(fields)
-        kept_back = wanted & protected[table.id]
-        wanted -= kept_back
+        wanted = set(item.fields)
         shown = wanted & person.visible
         result.update(
             fields=[
@@ -421,15 +482,23 @@ class PageAppHandler:
                     "is_new": before is None or field.id not in before["fields"],
                 }
                 for field in sorted(
-                    (fields[field_id] for field_id in shown),
+                    (item.fields[field_id] for field_id in shown),
                     key=lambda field: (not field.primary, field.order, field.id),
                 )
             ],
             hidden_fields=len(wanted - shown),
-            protected_fields=len(kept_back),
+            protected_fields=item.protected,
             missing=not wanted or lacks(user, table, entry["rights"], wanted),
         )
         return result
+
+
+def _forget_approval(page_app: PageApp) -> None:
+    page_app.approved_manifest = None
+    page_app.approved_version = None
+    page_app.approved_by = None
+    page_app.approved_at = None
+    page_app.approved_digest = ""
 
 
 def _name(user: Optional[AbstractUser]) -> Optional[str]:

@@ -130,6 +130,18 @@ describe('HtmlPageViewHeader', () => {
     })
   })
 
+  test('a page with nothing protected saves directly', async () => {
+    fetchState.mockResolvedValue({
+      data: { artifact_state: 'not_required', endpoint_id: 9 },
+    })
+    const wrapper = await mountHeader()
+
+    await saveSource(wrapper, '<p>b</p>')
+
+    expect(createDraft).not.toHaveBeenCalled()
+    expect(dispatch).toHaveBeenCalledTimes(1)
+  })
+
   test('a managed page turns a source edit into a draft', async () => {
     fetchState.mockResolvedValue({
       data: {

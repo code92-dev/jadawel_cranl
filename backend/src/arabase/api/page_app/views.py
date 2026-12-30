@@ -55,8 +55,7 @@ ERRORS = {
 
 
 class ApproveSerializer(Serializer):
-    requested_version = IntegerField(min_value=1)
-    content_digest = CharField(max_length=64)
+    request_digest = CharField(max_length=64)
 
 
 class ListRowsSerializer(Serializer):
@@ -151,8 +150,10 @@ class PageAppApproveView(APIView):
         tags=TAGS,
         operation_id="approve_page_app",
         description=(
-            "Approves the shown request for the shown document. The requesting user "
-            "must be able to change the page and hold every right themselves."
+            "Approves the request that was shown, named by its `request_digest`: the "
+            "tables, fields, rights and document. Refused with `changed` when any of "
+            "them differs by now. The requesting user must be able to change the page "
+            "and hold every right themselves."
         ),
         request=ApproveSerializer,
     )

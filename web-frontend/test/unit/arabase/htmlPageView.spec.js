@@ -50,7 +50,7 @@ describe('HtmlPageView', () => {
       },
       global: {
         mocks: {
-          $store: { getters },
+          $store: { getters, dispatch: () => Promise.resolve() },
           $i18n: { locale: 'ar', localeProperties: { dir: 'rtl' } },
           $hasPermission: () => true,
         },
@@ -250,6 +250,7 @@ describe('HtmlPageView', () => {
       postMessage: (message) => sent.push(message),
       close: vi.fn(),
       onmessage: null,
+      onclose: null,
     }
     wrapper.vm.onMessage({
       source: source === undefined ? frame.contentWindow : source,
@@ -350,6 +351,62 @@ describe('HtmlPageView', () => {
     }
     expect(wrapper.find('iframe').exists()).toBe(false)
     expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+  })
+
+  test('a document that left before it finished loading is noticed', async () => {
+    const wrapper = await mountView()
+    const first = wrapper.find('iframe').element
+    const { port } = connect(wrapper)
+
+    // Where the browser tells: the port of a document that is gone closes.
+    port.onclose()
+    await flushPromises()
+    expect(port.close).toHaveBeenCalled()
+    expect(wrapper.find('iframe').element).not.toBe(first)
+
+    // Our own closing is not the document leaving.
+    expect(port.onclose).toBeNull()
+  })
+
+  test('a document that does not answer is covered until it does', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    try {
+      const wrapper = await mountView()
+      const { sent, say } = connect(wrapper)
+      const cover = () => wrapper.find('.html-page-view__cover').exists()
+      const wait = async (ms) => {
+        vi.advanceTimersByTime(ms)
+        await flushPromises()
+      }
+
+      await wait(3000)
+      expect(ofType(sent, 'jadawel:ping')).toHaveLength(3)
+      say({ type: 'jadawel:pong' })
+      await wait(3000)
+      expect(cover()).toBe(false)
+      await wait(3000)
+      expect(cover()).toBe(true)
+      const frame = wrapper.find('iframe').element
+
+      // Only busy: it goes on where it was.
+      say({ type: 'jadawel:pong' })
+      await flushPromises()
+      expect(cover()).toBe(false)
+      expect(wrapper.find('iframe').element).toBe(frame)
+
+      // This window slept, so nobody could have answered.
+      vi.setSystemTime(Date.now() + 60 * 60 * 1000)
+      await wait(1000)
+      expect(cover()).toBe(false)
+
+      await wait(6000)
+      expect(cover()).toBe(true)
+      await wrapper.find('.html-page-view__cover button').trigger('click')
+      expect(cover()).toBe(false)
+      expect(wrapper.find('iframe').element).not.toBe(frame)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   test('a page without settings is told it is view-only and may call nothing', async () => {

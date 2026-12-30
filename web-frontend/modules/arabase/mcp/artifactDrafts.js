@@ -6,12 +6,16 @@ import ArtifactApprovalService from '@jadawel/modules/arabase/mcp/services/artif
  * endpoint/manifest needed to submit the draft.
  *
  * Returns true when the edit was submitted as a draft, and false when the page
- * is unmanaged (or has no endpoint) so the caller must save it directly.
+ * is unmanaged, has nothing protected or has no endpoint, so the caller must save
+ * it directly. The server decides again by itself.
  */
 export async function submitSourceEditAsDraft(client, view, values) {
   const service = ArtifactApprovalService(client)
   const { data: state } = await service.fetchState(view.id)
-  if (state.artifact_state === 'unmanaged' || state.endpoint_id === null) {
+  if (
+    ['unmanaged', 'not_required'].includes(state.artifact_state) ||
+    state.endpoint_id === null
+  ) {
     return false
   }
   await service.createDraft({

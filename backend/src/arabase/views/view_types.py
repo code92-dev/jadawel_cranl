@@ -52,9 +52,9 @@ class PageAppField(serializers.Field):
         super().__init__(**kwargs)
 
     def to_representation(self, value):
-        from arabase.views.app.access import view_digest
+        from arabase.views.app.access import get_page_app, view_digest
 
-        page_app = PageApp.objects.filter(view_id=value.id).first()
+        page_app = get_page_app(value)
         if page_app is None:
             return None
         return {
@@ -202,6 +202,8 @@ class HtmlPageViewType(ViewType):
             html_page, import_export_config, cache, files_zip, storage
         )
 
+        from arabase.views.app.access import get_requested_manifest
+
         serialized["html"] = html_page.html
         serialized["allow_external_resources"] = html_page.allow_external_resources
         serialized["row_limit"] = html_page.row_limit
@@ -216,11 +218,7 @@ class HtmlPageViewType(ViewType):
         ]
         # What the page asks for, never what it was allowed: a copy is another
         # page, and somebody has to approve it there.
-        serialized["page_app"] = (
-            PageApp.objects.filter(view_id=html_page.id)
-            .values_list("requested_manifest", flat=True)
-            .first()
-        )
+        serialized["page_app"] = get_requested_manifest(html_page)
 
         return serialized
 

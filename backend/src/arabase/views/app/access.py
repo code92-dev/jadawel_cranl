@@ -33,7 +33,7 @@ from arabase.views.app.constants import (
     READ_ONLY_FIELD_TYPES,
 )
 from arabase.views.app.exceptions import PageAppError
-from arabase.views.app.manifest import tables_by_identity
+from arabase.views.app.manifest import is_empty, tables_by_identity
 from arabase.views.models import HtmlPageView, PageApp
 from jadawel.contrib.database.api.views.utils import (
     get_hidden_field_ids_for_table_user,
@@ -68,7 +68,20 @@ def view_digest(view: HtmlPageView) -> str:
 
 
 def get_page_app(view: HtmlPageView) -> Optional[PageApp]:
-    return PageApp.objects.filter(view_id=view.id).select_related("approved_by").first()
+    """The page's settings, or None for a page that asks for nothing. The row of a
+    page that stopped asking stays, so its counters never start over."""
+
+    page_app = (
+        PageApp.objects.filter(view_id=view.id).select_related("approved_by").first()
+    )
+    if page_app is None or is_empty(page_app.requested_manifest):
+        return None
+    return page_app
+
+
+def get_requested_manifest(view: HtmlPageView) -> Optional[dict]:
+    page_app = get_page_app(view)
+    return page_app.requested_manifest if page_app else None
 
 
 def workspace_tables(workspace_id: int, table_ids: Iterable[int]) -> dict[int, Table]:

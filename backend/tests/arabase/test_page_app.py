@@ -5,6 +5,7 @@ of whoever opens it. So most of these tests are attempts to make it do more than
 the person who approved it meant, or than the person looking at it may do.
 """
 
+import json
 from unittest.mock import patch
 
 from django.db import connection
@@ -27,6 +28,7 @@ from arabase.views.app.exceptions import (
 )
 from arabase.views.app.handler import PageAppHandler
 from arabase.views.app.manifest import clean_manifest
+from arabase.views.handler import HtmlPageRevisionHandler
 from arabase.views.models import HtmlPageView, PageApp, PageAppWrite
 from jadawel.contrib.database.fields.handler import FieldHandler
 from jadawel.contrib.database.rows.handler import RowHandler
@@ -127,8 +129,9 @@ class Shop:
         view = view or self.view
         response = getattr(self.client, method)(
             f"/api/arabase/pages/{view.id}/app/{path}",
-            body,
-            format="json",
+            # Escaped, as a browser sends it: a page may send half a character.
+            None if body is None else json.dumps(body),
+            content_type="application/json",
             HTTP_AUTHORIZATION=f"JWT {token or self.token}",
         )
         return response
@@ -141,12 +144,7 @@ class Shop:
         return self.call(
             "post",
             "approve/",
-            {
-                "requested_version": PageApp.objects.get(
-                    view=self.view
-                ).requested_version,
-                "content_digest": state["content_digest"],
-            },
+            {"request_digest": state["approval"]["request_digest"] or "none"},
             token=token,
         )
 
@@ -298,18 +296,64 @@ def test_a_field_added_later_waits_for_a_new_approval(approved):
 def test_an_approval_is_for_what_was_shown(shop):
     shop.request()
     seen = shop.state()
-    version = seen["approval"]["requested_version"]
-    body = {"requested_version": version, "content_digest": seen["content_digest"]}
+    body = {"request_digest": seen["approval"]["request_digest"]}
 
     shop.request(shop.manifest(invoices=True))
     response = shop.call("post", "approve/", body)
     assert response.status_code == 409
     assert response.json()["detail"] == "changed"
 
-    body["requested_version"] = version + 1
+    # Back to the very same request: it is another one all the same.
+    shop.request()
+    assert shop.call("post", "approve/", body).status_code == 409
+
+    body = {"request_digest": shop.state()["approval"]["request_digest"]}
     HtmlPageView.objects.filter(id=shop.view.id).update(html=EVIL)
     assert shop.call("post", "approve/", body).status_code == 409
     assert PageApp.objects.get().approved_manifest is None
+
+
+def test_asking_for_nothing_in_between_does_not_reuse_a_request(shop):
+    shop.request()
+    first = shop.state()
+    body = {"request_digest": first["approval"]["request_digest"]}
+    shop.request({"tables": [], "screens": []})
+    assert shop.state()["enabled"] is False
+    assert shop.call("post", "approve/", body).status_code == 409
+
+    shop.request(shop.manifest(invoices=True))
+    response = shop.call("post", "approve/", body)
+    assert response.status_code == 409
+    assert response.json()["detail"] == "changed"
+    assert PageApp.objects.get().approved_manifest is None
+    assert PageApp.objects.get().requested_version == 3
+    assert shop.state()["revision"] > first["revision"]
+
+
+def test_asking_for_nothing_ends_the_approval_for_good(approved):
+    approved.request({"tables": [], "screens": []})
+    view = HtmlPageView.objects.get(id=approved.view.id)
+    assert HtmlPageRevisionHandler().snapshot(view).app_manifest is None
+    assert approved.list().json()["code"] == "not_approved"
+    approved.request()
+    assert approved.list().json()["code"] == "not_approved"
+    assert approved.state()["approval"]["status"] == "waiting"
+
+
+def test_a_field_made_while_the_screen_is_open_is_not_approved_unseen(shop):
+    shop.request()
+    body = {"request_digest": shop.state()["approval"]["request_digest"]}
+    later = shop.fixture.create_text_field(table=shop.customers, name="Later")
+    response = shop.call("post", "approve/", body)
+    assert response.status_code == 409
+    assert response.json()["detail"] == "changed"
+
+    body = {"request_digest": shop.state()["approval"]["request_digest"]}
+    # A name that changed is not what the person read either.
+    FieldHandler().update_field(shop.admin, shop.salary, name="Notes")
+    assert shop.call("post", "approve/", body).status_code == 409
+    assert shop.approve().status_code == 200
+    assert later.id in PageApp.objects.get().approved_manifest["tables"][0]["fields"]
 
 
 def test_the_approver_must_hold_every_right(shop, limit):
@@ -317,6 +361,7 @@ def test_the_approver_must_hold_every_right(shop, limit):
     shop.request()
     limit(member, shop.customers, {"read", "add"})
     assert shop.state(token)["approval"]["can_approve"] is False
+    assert shop.state(token)["approval"]["request_digest"] is None
     response = shop.approve(token)
     assert response.status_code == 409
     assert response.json()["detail"] == "missing_rights"
@@ -328,8 +373,8 @@ def test_who_cannot_change_the_page_cannot_ask_approve_or_withdraw(approved):
         [(approved.customers, TableAccessLevel.EDITOR)],
     )
     assert approved.state(token)["approval"] is None
-    digest = approved.digest()
-    body = {"requested_version": 1, "content_digest": digest}
+    digest = approved.state()["approval"]["request_digest"]
+    body = {"request_digest": digest}
     assert approved.call("post", "approve/", body, token=token).status_code >= 400
     assert approved.call("post", "withdraw/", token=token).status_code >= 400
     assert PageApp.objects.get().approved_by_id == approved.admin.id
@@ -482,6 +527,39 @@ def test_bad_values_name_the_field_and_save_nothing(approved):
     assert approved.create({"Name": "A", "Age": "1"}).status_code == 200
 
 
+@pytest.mark.parametrize("text", ["a\x00b", "\x00", "a\ud800b"])
+def test_text_the_database_cannot_hold_is_refused(approved, text):
+    for op in ("equal", "not_equal", "contains"):
+        response = approved.list(
+            {"filters": [{"field": "Name", "op": op, "value": text}]}
+        )
+        assert response.status_code == 400
+        assert response.json() == {
+            "code": "invalid",
+            "fields": {"Name": ["invalid_filter"]},
+        }
+    response = approved.list(
+        {"filters": [{"field": "Age", "op": "equal", "value": text}]}
+    )
+    assert response.json()["fields"] == {"Age": ["invalid_filter"]}
+    assert approved.list({"search": text}).status_code == 400
+    for query in (
+        {"filters": [{"field": text, "op": "empty"}]},
+        {"sort": [{"field": text}]},
+    ):
+        assert approved.list(query).status_code == 400
+
+    refused = {"code": "invalid", "fields": {"Name": ["invalid_value"]}}
+    for value in (text, [text], {"id": text}, {text: 1}):
+        assert approved.create({"Name": value}).json() == refused
+    assert approved.create({text: "x"}).status_code == 400
+    row = approved.create({"Name": "A"}).json()
+    assert approved.update(row, {"Name": text}).json() == refused
+    assert approved.list().json()["count"] == 1
+    with pytest.raises(InvalidPageAppManifest):
+        clean_manifest({"screens": [{"key": "home", "title": text}]})
+
+
 def test_a_link_takes_ids_only(shop):
     # A name would let a page test which names exist in a table it does not have.
     shop.request(shop.manifest(invoices=True))
@@ -541,6 +619,34 @@ def test_repeating_a_save_saves_once(approved):
     response = approved.create({"Name": "Other"})
     assert response.json() == {"code": "invalid", "reason": "request_reused"}
     assert approved.create({"Name": "X"}, request_id="short").status_code == 400
+
+
+def test_adding_without_reading_gives_back_only_what_was_sent(shop):
+    row = RowHandler().create_row(
+        shop.admin, shop.customers, {f"field_{shop.name.id}": "Acme"}
+    )
+    manifest = shop.manifest(invoices=True)
+    manifest["tables"] = [{**manifest["tables"][1], "rights": ["add"]}]
+    shop.request(manifest)
+    assert shop.approve().status_code == 200
+
+    values = {"Number": "INV-1", "Customer": [row.id], "Status": "Paid"}
+    first = shop.create(values, key="invoices").json()
+    sent = {
+        f"field_{shop.number.id}": "INV-1",
+        f"field_{shop.customer.id}": [row.id],
+        f"field_{shop.status.id}": "Paid",
+    }
+    assert first == {"id": first["id"], "raw": sent}
+
+    # Nor what became of it since, not even that it is gone.
+    created = RowHandler().get_row(shop.admin, shop.invoices, first["id"])
+    RowHandler().update_row(
+        shop.admin, shop.invoices, created, {f"field_{shop.number.id}": "s3cret"}
+    )
+    assert shop.create(values, key="invoices").json() == first
+    RowHandler().delete_row(shop.admin, shop.invoices, created)
+    assert shop.create(values, key="invoices").json() == first
 
 
 def test_a_request_id_belongs_to_one_person(approved):
@@ -619,6 +725,31 @@ def test_allowing_outside_scripts_counts_as_a_change(approved, limit):
         ),
     )
     assert approved.list().json()["reason"] == "changed"
+
+
+def test_switching_external_resources_on_always_needs_a_new_approval(approved):
+    def switch(**values):
+        response = approved.client.patch(
+            reverse("api:database:views:item", kwargs={"view_id": approved.view.id}),
+            values,
+            format="json",
+            HTTP_AUTHORIZATION=f"JWT {approved.token}",
+        )
+        assert response.status_code == 200
+
+    assert approved.state()["approval"]["external_resources"] is False
+    switch(allow_external_resources=True, html=V2)
+    assert approved.list().json()["reason"] == "changed"
+    approval = approved.state()["approval"]
+    assert approval["status"] == "document_changed"
+    assert approval["external_resources"] is True
+
+    assert approved.approve().status_code == 200
+    # Already accepted, and switching them off only takes something away.
+    switch(allow_external_resources=True, html=V1)
+    assert approved.list().status_code == 200
+    switch(allow_external_resources=False)
+    assert approved.list().status_code == 200
 
 
 def test_a_window_left_open_on_the_old_document_gets_nothing(shop):
@@ -867,9 +998,7 @@ def test_a_table_of_another_workspace_does_not_exist(shop, data_fixture):
     assert shop.list().json()["code"] in ("not_allowed", "not_approved")
     assert "Elsewhere" not in str(shop.state())
     with pytest.raises(PageAppApprovalRefused):
-        PageAppHandler().approve(
-            shop.admin, shop.view, page_app.requested_version, shop.digest()
-        )
+        PageAppHandler().approve(shop.admin, shop.view, "none")
 
 
 def test_a_field_of_another_table_cannot_be_asked_for(shop):

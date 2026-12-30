@@ -98,10 +98,7 @@ def test_once_approved_the_app_finds_all_it_looks_for(api_client, page):
         page,
         "post",
         "approve/",
-        {
-            "requested_version": 1,
-            "content_digest": state["content_digest"],
-        },
+        {"request_digest": state["approval"]["request_digest"]},
     )
 
     runtime = app_call(api_client, page, "get", "").json()["runtime"]

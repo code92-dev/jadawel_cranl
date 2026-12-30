@@ -58,4 +58,20 @@ describe('McpArtifactApprovalPanel', () => {
       true
     )
   })
+
+  test.each([
+    ['unmanaged', false],
+    ['not_required', false],
+    ['blocked', true],
+    ['public_only', true],
+  ])('a page that is %s shows the strip: %s', async (state, shown) => {
+    fetchState.mockResolvedValue({ data: { artifact_state: state } })
+    const wrapper = await mountSuspended(McpArtifactApprovalPanel, {
+      props: { view: { id: 11 }, readOnly: false, canUpdate: true },
+      global: { mocks: { $client: {} } },
+    })
+    await flushPromises()
+
+    expect(wrapper.find('.mcp-artifact-approval').exists()).toBe(shown)
+  })
 })

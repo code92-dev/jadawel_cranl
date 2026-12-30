@@ -110,6 +110,29 @@ def _digest(value: Any) -> str:
     return hashlib.sha256(content.encode("utf-8")).hexdigest()
 
 
+def _is_storable(value: Any) -> bool:
+    """Whether every text in a value is one the database can hold. It has no NUL
+    character and no half of a surrogate pair, and answers either with an error."""
+
+    if isinstance(value, str):
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError:
+            return False
+        return "\x00" not in value
+    if isinstance(value, list):
+        return all(_is_storable(item) for item in value)
+    if isinstance(value, dict):
+        return all(_is_storable(item) for pair in value.items() for item in pair)
+    return True
+
+
+def _echo_name(name: Any) -> str:
+    """A name the page sent, safe to send back."""
+
+    return str(name)[:255].encode("utf-8", "replace").decode("utf-8")
+
+
 def _without_file_addresses(value: Any) -> Any:
     if isinstance(value, list):
         return [_without_file_addresses(item) for item in value]
@@ -218,7 +241,11 @@ class PageAppRows:
     def _search(self, table: AppTable, queryset, search: Any):
         if search is None or search == "":
             return queryset
-        if not isinstance(search, str) or len(search) > MAX_SEARCH_LENGTH:
+        if (
+            not isinstance(search, str)
+            or len(search) > MAX_SEARCH_LENGTH
+            or not _is_storable(search)
+        ):
             raise PageAppError("invalid")
         if not search.strip():
             return queryset
@@ -255,7 +282,7 @@ class PageAppRows:
             name = item.get("field")
             field = self._find_field(table, name)
             if field is None:
-                raise PageAppError("invalid", fields={str(name)[:255]: ["unknown"]})
+                raise PageAppError("invalid", fields={_echo_name(name): ["unknown"]})
             made = self._make_filter(field, item.get("op"), item.get("value"))
             if made is None:
                 raise PageAppError("invalid", fields={field.name: ["invalid_filter"]})
@@ -294,7 +321,7 @@ class PageAppRows:
         if isinstance(value, bool) or not isinstance(value, (str, int, float)):
             return None
         text = str(value).strip()
-        if not text or len(text) > MAX_FILTER_VALUE_LENGTH:
+        if not text or len(text) > MAX_FILTER_VALUE_LENGTH or not _is_storable(text):
             return None
         if filter_type in OPTION_FILTERS:
             option_id = self._option_id(field, value)
@@ -357,7 +384,7 @@ class PageAppRows:
             name = item.get("field")
             field = self._find_field(table, name)
             if field is None:
-                raise PageAppError("invalid", fields={str(name)[:255]: ["unknown"]})
+                raise PageAppError("invalid", fields={_echo_name(name): ["unknown"]})
             if item.get("dir", "asc") not in ("asc", "desc"):
                 raise PageAppError("invalid", fields={field.name: ["invalid_sort"]})
             sign = "-" if item.get("dir") == "desc" else ""
@@ -387,7 +414,16 @@ class PageAppRows:
             return row.id
 
         row_id = self._once(request_id, [key, table.table.id, "create", values], save)
-        return self._saved(table, row_id, prepared)
+        if not table.can[READ]:
+            # May add but not read. The row itself is not looked at: it already holds
+            # what the page may not have, such as a linked row's name, and for a
+            # repeated request what others wrote since.
+            raw = {
+                self._find_field(table, name).db_column: value
+                for name, value in values.items()
+            }
+            return {"id": row_id, "raw": raw}
+        return self._saved(table, row_id)
 
     def update(
         self, key: str, row_id: int, values: Any, version: Any, request_id: Any
@@ -416,20 +452,16 @@ class PageAppRows:
 
         content = [key, table.table.id, "update", row_id, values, version]
         self._once(request_id, content, save)
-        return self._saved(table, row_id, prepared)
+        return self._saved(table, row_id)
 
-    def _saved(self, table: AppTable, row_id: int, sent: dict) -> dict:
+    def _saved(self, table: AppTable, row_id: int) -> dict:
         model = table.table.get_model()
         rows = model.objects.filter(id=row_id).enhance_by_fields()
         described = self._describe_rows(table, model, rows)
         if not described:
             # Repeated after the row was deleted.
             raise PageAppError("failed", reason="row_not_found")
-        row = described[0]
-        if not table.can[READ]:
-            # May add but not read: only what they sent themselves comes back.
-            row["raw"] = {k: v for k, v in row["raw"].items() if k in sent}
-        return row
+        return described[0]
 
     def _once(self, request_id: Any, content: list, save: Callable[[], int]) -> int:
         """Run a save, or give the row of the same save that was already made.
@@ -489,10 +521,10 @@ class PageAppRows:
         for name, value in values.items():
             field = self._find_field(table, name)
             if field is None:
-                errors[name[:255]] = ["unknown"]
+                errors[_echo_name(name)] = ["unknown"]
             elif field.id not in table.writable or is_field_read_only(field):
                 errors[field.name] = ["read_only"]
-            elif field.db_column in given:
+            elif field.db_column in given or not _is_storable(value):
                 errors[field.name] = ["invalid_value"]
             else:
                 try:
