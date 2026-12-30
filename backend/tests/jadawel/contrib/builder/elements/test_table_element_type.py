@@ -17,6 +17,7 @@ from jadawel.contrib.builder.workflow_actions.models import NotificationWorkflow
 from jadawel.core.formula import JadawelFormulaObject
 from jadawel.core.formula.field import JADAWEL_FORMULA_VERSION_INITIAL
 from jadawel.core.formula.types import JADAWEL_FORMULA_MODE_SIMPLE
+from jadawel.core.trash.handler import TrashHandler
 from jadawel.core.utils import MirrorDict
 
 
@@ -169,7 +170,10 @@ def test_delete_table_element_remove_fields(data_fixture):
     assert CollectionField.objects.count() == 3
 
     ElementService().delete_element(user, table_element)
+    # They come back when the element is restored from the trash.
+    assert CollectionField.objects.count() == 3
 
+    TrashHandler.permanently_delete(table_element)
     assert CollectionField.objects.count() == 0
 
 

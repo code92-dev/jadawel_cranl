@@ -1366,6 +1366,12 @@ describe('elementTypes tests', () => {
       element.menu_items[0].navigation_type = 'page'
       element.menu_items[0].navigate_to_page_id = 10
 
+      // The page is in the trash.
+      expect(elementType.isInError(element, { page, element, builder })).toBe(
+        true
+      )
+
+      builder.pages.push({ id: 10, shared: false, order: 1 })
       expect(elementType.isInError(element, { page, element, builder })).toBe(
         false
       )

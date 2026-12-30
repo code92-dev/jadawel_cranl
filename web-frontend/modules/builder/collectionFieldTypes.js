@@ -20,7 +20,10 @@ import {
   ensureInteger,
 } from '@jadawel/modules/core/utils/validator'
 import resolveElementUrl from '@jadawel/modules/builder/utils/urlResolution'
-import { pathParametersInError } from '@jadawel/modules/builder/utils/params'
+import {
+  navigationPageMissing,
+  pathParametersInError,
+} from '@jadawel/modules/builder/utils/params'
 import { ClickEvent } from '@jadawel/modules/builder/eventTypes'
 import { ThemeConfigBlockType } from '@jadawel/modules/builder/themeConfigBlockTypes'
 import { LINK_VARIANTS } from '@jadawel/modules/builder/enums'
@@ -202,7 +205,12 @@ export class LinkCollectionFieldType extends CollectionFieldType {
    */
   getErrorMessage({ field, element, builder }) {
     if (field.navigation_type === 'page') {
-      if (!field.navigate_to_page_id) {
+      if (
+        navigationPageMissing(
+          field,
+          this.app.$store.getters['page/getVisiblePages'](builder)
+        )
+      ) {
         return this.app.$i18n.t('elementType.errorNavigateToPageMissing')
       }
       if (

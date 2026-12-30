@@ -40,6 +40,10 @@ from jadawel.contrib.builder.workflow_actions.signals import (
     workflow_action_updated,
     workflow_actions_reordered,
 )
+from jadawel.contrib.builder.workflow_actions.trash_types import (
+    BuilderWorkflowActionTrashableItemType,
+    ReplaceBuilderWorkflowActionTrashOperationType,
+)
 from jadawel.contrib.builder.workflow_actions.workflow_action_types import (
     BuilderWorkflowActionType,
     BuilderWorkflowServiceActionType,
@@ -48,6 +52,7 @@ from jadawel.core.exceptions import PermissionDenied
 from jadawel.core.handler import CoreHandler
 from jadawel.core.services.registries import service_type_registry
 from jadawel.core.services.types import DispatchResult
+from jadawel.core.trash.handler import TrashHandler
 
 if TYPE_CHECKING:
     from jadawel.contrib.builder.models import Builder
@@ -229,8 +234,10 @@ class BuilderWorkflowActionService:
 
         if has_type_changed:
             # When a workflow action's type changes, due our polymorphism, we need
-            # to delete the existing action and create a new one of the new type.
-            self.handler.delete_workflow_action(workflow_action)
+            # to replace the existing action by a new one of the new type. The existing
+            # one goes to the trash so that the change can be undone.
+            replaced_id = workflow_action.id
+            self._trash_replaced_workflow_action(user, workflow_action)
             # We call `prepare_values` with the PATCHed payload, and then manually
             # add `page`, `element`, `order` & `event` data from the *previous*
             # workflow action as 1) they'll be the same and 2) they aren't present
@@ -251,15 +258,79 @@ class BuilderWorkflowActionService:
                 workflow_action, **prepared_values
             )
 
-        workflow_action_updated.send(self, workflow_action=workflow_action, user=user)
+        if has_type_changed:
+            self._announce_replacement(user, replaced_id, workflow_action)
+        else:
+            workflow_action_updated.send(
+                self, workflow_action=workflow_action, user=user
+            )
 
         return workflow_action
+
+    def _trash_replaced_workflow_action(
+        self, user: AbstractUser, workflow_action: WorkflowAction
+    ):
+        builder = workflow_action.page.builder
+        TrashHandler.trash(
+            user,
+            builder.workspace,
+            builder,
+            workflow_action,
+            trash_operation_type=ReplaceBuilderWorkflowActionTrashOperationType.type,
+        )
+
+    def _announce_replacement(
+        self, user: AbstractUser, replaced_id: int, workflow_action: WorkflowAction
+    ):
+        """
+        The id is another one, so for the other clients one action goes and another
+        one appears.
+        """
+
+        workflow_action_deleted.send(
+            self, workflow_action_id=replaced_id, page=workflow_action.page, user=user
+        )
+        workflow_action_created.send(self, workflow_action=workflow_action, user=user)
+
+    def bring_back_replaced_workflow_action(
+        self, user: AbstractUser, workflow_action: WorkflowAction, replaced_id: int
+    ) -> WorkflowAction:
+        """
+        Undoes a change of type: puts back the workflow action that was replaced by the
+        given one, which takes its place in the trash.
+
+        :param user: The user who undoes or redoes the change.
+        :param workflow_action: The workflow action that is there now.
+        :param replaced_id: The id of the trashed one to put back.
+        :return: The workflow action that was put back.
+        """
+
+        CoreHandler().check_permissions(
+            user,
+            UpdateBuilderWorkflowActionOperationType.type,
+            workspace=workflow_action.page.builder.workspace,
+            context=workflow_action,
+        )
+
+        self._trash_replaced_workflow_action(user, workflow_action)
+        TrashHandler.restore_item(
+            user, BuilderWorkflowActionTrashableItemType.type, replaced_id
+        )
+
+        # The order can have changed in the meantime.
+        restored = self.handler.get_workflow_action(replaced_id)
+        if restored.order != workflow_action.order:
+            restored.order = workflow_action.order
+            restored.save(update_fields=["order"])
+
+        self._announce_replacement(user, workflow_action.id, restored)
+        return restored
 
     def delete_workflow_action(
         self, user: AbstractUser, workflow_action: WorkflowAction
     ):
         """
-        Deletes a workflow_action.
+        Moves a workflow_action to the trash.
 
         :param user: The user trying to delete the workflow_action.
         :param workflow_action: The to-be-deleted workflow_action.
@@ -274,11 +345,7 @@ class BuilderWorkflowActionService:
             context=workflow_action,
         )
 
-        self.handler.delete_workflow_action(workflow_action)
-
-        workflow_action_deleted.send(
-            self, workflow_action_id=workflow_action.id, page=page, user=user
-        )
+        TrashHandler.trash(user, page.builder.workspace, page.builder, workflow_action)
 
     def order_workflow_actions(
         self,
@@ -319,7 +386,9 @@ class BuilderWorkflowActionService:
             page, order, base_qs=user_workflow_actions, element=element
         )
 
-        workflow_actions_reordered.send(self, order=full_order, user=user)
+        workflow_actions_reordered.send(
+            self, order=full_order, page=page, element=element, user=user
+        )
 
         return full_order
 

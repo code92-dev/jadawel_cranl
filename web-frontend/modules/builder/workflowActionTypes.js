@@ -17,7 +17,10 @@ import { AIAgentServiceType } from '@jadawel/modules/integrations/ai/serviceType
 import { DataProviderType } from '@jadawel/modules/core/dataProviderTypes'
 import resolveElementUrl from '@jadawel/modules/builder/utils/urlResolution'
 import { ensureString } from '@jadawel/modules/core/utils/validator'
-import { pathParametersInError } from '@jadawel/modules/builder/utils/params'
+import {
+  navigationPageMissing,
+  pathParametersInError,
+} from '@jadawel/modules/builder/utils/params'
 import { handleDispatchError } from '@jadawel/modules/builder/utils/error'
 import { SlackWriteMessageServiceType } from '@jadawel/modules/integrations/slack/serviceTypes'
 
@@ -75,7 +78,14 @@ export class OpenPageWorkflowActionType extends WorkflowActionType {
    */
   getErrorMessage(workflowAction, applicationContext) {
     if (workflowAction.navigation_type === 'page') {
-      if (!workflowAction.navigate_to_page_id) {
+      if (
+        navigationPageMissing(
+          workflowAction,
+          this.app.$store.getters['page/getVisiblePages'](
+            applicationContext.builder
+          )
+        )
+      ) {
         return this.app.$i18n.t(
           'workflowActionTypes.errorNavigateToPageMissing'
         )
@@ -188,7 +198,16 @@ export class RefreshDataSourceWorkflowActionType extends WorkflowActionType {
   }
 
   getErrorMessage(workflowAction, applicationContext) {
-    if (!workflowAction.data_source_id) {
+    const { builder, page } = applicationContext
+    const { getters } = this.app.$store
+    if (
+      !workflowAction.data_source_id ||
+      // It can be in the trash.
+      !getters['dataSource/getPagesDataSourceById'](
+        [page, getters['page/getSharedPage'](builder)],
+        workflowAction.data_source_id
+      )
+    ) {
       return this.app.$i18n.t('workflowActionTypes.errorDataSourceMissing')
     }
 
@@ -199,6 +218,10 @@ export class RefreshDataSourceWorkflowActionType extends WorkflowActionType {
     const {
       workflowActionContext: { dataSourcePage },
     } = applicationContext
+    if (!dataSourcePage) {
+      // The data source is in the trash.
+      return
+    }
     dataSourcePage.elements
       .filter((element) => {
         return element.data_source_id === workflowAction.data_source_id

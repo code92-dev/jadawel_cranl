@@ -4,7 +4,8 @@ from django.db import models
 from jadawel.contrib.builder.elements.models import Element, NavigationElementMixin
 from jadawel.contrib.builder.pages.models import Page
 from jadawel.core.formula.field import FormulaField
-from jadawel.core.mixins import OrderableMixin
+from jadawel.core.managers import NoTrashManager
+from jadawel.core.mixins import OrderableMixin, TrashableModelMixin
 from jadawel.core.registry import ModelRegistryMixin
 from jadawel.core.services.models import Service
 from jadawel.core.workflow_actions.models import WorkflowAction
@@ -16,10 +17,34 @@ class EventTypes(models.TextChoices):
     AFTER_LOGIN = "after_login"
 
 
+class BuilderWorkflowActionManager(NoTrashManager):
+    """
+    Default manager of the workflow actions. Excludes the ones that are trashed and the
+    ones of a trashed page or element.
+    """
+
+    def get_queryset(self):
+        return (
+            super()
+            .get_queryset()
+            .filter(page__trashed=False)
+            # Not `filter(element__trashed=False)`, which would drop the actions of
+            # the page, as they have no element.
+            .exclude(element__trashed=True)
+        )
+
+
 class BuilderWorkflowAction(
     WorkflowAction,
+    TrashableModelMixin,
     OrderableMixin,
 ):
+    # Has a database default because the version that doesn't know this column still
+    # creates workflow actions during a deployment.
+    trashed = models.BooleanField(default=False, db_default=False, db_index=True)
+
+    objects = BuilderWorkflowActionManager()
+
     order = models.PositiveIntegerField()
     content_type = models.ForeignKey(
         ContentType,
@@ -58,12 +83,15 @@ class BuilderWorkflowAction(
 
     @classmethod
     def get_last_order_element_scope(cls, element: Element):
-        queryset = BuilderWorkflowAction.objects.filter(element=element)
+        # The trashed ones are included so that they are restored at their own place.
+        queryset = BuilderWorkflowAction.objects_and_trash.filter(element=element)
         return cls.get_highest_order_of_queryset(queryset) + 1
 
     @classmethod
     def get_last_order_page_scope(cls, page: Page):
-        queryset = BuilderWorkflowAction.objects.filter(page=page, element=None)
+        queryset = BuilderWorkflowAction.objects_and_trash.filter(
+            page=page, element=None
+        )
         return cls.get_highest_order_of_queryset(queryset) + 1
 
     class Meta:

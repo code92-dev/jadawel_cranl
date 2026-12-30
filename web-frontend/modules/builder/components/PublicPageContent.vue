@@ -313,10 +313,12 @@ const canViewPage = computed(() =>
  */
 const maybeRedirectUserToLoginPage = async () => {
   if (!canViewPage.value && props.builder.login_page_id) {
-    const loginPage = await store.getters['page/getById'](
-      props.builder,
-      props.builder.login_page_id
+    const loginPage = store.getters['page/getAllPages'](props.builder).find(
+      ({ id }) => id === props.builder.login_page_id
     )
+    // The login page is in the trash.
+    if (!loginPage) return
+
     const url = prefixInternalResolvedUrl(
       loginPage.path,
       props.builder,

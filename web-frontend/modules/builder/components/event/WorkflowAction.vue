@@ -21,6 +21,7 @@
     <template v-if="workflowActionType.form" #default>
       <component
         :is="workflowActionType.form"
+        :key="workflowAction._?.realtimeVersion ?? 0"
         ref="actionForm"
         :workflow-action="workflowAction"
         :default-values="workflowAction"

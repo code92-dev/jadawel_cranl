@@ -19,7 +19,6 @@ from jadawel.contrib.builder.elements.operations import (
 from jadawel.contrib.builder.elements.registries import ElementType
 from jadawel.contrib.builder.elements.signals import (
     element_created,
-    element_deleted,
     element_moved,
     element_orders_recalculated,
     element_updated,
@@ -33,6 +32,7 @@ from jadawel.contrib.builder.pages.exceptions import PageNotInBuilder
 from jadawel.contrib.builder.pages.models import Page
 from jadawel.core.exceptions import CannotCalculateIntermediateOrder
 from jadawel.core.handler import CoreHandler
+from jadawel.core.trash.handler import TrashHandler
 
 if TYPE_CHECKING:
     from jadawel.contrib.builder.models import Builder
@@ -194,7 +194,7 @@ class ElementService:
 
     def delete_element(self, user: AbstractUser, element: ElementForUpdate):
         """
-        Deletes an element.
+        Moves an element, and everything inside it, to the trash.
 
         :param user: The user trying to delete the element.
         :param element: The to-be-deleted element.
@@ -209,9 +209,7 @@ class ElementService:
             context=element,
         )
 
-        self.handler.delete_element(element)
-
-        element_deleted.send(self, element_id=element.id, page=page, user=user)
+        TrashHandler.trash(user, page.builder.workspace, page.builder, element)
 
     def move_element(
         self,
@@ -250,6 +248,8 @@ class ElementService:
                 "Moving a container inside itself is not allowed"
             )
 
+        source_page_id = element.page_id
+
         try:
             element = self.handler.move_element(
                 target_page, element, parent_element, place_in_container, before=before
@@ -268,6 +268,7 @@ class ElementService:
             element=element,
             before=before,
             user=user,
+            source_page_id=source_page_id,
         )
 
         return element
@@ -320,6 +321,9 @@ class ElementService:
             elements=elements_and_workflow_actions_duplicated["elements"],
             user=user,
             page=page,
+            workflow_actions=elements_and_workflow_actions_duplicated[
+                "workflow_actions"
+            ],
         )
 
         return elements_and_workflow_actions_duplicated

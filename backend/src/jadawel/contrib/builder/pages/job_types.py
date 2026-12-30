@@ -6,10 +6,11 @@ from django.db import transaction
 from rest_framework import serializers
 
 from jadawel.contrib.builder.api.pages.serializers import PageSerializer
+from jadawel.contrib.builder.pages.actions import DuplicatePageActionType
+from jadawel.contrib.builder.pages.exceptions import PageDoesNotExist
 from jadawel.contrib.builder.pages.handler import PageHandler
 from jadawel.contrib.builder.pages.models import DuplicatePageJob
 from jadawel.contrib.builder.pages.operations import DuplicatePageOperationType
-from jadawel.contrib.builder.pages.service import PageService
 from jadawel.core.handler import CoreHandler
 from jadawel.core.jobs.registries import JobType
 
@@ -51,7 +52,11 @@ class DuplicatePageJobType(JobType):
         return {"original_page": page}
 
     def run(self, job, progress):
-        new_page_clone = PageService().duplicate_page(
+        # The page can have been trashed since the job was created.
+        if job.original_page is None or job.original_page.trashed:
+            raise PageDoesNotExist()
+
+        new_page_clone = DuplicatePageActionType.do(
             job.user,
             job.original_page,
             progress_builder=progress.create_child_builder(

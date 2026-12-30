@@ -29,7 +29,7 @@ def test_create_page_user_not_in_workspace(data_fixture):
         PageService().create_page(user, builder, "test", "/test")
 
 
-@patch("jadawel.contrib.builder.pages.service.page_deleted")
+@patch("jadawel.contrib.builder.pages.trash_types.page_deleted")
 @pytest.mark.django_db
 def test_page_deleted_signal_sent(page_deleted_mock, data_fixture):
     user = data_fixture.create_user()
@@ -40,9 +40,12 @@ def test_page_deleted_signal_sent(page_deleted_mock, data_fixture):
     page_service = PageService()
     page_service.delete_page(user, page)
 
-    page_deleted_mock.send.assert_called_once_with(
-        page_service, builder=builder, page_id=page_id, user=user
-    )
+    page_deleted_mock.send.assert_called_once()
+    assert page_deleted_mock.send.call_args.kwargs == {
+        "builder": builder,
+        "page_id": page_id,
+        "user": user,
+    }
 
 
 @pytest.mark.django_db(transaction=True)

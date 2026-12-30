@@ -84,7 +84,15 @@ const actions = {
   forceUpdate({ commit }, { page, values }) {
     commit('UPDATE_ITEM', { page, values })
   },
-  forceCreate({ commit }, { builder, page }) {
+  forceCreate({ commit, getters }, { builder, page }) {
+    // The page can already be there when its creation is redone or undone.
+    const existing = getters
+      .getAllPages(builder)
+      .find((item) => item.id === page.id)
+    if (existing) {
+      commit('UPDATE_ITEM', { page: existing, values: page })
+      return
+    }
     commit('ADD_ITEM', { builder, page })
   },
   selectById({ commit, getters, dispatch }, { builder, pageId }) {
@@ -102,7 +110,10 @@ const actions = {
 
     dispatch(
       'undoRedo/updateCurrentScopeSet',
-      BUILDER_ACTION_SCOPES.page(page.id),
+      BUILDER_ACTION_SCOPES.page(
+        page.id,
+        getters.getSharedPage(builder)?.id ?? null
+      ),
       { root: true }
     )
 

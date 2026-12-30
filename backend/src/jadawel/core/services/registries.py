@@ -18,6 +18,7 @@ from jadawel.core.formula.parser.exceptions import JadawelFormulaException
 from jadawel.core.formula.registries import formula_runtime_function_registry
 from jadawel.core.integrations.exceptions import IntegrationDoesNotExist
 from jadawel.core.integrations.handler import IntegrationHandler
+from jadawel.core.integrations.models import Integration
 from jadawel.core.models import Application
 from jadawel.core.registries import ImportExportConfig
 from jadawel.core.registry import (
@@ -240,11 +241,14 @@ class ServiceType(
                 if instance and instance.integration_id:
                     # `integration` cannot belong to a different application
                     # than the one that `instance.integration` points to.
-                    current_integration_id = instance.integration.application_id
-                    if integration.application_id != current_integration_id:
+                    # The latter can be in the trash.
+                    current_application_id = Integration.objects_and_trash.values_list(
+                        "application_id", flat=True
+                    ).get(id=instance.integration_id)
+                    if integration.application_id != current_application_id:
                         raise DRFValidationError(
                             detail=f"The integration with ID {integration_id} is not "
-                            f"related to the given application {current_integration_id}.",
+                            f"related to the given application {current_application_id}.",
                             code="invalid_integration",
                         )
 
@@ -267,6 +271,25 @@ class ServiceType(
 
         values = {key: getattr(instance, key) for key in self.allowed_fields}
         return values
+
+    def get_undo_relations(self) -> Dict[str, List[str]]:
+        """
+        Returns the related rows that belong to the configuration of the service, as the
+        name of the relation and the fields to keep, so that a change to them can be
+        undone. `after_update` must accept them under the same names.
+        """
+
+        return {}
+
+    def prepare_undo_relations(
+        self, service: ServiceSubClass, relations: Dict[str, List[Dict[str, Any]]]
+    ) -> Dict[str, List[Dict[str, Any]]]:
+        """
+        Gives the possibility to leave out rows that can't be put back anymore, before
+        an undo or redo gives them to `after_update`.
+        """
+
+        return relations
 
     def after_create(self, instance: ServiceSubClass, values: Dict):
         """

@@ -44,13 +44,11 @@ describe('dataSource store', () => {
     }
 
     // Mock the fetch call
-    mockServer.mock
-      .onGet(`builder/page/42/data-sources/`)
-      .replyOnce(200, [
-        { type: null },
-        { type: 'local_jadawel_list_rows' },
-        { type: 'local_jadawel_get_row' },
-      ])
+    mockServer.mock.onGet(`builder/page/42/data-sources/`).replyOnce(200, [
+      { id: 1, type: null },
+      { id: 2, type: 'local_jadawel_list_rows' },
+      { id: 3, type: 'local_jadawel_get_row' },
+    ])
 
     await store.dispatch('dataSource/fetch', {
       page,

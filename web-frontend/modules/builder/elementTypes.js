@@ -58,7 +58,10 @@ import DateTimePickerElement from '@jadawel/modules/builder/components/elements/
 import DateTimePickerElementForm from '@jadawel/modules/builder/components/elements/components/forms/general/DateTimePickerElementForm'
 import MenuElement from '@jadawel/modules/builder/components/elements/components/MenuElement'
 import MenuElementForm from '@jadawel/modules/builder/components/elements/components/forms/general/MenuElementForm'
-import { pathParametersInError } from '@jadawel/modules/builder/utils/params'
+import {
+  navigationPageMissing,
+  pathParametersInError,
+} from '@jadawel/modules/builder/utils/params'
 import {
   ContainerElementTypeMixin,
   CollectionElementTypeMixin,
@@ -1634,7 +1637,13 @@ export class LinkElementType extends ElementType {
     }
 
     if (element.navigation_type === 'page') {
-      if (!element.navigate_to_page_id) {
+      if (
+        !element.navigate_to_page_id ||
+        navigationPageMissing(
+          element,
+          this.app.$store.getters['page/getVisiblePages'](builder)
+        )
+      ) {
         return this.app.$i18n.t('elementType.errorNavigateToPageMissing')
       }
       if (
@@ -2168,13 +2177,24 @@ export class RecordSelectorElementType extends CollectionElementTypeMixin(
   }
 
   /**
-   * This element is a special collection element. It's in error if it's data_source_id
-   * is null.
+   * This element is a special collection element. It's in error if it has no data
+   * source, or if that is in the trash.
    * @param {Object} element the element to check the error
    * @returns
    */
   getErrorMessage(element, applicationContext) {
-    if (!element.data_source_id) {
+    const { builder } = applicationContext
+    const { getters } = this.app.$store
+    const dataSource =
+      element.data_source_id &&
+      getters['dataSource/getPagesDataSourceById'](
+        [
+          getters['page/getById'](builder, element.page_id),
+          getters['page/getSharedPage'](builder),
+        ],
+        element.data_source_id
+      )
+    if (!dataSource) {
       return this.$t('elementType.errorDataSourceMissing')
     }
     return super.getErrorMessage(element, applicationContext)
@@ -2718,7 +2738,12 @@ export class MenuElementType extends ElementType {
 
         if (!menuItem.children?.length) {
           if (menuItem.navigation_type === 'page') {
-            if (!menuItem.navigate_to_page_id) {
+            if (
+              navigationPageMissing(
+                menuItem,
+                this.app.$store.getters['page/getVisiblePages'](builder)
+              )
+            ) {
               return this.app.$i18n.t('elementType.errorNavigateToPageMissing')
             }
             if (

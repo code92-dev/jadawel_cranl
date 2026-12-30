@@ -52,6 +52,15 @@ export default {
     defaultValues() {
       return this.element
     },
+
+    /**
+     * The forms copy the values of the element when they are created. Used in their
+     * key, so that they are created again when the element is changed by an undo or by
+     * somebody else.
+     */
+    elementRevision() {
+      return `${this.element?.id}-${this.element?._?.realtimeVersion ?? 0}`
+    },
   },
   methods: {
     ...mapActions({

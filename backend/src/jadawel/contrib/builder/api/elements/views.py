@@ -44,6 +44,13 @@ from jadawel.contrib.builder.api.pages.errors import (
 )
 from jadawel.contrib.builder.application_types import BuilderApplicationType
 from jadawel.contrib.builder.data_sources.exceptions import DataSourceDoesNotExist
+from jadawel.contrib.builder.elements.actions import (
+    CreateElementActionType,
+    DeleteElementActionType,
+    DuplicateElementActionType,
+    MoveElementActionType,
+    UpdateElementActionType,
+)
 from jadawel.contrib.builder.elements.exceptions import (
     CollectionElementPropertyOptionsNotUnique,
     ElementDoesNotExist,
@@ -172,7 +179,7 @@ class ElementsView(APIView):
 
         element_type = element_type_registry.get(type_name)
 
-        element = ElementService().create_element(
+        element = CreateElementActionType.do(
             request.user, element_type, page, before=before, **data
         )
 
@@ -244,7 +251,7 @@ class ElementView(APIView):
             return_validated=True,
         )
 
-        element_updated = ElementService().update_element(request.user, element, **data)
+        element_updated = UpdateElementActionType.do(request.user, element, **data)
 
         serializer = element_type_registry.get_serializer(
             element_updated, ElementSerializer
@@ -288,7 +295,7 @@ class ElementView(APIView):
 
         element = ElementHandler().get_element_for_update(element_id)
 
-        ElementService().delete_element(request.user, element)
+        DeleteElementActionType.do(request.user, element)
 
         return Response(status=204)
 
@@ -373,7 +380,7 @@ class MoveElementView(APIView):
         except PageDoesNotExist as e:
             raise PageNotInBuilder(target_page_id) from e
 
-        moved_element = ElementService().move_element(
+        moved_element = MoveElementActionType.do(
             request.user,
             target_page,
             element,
@@ -426,7 +433,7 @@ class DuplicateElementView(APIView):
 
         element = ElementHandler().get_element_for_update(element_id)
 
-        elements_and_workflow_actions_duplicated = ElementService().duplicate_element(
+        elements_and_workflow_actions_duplicated = DuplicateElementActionType.do(
             request.user, element
         )
 

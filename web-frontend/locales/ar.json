@@ -375,7 +375,8 @@
     "field": "حقل",
     "row": "صف",
     "rows": "صفوف",
-    "view": "طريقة عرض"
+    "view": "طريقة عرض",
+    "integration": "تكامل"
   },
   "webhook": {
     "request": "طلب",

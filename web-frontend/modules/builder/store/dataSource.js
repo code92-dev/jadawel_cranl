@@ -12,12 +12,18 @@ const updateContext = {
 
 const mutations = {
   ADD_ITEM(state, { page, dataSource, beforeId = null }) {
-    if (beforeId === null) {
+    const existing = page.dataSources.findIndex(
+      ({ id }) => id === dataSource.id
+    )
+    if (existing > -1) {
+      // Undoing and redoing can announce a data source that is already there.
+      page.dataSources.splice(existing, 1, dataSource)
+      return
+    }
+    const insertionIndex = page.dataSources.findIndex((e) => e.id === beforeId)
+    if (insertionIndex === -1) {
       page.dataSources.push(dataSource)
     } else {
-      const insertionIndex = page.dataSources.findIndex(
-        (e) => e.id === beforeId
-      )
       page.dataSources.splice(insertionIndex, 0, dataSource)
     }
   },
@@ -74,6 +80,28 @@ const actions = {
   },
   forceUpdate({ commit, dispatch }, { page, dataSource, values }) {
     commit('UPDATE_ITEM', { page, dataSource, values })
+  },
+  /**
+   * Takes over what the server says about a data source, which may have moved between
+   * the given pages, or to a page that isn't open.
+   */
+  applyUpdate({ commit }, { pages, dataSource }) {
+    pages.forEach((page) => {
+      if (page.id !== dataSource.page_id) {
+        commit('DELETE_ITEM', { page, dataSourceId: dataSource.id })
+      }
+    })
+    const page = pages.find(({ id }) => id === dataSource.page_id)
+    if (!page) return
+
+    if (page.dataSources.some(({ id }) => id === dataSource.id)) {
+      commit('UPDATE_ITEM', { page, dataSource, values: dataSource })
+    } else {
+      const next = page.dataSources.find(
+        ({ order }) => parseFloat(order) > parseFloat(dataSource.order)
+      )
+      commit('ADD_ITEM', { page, dataSource, beforeId: next?.id ?? null })
+    }
   },
   forceDelete({ commit, dispatch }, { page, dataSourceId }) {
     commit('DELETE_ITEM', { page, dataSourceId })

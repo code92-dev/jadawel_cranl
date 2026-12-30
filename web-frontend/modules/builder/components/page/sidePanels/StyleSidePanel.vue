@@ -11,7 +11,7 @@
     <component
       :is="elementType.styleFormComponent"
       ref="panelForm"
-      :key="`${element.id}-${revision}`"
+      :key="`${elementRevision}-${revision}`"
       :element="element"
       :parent-element="parentElement"
       :default-values="defaultValues"

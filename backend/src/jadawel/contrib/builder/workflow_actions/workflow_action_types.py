@@ -220,9 +220,13 @@ class RefreshDataSourceWorkflowActionType(BuilderWorkflowActionType):
         cache=None,
         **kwargs,
     ) -> Any:
-        data_sources = id_mapping.get("builder_data_sources", {})
-        if prop_name == "data_source_id" and value in data_sources:
-            return data_sources[value]
+        if (
+            prop_name == "data_source_id"
+            and value
+            and "builder_data_sources" in id_mapping
+        ):
+            # The data source is missing from the export if it was in the trash.
+            return id_mapping["builder_data_sources"].get(value)
 
         return super().deserialize_property(
             prop_name,

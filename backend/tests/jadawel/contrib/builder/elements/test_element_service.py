@@ -254,7 +254,7 @@ def test_get_builder_elements(data_fixture, stub_check_permissions):
 
 
 @pytest.mark.django_db
-@patch("jadawel.contrib.builder.elements.service.element_deleted")
+@patch("jadawel.contrib.builder.elements.trash_types.element_deleted")
 def test_delete_element(element_deleted_mock, data_fixture):
     user = data_fixture.create_user()
     element = data_fixture.create_builder_heading_element(user=user)
@@ -262,9 +262,13 @@ def test_delete_element(element_deleted_mock, data_fixture):
     service = ElementService()
     service.delete_element(user, element)
 
-    element_deleted_mock.send.assert_called_once_with(
-        service, element_id=element.id, page=element.page, user=user
-    )
+    element_deleted_mock.send.assert_called_once()
+    assert element_deleted_mock.send.call_args.kwargs == {
+        "element_id": element.id,
+        "page": element.page,
+        "user": user,
+        "descendant_ids": [],
+    }
 
 
 @pytest.mark.django_db(transaction=True)
@@ -325,7 +329,11 @@ def test_move_element(element_moved_mock, data_fixture):
     )
 
     element_moved_mock.send.assert_called_once_with(
-        service, element=element_moved, before=element2, user=user
+        service,
+        element=element_moved,
+        before=element2,
+        user=user,
+        source_page_id=page.id,
     )
 
 
@@ -409,7 +417,11 @@ def test_duplicate_element(elements_created_mock, data_fixture):
     elements_duplicated = service.duplicate_element(user, element)["elements"]
 
     elements_created_mock.send.assert_called_once_with(
-        service, elements=elements_duplicated, user=user, page=element.page
+        service,
+        elements=elements_duplicated,
+        user=user,
+        page=element.page,
+        workflow_actions=[],
     )
 
 

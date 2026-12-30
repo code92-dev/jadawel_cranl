@@ -73,6 +73,7 @@ class BuilderConfig(AppConfig):
             DeletePageOperationType,
             DuplicatePageOperationType,
             ReadPageOperationType,
+            RestorePageOperationType,
             UpdatePageOperationType,
         )
 
@@ -81,6 +82,7 @@ class BuilderConfig(AppConfig):
         operation_type_registry.register(UpdatePageOperationType())
         operation_type_registry.register(ReadPageOperationType())
         operation_type_registry.register(DuplicatePageOperationType())
+        operation_type_registry.register(RestorePageOperationType())
 
         from jadawel.contrib.builder.domains.operations import (
             CreateDomainOperationType,
@@ -105,6 +107,7 @@ class BuilderConfig(AppConfig):
             ListDataSourcesPageOperationType,
             OrderDataSourcesPageOperationType,
             ReadDataSourceOperationType,
+            RestoreDataSourceOperationType,
             UpdateDataSourceOperationType,
         )
 
@@ -113,6 +116,7 @@ class BuilderConfig(AppConfig):
         operation_type_registry.register(ReadDataSourceOperationType())
         operation_type_registry.register(UpdateDataSourceOperationType())
         operation_type_registry.register(DeleteDataSourceOperationType())
+        operation_type_registry.register(RestoreDataSourceOperationType())
         operation_type_registry.register(OrderDataSourcesPageOperationType())
         operation_type_registry.register(DispatchDataSourceOperationType())
 
@@ -129,6 +133,7 @@ class BuilderConfig(AppConfig):
             ListElementsPageOperationType,
             OrderElementsPageOperationType,
             ReadElementOperationType,
+            RestoreElementOperationType,
             UpdateElementOperationType,
         )
 
@@ -138,6 +143,7 @@ class BuilderConfig(AppConfig):
         operation_type_registry.register(ReadElementOperationType())
         operation_type_registry.register(UpdateElementOperationType())
         operation_type_registry.register(DeleteElementOperationType())
+        operation_type_registry.register(RestoreElementOperationType())
 
         from jadawel.contrib.builder.workflow_actions.operations import (
             CreateBuilderWorkflowActionOperationType,
@@ -146,6 +152,7 @@ class BuilderConfig(AppConfig):
             ListBuilderWorkflowActionsPageOperationType,
             OrderBuilderWorkflowActionOperationType,
             ReadBuilderWorkflowActionOperationType,
+            RestoreBuilderWorkflowActionOperationType,
             UpdateBuilderWorkflowActionOperationType,
         )
 
@@ -156,6 +163,7 @@ class BuilderConfig(AppConfig):
         operation_type_registry.register(ReadBuilderWorkflowActionOperationType())
         operation_type_registry.register(OrderBuilderWorkflowActionOperationType())
         operation_type_registry.register(DispatchBuilderWorkflowActionOperationType())
+        operation_type_registry.register(RestoreBuilderWorkflowActionOperationType())
 
         from jadawel.core.registries import permission_manager_type_registry
 
@@ -232,6 +240,86 @@ class BuilderConfig(AppConfig):
         from .domains.trash_types import DomainTrashableItemType
 
         trash_item_type_registry.register(DomainTrashableItemType())
+
+        from jadawel.core.action.registries import (
+            action_scope_registry,
+            action_type_registry,
+        )
+
+        from .action_scopes import PageActionScopeType, SharedPageActionScopeType
+
+        action_scope_registry.register(PageActionScopeType())
+        action_scope_registry.register(SharedPageActionScopeType())
+
+        from .pages.actions import (
+            CreatePageActionType,
+            DeletePageActionType,
+            DuplicatePageActionType,
+            OrderPagesActionType,
+            UpdatePageActionType,
+        )
+        from .pages.trash_types import PageTrashableItemType
+
+        trash_item_type_registry.register(PageTrashableItemType())
+
+        action_type_registry.register(CreatePageActionType())
+        action_type_registry.register(UpdatePageActionType())
+        action_type_registry.register(DeletePageActionType())
+        action_type_registry.register(DuplicatePageActionType())
+        action_type_registry.register(OrderPagesActionType())
+
+        from jadawel.core.trash.registries import trash_operation_type_registry
+
+        from .data_sources.actions import (
+            CreateDataSourceActionType,
+            DeleteDataSourceActionType,
+            MoveDataSourceActionType,
+            UpdateDataSourceActionType,
+        )
+        from .data_sources.trash_types import DataSourceTrashableItemType
+        from .elements.actions import (
+            CreateElementActionType,
+            DeleteElementActionType,
+            DuplicateElementActionType,
+            MoveElementActionType,
+            UpdateElementActionType,
+        )
+        from .elements.trash_types import ElementTrashableItemType
+        from .workflow_actions.actions import (
+            CreateBuilderWorkflowActionActionType,
+            DeleteBuilderWorkflowActionActionType,
+            OrderBuilderWorkflowActionsActionType,
+            UpdateBuilderWorkflowActionActionType,
+        )
+        from .workflow_actions.trash_types import (
+            BuilderWorkflowActionTrashableItemType,
+            RemoveBuilderWorkflowActionEventTrashOperationType,
+            ReplaceBuilderWorkflowActionTrashOperationType,
+        )
+
+        trash_item_type_registry.register(ElementTrashableItemType())
+        trash_item_type_registry.register(DataSourceTrashableItemType())
+        action_type_registry.register(CreateDataSourceActionType())
+        action_type_registry.register(UpdateDataSourceActionType())
+        action_type_registry.register(DeleteDataSourceActionType())
+        action_type_registry.register(MoveDataSourceActionType())
+        action_type_registry.register(CreateBuilderWorkflowActionActionType())
+        action_type_registry.register(UpdateBuilderWorkflowActionActionType())
+        action_type_registry.register(DeleteBuilderWorkflowActionActionType())
+        action_type_registry.register(OrderBuilderWorkflowActionsActionType())
+        trash_item_type_registry.register(BuilderWorkflowActionTrashableItemType())
+        trash_operation_type_registry.register(
+            RemoveBuilderWorkflowActionEventTrashOperationType()
+        )
+        trash_operation_type_registry.register(
+            ReplaceBuilderWorkflowActionTrashOperationType()
+        )
+
+        action_type_registry.register(CreateElementActionType())
+        action_type_registry.register(UpdateElementActionType())
+        action_type_registry.register(DeleteElementActionType())
+        action_type_registry.register(DuplicateElementActionType())
+        action_type_registry.register(MoveElementActionType())
 
         from jadawel.contrib.builder.data_providers.registries import (
             builder_data_provider_type_registry,

@@ -13,11 +13,11 @@ from jadawel.contrib.builder.elements.receivers import (
 )
 from jadawel.contrib.builder.elements.registries import collection_field_type_registry
 from jadawel.contrib.builder.pages.service import PageService
-from jadawel.contrib.builder.pages.signals import page_deleted
 from jadawel.core.exceptions import InstanceTypeDoesNotExist
 from jadawel.core.formula import JadawelFormulaObject
 from jadawel.core.formula.field import JADAWEL_FORMULA_VERSION_INITIAL
 from jadawel.core.formula.types import JADAWEL_FORMULA_MODE_SIMPLE
+from jadawel.core.trash.signals import permanently_deleted
 
 
 def test_registering_link_collection_field_type_connects_to_page_deleted_signal():
@@ -25,13 +25,13 @@ def test_registering_link_collection_field_type_connects_to_page_deleted_signal(
         collection_field_type_registry.get(LinkCollectionFieldType.type)
     except InstanceTypeDoesNotExist:
         collection_field_type_registry.register(LinkCollectionFieldType.type)
-    registered_handlers = [receiver[1]() for receiver in page_deleted.receivers]
+    registered_handlers = [receiver[1]() for receiver in permanently_deleted.receivers]
     assert page_deleted_update_link_collection_fields in registered_handlers
 
 
 def test_unregistering_link_collection_field_type_disconnects_from_page_deleted_signal():
     collection_field_type_registry.unregister(LinkCollectionFieldType.type)
-    registered_handlers = [receiver[1]() for receiver in page_deleted.receivers]
+    registered_handlers = [receiver[1]() for receiver in permanently_deleted.receivers]
     assert page_deleted_update_link_collection_fields not in registered_handlers
 
 

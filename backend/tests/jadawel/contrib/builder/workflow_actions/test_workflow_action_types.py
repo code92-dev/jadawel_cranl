@@ -285,13 +285,6 @@ def test_refresh_data_source_returns_value_from_id_mapping(mock_deserialize):
                 "builder_data_sources": {"foo": "bar"},
             },
         ),
-        # value is valid but id_mapping doesn't have matching value
-        (
-            "foo",
-            {
-                "builder_data_sources": {"baz": "bar"},
-            },
-        ),
     ],
 )
 def test_refresh_data_source_returns_value_from_super_method(
@@ -309,6 +302,19 @@ def test_refresh_data_source_returns_value_from_super_method(
     assert result is mock_result
     mock_deserialize.assert_called_once_with(
         *args, files_zip=None, cache=None, storage=None
+    )
+
+
+def test_refresh_data_source_drops_a_data_source_missing_from_the_export():
+    """A data source in the trash isn't exported, and its id must not be kept."""
+
+    action = RefreshDataSourceWorkflowActionType()
+
+    assert (
+        action.deserialize_property(
+            "data_source_id", 1, {"builder_data_sources": {2: 3}}
+        )
+        is None
     )
 
 

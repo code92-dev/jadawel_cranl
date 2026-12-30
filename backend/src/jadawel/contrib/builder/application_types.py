@@ -246,7 +246,7 @@ class BuilderApplicationType(ApplicationType):
         )
 
         serialized_login_page = None
-        if builder.login_page:
+        if builder.login_page and not builder.login_page.trashed:
             serialized_login_page = PageHandler().export_page(
                 builder.login_page,
                 files_zip=files_zip,

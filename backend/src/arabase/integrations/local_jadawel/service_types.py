@@ -319,6 +319,12 @@ class LocalJadawelGroupedAggregateRowsUserServiceType(
 
         return values
 
+    def get_undo_relations(self) -> Dict[str, List[str]]:
+        return {
+            **super().get_undo_relations(),
+            **{key: list(fields) for key, (_, fields) in _RELATIONS.items()},
+        }
+
     def after_create(self, instance: LocalJadawelGroupedAggregateRows, values: Dict):
         super().after_create(instance, values)
         self._write_relations(instance, values)

@@ -71,6 +71,33 @@ class DataSourceHandler:
                 data_source_id, base_queryset, specific=specific
             )
 
+    def clear_data_source_cache(self, data_source_id: int):
+        """
+        Forgets the data source that `get_data_source` keeps during a request.
+        """
+
+        for specific in (True, False):
+            local_cache.delete(f"ab_data_source_{data_source_id}_{specific}")
+
+    def get_data_source_or_none(
+        self, data_source_id: Optional[int], with_cache=False
+    ) -> Optional[DataSource]:
+        """
+        Returns the data source an element is linked to. An element keeps the link to a
+        data source in the trash, and must act as if it had none.
+
+        :param data_source_id: The ID of the data source, if any.
+        :param with_cache: See `get_data_source`.
+        :return: The data source, or None if there is none or it is in the trash.
+        """
+
+        if not data_source_id:
+            return None
+        try:
+            return self.get_data_source(data_source_id, with_cache=with_cache)
+        except DataSourceDoesNotExist:
+            return None
+
     def _get_data_source(
         self,
         data_source_id: int,
@@ -419,6 +446,8 @@ class DataSourceHandler:
             integration_type = None
             if data_source.service:
                 integration = data_source.service.integration
+                if integration and integration.trashed:
+                    integration = None
                 ServiceHandler().delete_service(service_type, data_source.service)
                 data_source.service = None
 
@@ -432,9 +461,9 @@ class DataSourceHandler:
                 if new_service_type.integration_type != integration_type:
                     integration = None
 
+                kwargs.setdefault("integration", integration)
                 service = self.service_handler.create_service(
                     service_type=new_service_type,
-                    integration=integration,
                     **kwargs,
                 )
                 data_source.service = service
@@ -601,7 +630,7 @@ class DataSourceHandler:
         """
 
         DataSource.recalculate_full_orders(
-            queryset=DataSource.objects.filter(page=page)
+            queryset=DataSource.objects_and_trash.filter(page=page)
         )
 
     def export_data_source(

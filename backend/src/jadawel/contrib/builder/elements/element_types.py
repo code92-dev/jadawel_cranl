@@ -647,23 +647,24 @@ class RecordSelectorElementType(
 
         properties = super().extract_properties(instance, **kwargs)
 
-        if instance.data_source_id and instance.data_source.service_id:
-            service = instance.data_source.service.specific
+        data_source = DataSourceHandler().get_data_source_or_none(
+            instance.data_source_id, with_cache=True
+        )
+        if data_source and data_source.service_id:
+            service = data_source.service.specific
 
             # We need the id for the element
             id_property = service.get_type().get_id_property(service)
-            if id_property not in properties.setdefault(
-                instance.data_source.service_id, []
-            ):
-                properties[instance.data_source.service_id].append(id_property)
+            if id_property not in properties.setdefault(data_source.service_id, []):
+                properties[data_source.service_id].append(id_property)
 
             primary_property = service.get_type().get_name_property(service)
             if (
                 primary_property is not None
-                and primary_property not in properties[instance.data_source.service_id]
+                and primary_property not in properties[data_source.service_id]
             ):
                 # And we also need at least the name that identifies the row
-                properties[instance.data_source.service_id].append(primary_property)
+                properties[data_source.service_id].append(primary_property)
 
             try:
                 # Beside the id and the name field, the record selector also requires
@@ -748,7 +749,11 @@ class RecordSelectorElementType(
             msg = "A valid data source is required"
             raise ElementImproperlyConfigured(msg)
 
-        data_source = DataSourceHandler().get_data_source(element.data_source_id)
+        data_source = DataSourceHandler().get_data_source_or_none(
+            element.data_source_id
+        )
+        if data_source is None:
+            raise ElementImproperlyConfigured("The data source is in the trash.")
 
         service = data_source.service
         service_type = service.get_type()
@@ -1045,8 +1050,12 @@ class NavigationElementManager:
         )
 
         if len(page_params) != 0 and navigate_to_page_id is not None:
+            # A page in the trash keeps the links to it, so an element that links to
+            # one must still be editable.
             page = (
-                PageHandler().get_page(navigate_to_page_id)
+                PageHandler().get_page(
+                    navigate_to_page_id, base_queryset=Page.objects_and_trash
+                )
                 if navigate_to_page_id is not None
                 else instance.navigate_to_page
             )
@@ -2003,6 +2012,14 @@ class ChoiceElementType(FormElementTypeMixin, ElementType):
             ),
         }
 
+    def export_undo_values(self, instance: ChoiceElement) -> Dict[str, Any]:
+        return {
+            **super().export_undo_values(instance),
+            "options": list(
+                instance.choiceelementoption_set.order_by("id").values("value", "name")
+            ),
+        }
+
     def after_create(self, instance: ChoiceElement, values: Dict):
         options = values.get("options", [])
 
@@ -2359,7 +2376,7 @@ class MenuElementType(ElementType):
         Items and Workflow actions.
         """
 
-        self.delete_workflow_actions(instance)
+        BuilderWorkflowAction.objects_and_trash.filter(element_id=instance.id).delete()
         instance.menu_items.all().delete()
 
     def after_create(self, instance: MenuItemElement, values: Dict[str, Any]) -> None:
@@ -2378,16 +2395,17 @@ class MenuElementType(ElementType):
         )
         instance.menu_items.add(*created_menu_items)
 
-    def delete_workflow_actions(
+    def trash_workflow_actions(
         self, instance: MenuElement, menu_item_uids_to_keep: Optional[List[str]] = None
     ) -> None:
         """
-        Deletes all Workflow actions related to a specific MenuElement instance.
+        Moves the workflow actions of the removed menu items to the trash, so that
+        undoing the change brings them back.
 
         :param instance: The MenuElement instance for which related Workflow
-            actions will be deleted.
+            actions will be trashed.
         :param menu_item_uids_to_keep: An optional list of UUIDs. If a related
-            Workflow action matches a UUID in this list, it will *not* be deleted.
+            Workflow action matches a UUID in this list, it will *not* be trashed.
         :return: None
         """
 
@@ -2401,20 +2419,43 @@ class MenuElementType(ElementType):
             for uid in menu_item_uids_to_keep:
                 workflow_actions_to_keep_query |= Q(event__startswith=uid)
 
-            # Find Workflow actions to delete (those not matching any
+            # Find Workflow actions to trash (those not matching any
             # current Menu Item).
-            workflow_actions_to_delete = all_workflow_actions.exclude(
+            workflow_actions_to_trash = all_workflow_actions.exclude(
                 workflow_actions_to_keep_query
             )
         else:
-            # Since there are no Menu Items, delete all Workflow actions
+            # Since there are no Menu Items, trash all Workflow actions
             # for this element.
-            workflow_actions_to_delete = all_workflow_actions
+            workflow_actions_to_trash = all_workflow_actions
 
-        # Delete the workflow actions that are no longer associated with
-        # any menu item.
-        if workflow_actions_to_delete.exists():
-            workflow_actions_to_delete.delete()
+        ElementHandler().trash_workflow_actions(workflow_actions_to_trash)
+
+    def export_undo_values(self, instance: MenuElement) -> Dict[str, Any]:
+        def export_item(item: MenuItemElement) -> Dict[str, Any]:
+            values = {
+                field.attname: getattr(item, field.attname)
+                for field in item._meta.concrete_fields
+                if field.name not in ("id", "menu_item_order", "parent_menu_item")
+            }
+            return {**values, "uid": str(item.uid)}
+
+        items = list(instance.menu_items.order_by("menu_item_order", "id"))
+        return {
+            **super().export_undo_values(instance),
+            "menu_items": [
+                {
+                    **export_item(item),
+                    "children": [
+                        export_item(child)
+                        for child in items
+                        if child.parent_menu_item_id == item.id
+                    ],
+                }
+                for item in items
+                if item.parent_menu_item_id is None
+            ],
+        }
 
     def after_update(self, instance: MenuElement, values, changes: Dict[str, Tuple]):
         """
@@ -2430,8 +2471,12 @@ class MenuElementType(ElementType):
         if "menu_items" in values:
             instance.menu_items.all().delete()
 
-            menu_item_uids_to_keep = [item["uid"] for item in values["menu_items"]]
-            self.delete_workflow_actions(instance, menu_item_uids_to_keep)
+            menu_item_uids_to_keep = [
+                item["uid"]
+                for parent in values["menu_items"]
+                for item in [parent, *parent.get("children", [])]
+            ]
+            self.trash_workflow_actions(instance, menu_item_uids_to_keep)
 
             items_to_create = []
             child_uids_parent_uids = {}

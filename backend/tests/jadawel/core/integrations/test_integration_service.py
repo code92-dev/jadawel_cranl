@@ -221,7 +221,7 @@ def test_get_integrations(data_fixture, stub_check_permissions):
 
 
 @pytest.mark.django_db
-@patch("jadawel.core.integrations.service.integration_deleted")
+@patch("jadawel.core.integrations.trash_types.integration_deleted")
 def test_delete_integration(integration_deleted_mock, data_fixture):
     user = data_fixture.create_user()
     integration = data_fixture.create_local_jadawel_integration(user=user)
@@ -229,12 +229,14 @@ def test_delete_integration(integration_deleted_mock, data_fixture):
     service = IntegrationService()
     service.delete_integration(user, integration)
 
-    integration_deleted_mock.send.assert_called_once_with(
-        service,
-        integration_id=integration.id,
-        application=integration.application,
-        user=user,
-    )
+    integration_deleted_mock.send.assert_called_once()
+    assert integration_deleted_mock.send.call_args.kwargs == {
+        "integration_id": integration.id,
+        "application": integration.application,
+        "user": user,
+    }
+    integration.refresh_from_db()
+    assert integration.trashed
 
 
 @pytest.mark.django_db(transaction=True)

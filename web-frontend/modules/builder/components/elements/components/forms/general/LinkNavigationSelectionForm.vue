@@ -196,12 +196,8 @@ export default {
         this.updatePageParameters()
       }
     },
-    destinationPage(value) {
+    destinationPage() {
       this.updatePageParameters()
-      // This means that the page select does not exist anymore
-      if (value === undefined) {
-        this.values.navigate_to_page_id = null
-      }
     },
   },
   mounted() {
@@ -237,6 +233,10 @@ export default {
       this.parametersInError = pathParametersInError(this.values, this.pages)
     },
     updatePageParameters() {
+      // The page is in the trash. The link keeps its settings, so that it works again
+      // once the page is restored.
+      if (this.navigateTo && this.destinationPage === undefined) return
+
       // Update path parameters
       this.values.page_parameters = (
         this.destinationPage?.path_params || []

@@ -83,7 +83,7 @@ class Integration(
         :return: The last order.
         """
 
-        queryset = Integration.objects.filter(application=application)
+        queryset = Integration.objects_and_trash.filter(application=application)
         return cls.get_highest_order_of_queryset(queryset)[0]
 
     @classmethod
@@ -100,5 +100,5 @@ class Integration(
         :return: The order value.
         """
 
-        queryset = Integration.objects.filter(application=before.application)
+        queryset = Integration.objects_and_trash.filter(application=before.application)
         return cls.get_unique_orders_before_item(before, queryset)[0]

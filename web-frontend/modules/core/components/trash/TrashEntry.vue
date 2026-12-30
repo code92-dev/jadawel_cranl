@@ -50,6 +50,7 @@
  * , how long ago it was trashed etc.
  */
 import moment from '@jadawel/modules/core/moment'
+import { getTrashEntryName } from '@jadawel/modules/core/utils/trash'
 
 export default {
   name: 'TrashEntry',
@@ -79,7 +80,7 @@ export default {
           id: this.trashEntry.trash_item_id,
         })
       } else {
-        return this.trashEntry.name
+        return getTrashEntryName(this.$registry, this.trashEntry)
       }
     },
     firstNames() {

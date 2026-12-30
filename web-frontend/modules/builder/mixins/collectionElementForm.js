@@ -184,17 +184,15 @@ export default {
     },
     /**
      * When the array of data sources available to this page changes, ensure
-     * that the selected data source is still available. If it's not, reset
-     * the `data_source_id` to null`.
+     * that the selected data source is still available. If it's not, clear what the
+     * element shows. The link stays, because the data source can be restored.
      */
     'dataSources.length'(newValue, oldValue) {
       if (this.values.data_source_id && oldValue > newValue) {
         if (
           !this.dataSources.some(({ id }) => id === this.values.data_source_id)
         ) {
-          // Remove the data_source_id if the related dataSource has been deleted.
-          this.values.data_source_id = null
-          // And delete element content (not handled by the element event)
+          // Not handled by the element event.
           this.$store.dispatch('elementContent/clearElementContent', {
             element: this.element,
           })

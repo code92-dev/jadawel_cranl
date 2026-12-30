@@ -11,6 +11,7 @@ from loguru import logger
 
 from jadawel.core.db import specific_iterator
 from jadawel.core.exceptions import ApplicationOperationNotSupported
+from jadawel.core.integrations.exceptions import IntegrationDoesNotExist
 from jadawel.core.integrations.handler import IntegrationHandler
 from jadawel.core.models import Application, Workspace
 from jadawel.core.registries import application_type_registry
@@ -45,9 +46,13 @@ class UserSourceHandler:
                 user_source.application = gen_user_source.application
 
                 if user_source.integration_id:
-                    specific_integration = IntegrationHandler().get_integration(
-                        user_source.integration_id, specific=True
-                    )
+                    try:
+                        specific_integration = IntegrationHandler().get_integration(
+                            user_source.integration_id, specific=True
+                        )
+                    except IntegrationDoesNotExist:
+                        # It's in the trash: usable again once it's restored.
+                        specific_integration = None
                     user_source.__class__.integration.field.set_cached_value(
                         user_source, specific_integration
                     )

@@ -13,6 +13,7 @@ from jadawel.contrib.builder.data_sources.builder_dispatch_context import (
 from jadawel.contrib.builder.elements.handler import ElementHandler
 from jadawel.contrib.builder.elements.models import Element
 from jadawel.contrib.builder.pages.models import Page
+from jadawel.contrib.builder.trash_order import order_objects_with_trash
 from jadawel.contrib.builder.workflow_actions.exceptions import (
     WorkflowActionNotInElement,
 )
@@ -157,7 +158,14 @@ class BuilderWorkflowActionHandler(WorkflowActionHandler):
             base_qs = BuilderWorkflowAction.objects.filter(page=page, element=element)
 
         try:
-            full_order = BuilderWorkflowAction.order_objects(base_qs, order)
+            full_order = order_objects_with_trash(
+                BuilderWorkflowAction,
+                base_qs,
+                BuilderWorkflowAction.objects_and_trash.filter(
+                    page=page, element=element
+                ),
+                order,
+            )
         except IdDoesNotExist as error:
             raise WorkflowActionNotInElement(error.not_existing_id)
 

@@ -20,10 +20,19 @@ if typing.TYPE_CHECKING:
     from jadawel.contrib.builder.models import Builder
 
 
-class PageWithoutSharedManager(models.Manager):
+class PageManager(models.Manager):
+    """
+    Default manager for the Page model. Excludes the trashed pages.
+    """
+
+    def get_queryset(self):
+        return super().get_queryset().filter(trashed=False)
+
+
+class PageWithoutSharedManager(PageManager):
     """
     Manager for the Page model.
-    Excludes by default the shared page.
+    Excludes by default the shared page, and the trashed pages.
     """
 
     def get_queryset(self):
@@ -46,7 +55,7 @@ class Page(
         ALLOW_ALL_EXCEPT = "allow_all_except"
         DISALLOW_ALL_EXCEPT = "disallow_all_except"
 
-    objects = models.Manager()
+    objects = PageManager()
     objects_without_shared = PageWithoutSharedManager()
 
     builder = models.ForeignKey("builder.Builder", on_delete=models.CASCADE)
@@ -91,7 +100,20 @@ class Page(
             "-shared",  # First page is the shared one if any.
             "order",
         )
-        unique_together = [["builder", "name"], ["builder", "path"]]
+        # A trashed page doesn't reserve its name and path. Restoring it finds unused
+        # ones if they were taken in the meantime.
+        constraints = [
+            models.UniqueConstraint(
+                fields=["builder", "name"],
+                condition=models.Q(trashed=False),
+                name="unique_untrashed_page_name",
+            ),
+            models.UniqueConstraint(
+                fields=["builder", "path"],
+                condition=models.Q(trashed=False),
+                name="unique_untrashed_page_path",
+            ),
+        ]
         indexes = [
             models.Index(fields=["-shared", "order"]),
             models.Index(fields=["builder", "-shared", "order"]),
@@ -102,7 +124,8 @@ class Page(
 
     @classmethod
     def get_last_order(cls, builder: "Builder"):
-        queryset = Page.objects_without_shared.filter(builder=builder)
+        # The trashed pages are included so that they are restored at their own place.
+        queryset = Page.objects_and_trash.filter(builder=builder, shared=False)
         return cls.get_highest_order_of_queryset(queryset) + 1
 
     def __str__(self):

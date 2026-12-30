@@ -1,3 +1,5 @@
+from django.db import IntegrityError, transaction
+
 import pytest
 
 
@@ -603,3 +605,51 @@ def test_0069_0070_existing_elements_keep_previous_rendering(
         "tablet": "compact",
         "desktop": "expanded",
     }
+
+
+@pytest.mark.once_per_day_in_ci
+# You must add --run-once-per-day-in-ci to execute this test
+def test_0072_existing_apps_and_the_old_version_keep_working(
+    migrator, teardown_table_metadata
+):
+    old_state = migrator.migrate(
+        [("builder", "0071_pagethemeconfigblock_page_direction")]
+    )
+
+    ContentType = old_state.apps.get_model("contenttypes", "ContentType")
+    Workspace = old_state.apps.get_model("core", "Workspace")
+    Builder = old_state.apps.get_model("builder", "Builder")
+    OldPage = old_state.apps.get_model("builder", "Page")
+    OldAction = old_state.apps.get_model("builder", "NotificationWorkflowAction")
+    builder = Builder.objects.create(
+        order=1,
+        name="Builder",
+        workspace=Workspace.objects.create(name="Workspace"),
+        content_type=ContentType.objects.get_for_model(Builder),
+    )
+    page = OldPage.objects.create(order=1, builder=builder, name="Page", path="/page")
+    action_values = {
+        "page": page,
+        "event": "click",
+        "content_type": ContentType.objects.get_for_model(OldAction),
+    }
+    action = OldAction.objects.create(order=1, **action_values)
+
+    new_state = migrator.migrate([("builder", "0072_builder_undo_and_trash")])
+
+    Page = new_state.apps.get_model("builder", "Page")
+    Action = new_state.apps.get_model("builder", "BuilderWorkflowAction")
+    assert Page.objects.get(id=page.id).trashed is False
+    assert Action.objects.get(id=action.id).trashed is False
+
+    # The version that is still running during a deploy doesn't know the new column.
+    written_by_old_version = OldAction.objects.create(order=2, **action_values)
+    assert Action.objects.get(id=written_by_old_version.id).trashed is False
+
+    # A name and a path are free again once their page is in the trash.
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Page.objects.create(order=2, builder_id=builder.id, name="Page", path="/other")
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Page.objects.create(order=2, builder_id=builder.id, name="Other", path="/page")
+    Page.objects.filter(id=page.id).update(trashed=True)
+    Page.objects.create(order=2, builder_id=builder.id, name="Page", path="/page")
