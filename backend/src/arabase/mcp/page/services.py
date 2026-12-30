@@ -26,6 +26,10 @@ from arabase.views.handler import HtmlPageRevisionHandler
 from arabase.views.models import HtmlPageView
 from arabase.views.view_types import HtmlPageViewType
 from jadawel.contrib.database.api.rows.serializers import serialize_rows_for_response
+from jadawel.contrib.database.api.views.utils import (
+    get_additional_hidden_field_ids,
+    get_visible_field_ids,
+)
 from jadawel.contrib.database.mcp.services import get_table
 from jadawel.contrib.database.views.exceptions import ViewDoesNotExist
 from jadawel.contrib.database.views.handler import ViewHandler
@@ -127,6 +131,8 @@ def get_page_view(
     view = _get_page_view(user, workspace, view_id)
     view_type = HtmlPageViewType()
 
+    # Hidden from this user, on top of what the view itself hides.
+    hidden_field_ids = get_additional_hidden_field_ids(user, view.table)
     visible_field_options = view_type.get_visible_field_options_in_order(view)
     fields = [
         {
@@ -136,6 +142,7 @@ def get_page_view(
             "order": field_option.order,
         }
         for field_option in visible_field_options.select_related("field")
+        if field_option.field_id not in hidden_field_ids
     ]
 
     # Only this pre-read block shares one artifact memo.  The sample read,
@@ -172,10 +179,16 @@ def get_page_view(
 
     if include_rows:
         model = view.table.get_model()
-        queryset = ViewHandler().get_queryset(user, view, model=model)
+        visible_field_ids = get_visible_field_ids(model, hidden_field_ids)
+        queryset = ViewHandler().get_queryset(
+            user, view, model=model, only_sort_by_field_ids=visible_field_ids
+        )
         row_sample = list(
             serialize_rows_for_response(
-                list(queryset[:SAMPLE_ROW_COUNT]), model, user_field_names=True
+                list(queryset[:SAMPLE_ROW_COUNT]),
+                model,
+                user_field_names=True,
+                field_ids=visible_field_ids,
             )
         )
         # The MCP sample follows the same final egress gateway as row

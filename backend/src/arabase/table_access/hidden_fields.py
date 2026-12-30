@@ -14,7 +14,7 @@ for a field that reads a hidden field, in this table or in another granted one.
 """
 
 from collections import defaultdict
-from typing import Any, Set
+from typing import Any, Iterable, Set
 
 from arabase.permissions.table_grants import table_grants_for, workspace_roles
 from arabase.table_access.constants import WORKSPACE_USER_PERMISSION_GUEST
@@ -102,3 +102,32 @@ def hidden_field_ids_for_guest(user: Any, table: Any) -> Set[int]:
             unvisited.append(dependant_id)
 
     return hidden & own_field_ids
+
+
+def guest_ids_without_field(
+    user_ids: Iterable[int], table: Any, field_id: int
+) -> Set[int]:
+    """The guests among `user_ids` that may not see the field, or even its table."""
+
+    from django.contrib.auth import get_user_model
+
+    user_ids = set(user_ids)
+    workspace_id = table.database.workspace_id
+    roles = workspace_roles(workspace_id, user_ids)
+    guest_ids = {
+        user_id
+        for user_id in user_ids
+        if roles[user_id] == WORKSPACE_USER_PERMISSION_GUEST
+    }
+    if not guest_ids:
+        return set()
+
+    grants = table_grants_for(workspace_id, guest_ids)
+    guests = get_user_model().objects.filter(
+        id__in=[user_id for user_id in guest_ids if table.id in grants[user_id]]
+    )
+    return guest_ids - {
+        guest.id
+        for guest in guests
+        if field_id not in hidden_field_ids_for_guest(guest, table)
+    }

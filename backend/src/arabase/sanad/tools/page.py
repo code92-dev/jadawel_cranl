@@ -90,14 +90,20 @@ def _get_page_view(endpoint: SanadEndpoint, view_id: int):
     return get_page_view(endpoint.user, endpoint.workspace, view_id)
 
 
-def _fields(view) -> list[dict]:
+def _fields(endpoint: SanadEndpoint, view) -> list[dict]:
     """The fields the page receives, in the order it receives them."""
 
     from arabase.views.view_types import HtmlPageViewType
+    from jadawel.contrib.database.api.views.utils import (
+        get_additional_hidden_field_ids,
+    )
 
+    hidden_field_ids = get_additional_hidden_field_ids(endpoint.user, view.table)
     fields = []
     options = HtmlPageViewType().get_visible_field_options_in_order(view)
     for option in options.select_related("field"):
+        if option.field_id in hidden_field_ids:
+            continue
         field = option.field.specific
         item = {
             "id": field.id,
@@ -119,10 +125,21 @@ def _rows(endpoint: SanadEndpoint, view, fields: list[dict]) -> tuple[int, list]
     from jadawel.contrib.database.api.rows.serializers import (
         serialize_rows_for_response,
     )
+    from jadawel.contrib.database.api.views.utils import (
+        get_additional_hidden_field_ids,
+        get_visible_field_ids,
+    )
     from jadawel.contrib.database.views.handler import ViewHandler
 
     model = view.table.get_model()
-    queryset = ViewHandler().get_queryset(endpoint.user, view, model=model)
+    queryset = ViewHandler().get_queryset(
+        endpoint.user,
+        view,
+        model=model,
+        only_sort_by_field_ids=get_visible_field_ids(
+            model, get_additional_hidden_field_ids(endpoint.user, view.table)
+        ),
+    )
     names = {field["name"] for field in fields}
     sample = [
         {key: value for key, value in row.items() if key == "id" or key in names}
@@ -149,7 +166,7 @@ def _summary(view) -> dict:
 
 
 def _describe(endpoint: SanadEndpoint, view, include_html: bool) -> dict:
-    fields = _fields(view)
+    fields = _fields(endpoint, view)
     row_count, sample = _rows(endpoint, view, fields)
     result = {
         **_summary(view),
@@ -284,7 +301,7 @@ def _write(endpoint: SanadEndpoint, view, values: dict) -> dict:
     if "html" in values and values["html"] != view.html:
         HtmlPageRevisionHandler().snapshot(view, endpoint.user)
     view = UpdateViewActionType.do(endpoint.user, view, **values)
-    field_names = {field["name"] for field in _fields(view)}
+    field_names = {field["name"] for field in _fields(endpoint, view)}
     return {
         **_summary(view),
         "status": "saved",

@@ -54,6 +54,10 @@ Tests are in `backend/tests/arabase/test_security_*.py` and beside the code they
 | `backend/src/jadawel/contrib/database/{rows/handler,api/rows/views}.py` | Row names and row writes respect the fields hidden from a guest | A hidden primary field could be read, and hidden cells written |
 | `web-frontend/modules/database/fieldTypes.js`, `core/components/Button.vue` | Select options are escaped in the API docs; buttons drop `javascript:`, `vbscript:` and `data:` links | Script injection from cell values |
 | `web-frontend/modules/core/middleware/authentication.js`, `test/unit/database/{table,view}.spec.js`, `e2e-tests/pages/{jadawelPage,workspacePage}.ts` | `?token=` and `?user_session=` no longer sign anyone in | A link could sign its visitor in to someone else's account |
+| `backend/src/jadawel/contrib/database/views/handler.py` | `get_public_view_by_slug` treats a user with hidden fields as someone outside the workspace | A guest who knew the slug of a private view could read its hidden values |
+| `backend/src/jadawel/contrib/database/{api/views/utils,fields/notification_types}.py` | The row name in a notification is chosen per recipient, through a `get_user_ids_without_field` plugin hook | A hidden primary value was sent to guests |
+| `backend/src/jadawel/contrib/database/mcp/services.py` | Hidden fields are left out of the schema, rows, search and writes | The AI connection showed them to guests |
+| `web-frontend/modules/core/{utils/url.js,components/Button.vue}`, `database/{mixins/linkURLField.js,components/card/RowCardFieldURL.vue}` | One shared check for unsafe link schemes, `hasDangerousUrlScheme` | Script injection from link and URL fields |
 
 **Component upgrades**
 

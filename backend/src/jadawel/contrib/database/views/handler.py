@@ -3576,7 +3576,8 @@ class ViewHandler(metaclass=jadawel_trace_methods(tracer)):
         """
         Returns the view with the provided slug if it is public, if the user has
         access to the views workspace or provided a valid token in case the view is
-        password protected.
+        password protected. A user from whom fields of the table are hidden is treated
+        like someone outside of the workspace.
 
         :param user: The user on whose behalf the view is requested.
         :param slug: The slug of the view.
@@ -3632,6 +3633,14 @@ class ViewHandler(metaclass=jadawel_trace_methods(tracer)):
             context=view,
             raise_permission_exceptions=False,
         )
+        if user_in_workspace:
+            # Fork: what is served by slug isn't filtered per user, so someone who may
+            # not see every field of the table is a visitor. See PATCHES.md.
+            from jadawel.contrib.database.api.views.utils import (
+                get_additional_hidden_field_ids,
+            )
+
+            user_in_workspace = not get_additional_hidden_field_ids(user, view.table)
         if not user_in_workspace:
             if not view.public:
                 raise ViewDoesNotExist("The view does not exist.")

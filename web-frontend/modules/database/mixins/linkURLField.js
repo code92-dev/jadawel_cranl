@@ -1,10 +1,13 @@
 import { isValidURL } from '@jadawel/modules/core/utils/string'
-import { ensureUrlProtocol } from '@jadawel/modules/core/utils/url'
+import {
+  ensureUrlProtocol,
+  hasDangerousUrlScheme,
+} from '@jadawel/modules/core/utils/url'
 
 export default {
   methods: {
     isValid(value) {
-      return isValidURL(value?.url)
+      return isValidURL(value?.url) && !hasDangerousUrlScheme(value.url)
     },
     getLabelOrURL(value) {
       if (!value) {
