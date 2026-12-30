@@ -1,7 +1,8 @@
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Set, Union
 from uuid import uuid4
 
 from django.db.models import Q
+from django.utils.functional import cached_property
 
 from jadawel.contrib.database.fields.exceptions import FilterFieldNotFound
 from jadawel.contrib.database.fields.field_filters import (
@@ -69,6 +70,50 @@ class ViewGroupedFiltersAdapter(GroupedFiltersAdapter):
 
     def get_q_from_filter(self, _filter) -> Union[Q, AnnotatedQ]:
         return get_q_from_view_filter(_filter, self.model)
+
+
+class HiddenFieldFiltersAdapter(ViewGroupedFiltersAdapter):
+    """
+    Fork: what is left of the filters of a view when a user replaces those they can see,
+    which are the ones on fields that aren't hidden from them. See PATCHES.md.
+
+    A visible filter that is an alternative to a hidden one stays: without it, fewer
+    rows would be left than the view itself shows.
+    """
+
+    def __init__(
+        self, instance: View, model: GeneratedTableModel, hidden_field_ids: Set[int]
+    ):
+        super().__init__(instance, model)
+        self.hidden_field_ids = hidden_field_ids
+
+    @cached_property
+    def filters(self):
+        filters = list(super().filters)
+        groups = {group.id: group for group in self.groups}
+
+        def group_ids(view_filter):
+            """The groups the filter is in, up to the view itself, which is None."""
+
+            group_id = view_filter.group_id
+            while group_id is not None:
+                yield group_id
+                group_id = groups[group_id].parent_group_id
+            yield None
+
+        alternatives = {
+            group_id
+            for view_filter in filters
+            if view_filter.field_id in self.hidden_field_ids
+            for group_id in group_ids(view_filter)
+            if (groups[group_id] if group_id else self).filter_type == FILTER_TYPE_OR
+        }
+        return [
+            view_filter
+            for view_filter in filters
+            if view_filter.field_id in self.hidden_field_ids
+            or alternatives.intersection(group_ids(view_filter))
+        ]
 
 
 class APIViewFilter:
