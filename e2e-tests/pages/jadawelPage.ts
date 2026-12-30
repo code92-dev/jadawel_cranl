@@ -20,7 +20,15 @@ export class JadawelPage {
   }
 
   async authenticate(user: User) {
-    await this.page.goto(`${this.baseUrl}?token=${user.refreshToken}`);
+    await this.setSessionCookie(user);
+    await this.page.goto(this.baseUrl);
+  }
+
+  // The app restores a previous session from this cookie.
+  protected async setSessionCookie(user: User) {
+    await this.page.context().addCookies([
+      { name: "jwt_token", value: user.refreshToken, url: this.baseUrl },
+    ]);
   }
 
   async goto(params = {}) {

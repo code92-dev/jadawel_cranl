@@ -28,6 +28,7 @@ from jadawel.contrib.database.api.views.errors import (
 from jadawel.contrib.database.api.views.utils import (
     get_hidden_field_ids_for_view_user,
     get_public_view_authorization_token,
+    get_visible_field_ids,
 )
 from jadawel.contrib.database.table.operations import ListRowsDatabaseTableOperationType
 from jadawel.contrib.database.views.exceptions import (
@@ -127,17 +128,14 @@ class HtmlPageViewRowsView(APIView):
                 search=query_params.get("search"),
             )
 
-        only_search_by_field_ids = None
-        if hidden_field_ids:
-            only_search_by_field_ids = [
-                field_id
-                for field_id in model._field_objects.keys()
-                if field_id not in hidden_field_ids
-            ]
+        # None is every field, while an empty set is none of them.
+        visible_field_ids = get_visible_field_ids(model, hidden_field_ids)
+        searchable_field_ids = visible_field_ids
         if allowed_field_ids is not None:
-            only_search_by_field_ids = sorted(
-                set(only_search_by_field_ids or model._field_objects.keys())
-                & allowed_field_ids
+            searchable_field_ids = (
+                set(allowed_field_ids)
+                if visible_field_ids is None
+                else visible_field_ids & set(allowed_field_ids)
             )
 
         queryset = view_handler.get_queryset(
@@ -146,7 +144,8 @@ class HtmlPageViewRowsView(APIView):
             query_params.get("search"),
             model,
             search_mode=query_params.get("search_mode"),
-            only_search_by_field_ids=only_search_by_field_ids,
+            only_sort_by_field_ids=visible_field_ids,
+            only_search_by_field_ids=searchable_field_ids,
         )
 
         total_count = queryset.count()

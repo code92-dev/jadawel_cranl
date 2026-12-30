@@ -39,7 +39,10 @@ from jadawel.contrib.database.api.rows.serializers import (
 from jadawel.contrib.database.api.views.errors import (
     ERROR_VIEW_DOES_NOT_EXIST,
 )
-from jadawel.contrib.database.api.views.utils import get_hidden_field_ids_for_view_user
+from jadawel.contrib.database.api.views.utils import (
+    get_hidden_field_ids_for_view_user,
+    get_visible_field_ids,
+)
 from jadawel.contrib.database.table.operations import ListRowsDatabaseTableOperationType
 from jadawel.contrib.database.views.exceptions import ViewDoesNotExist
 from jadawel.contrib.database.views.handler import ViewHandler
@@ -148,6 +151,9 @@ class KanbanViewView(APIView):
                 model,
                 apply_sorts=False,
                 apply_filters=True,
+                only_search_by_field_ids=get_visible_field_ids(
+                    model, get_hidden_field_ids_for_view_user(request.user, view)
+                ),
             )
             # `.order_by()` clears the row model's Meta ordering, which would
             # otherwise leak into the GROUP BY and split an option into one
@@ -283,13 +289,7 @@ class KanbanStackRowsView(APIView):
         search = request.GET.get("search")
         model = view.table.get_model()
         hidden_field_ids = get_hidden_field_ids_for_view_user(request.user, view)
-        only_search_by_field_ids = None
-        if hidden_field_ids:
-            only_search_by_field_ids = [
-                field_id
-                for field_id in model._field_objects.keys()
-                if field_id not in hidden_field_ids
-            ]
+        visible_field_ids = get_visible_field_ids(model, hidden_field_ids)
 
         queryset = ViewHandler().get_queryset(
             request.user,
@@ -298,7 +298,8 @@ class KanbanStackRowsView(APIView):
             model,
             apply_sorts=True,
             apply_filters=True,
-            only_search_by_field_ids=only_search_by_field_ids,
+            only_sort_by_field_ids=visible_field_ids,
+            only_search_by_field_ids=visible_field_ids,
         )
         queryset = queryset.filter(**stack_filter)
 

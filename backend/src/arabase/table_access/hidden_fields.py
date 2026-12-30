@@ -9,9 +9,11 @@ PATCHES.md) and excludes whatever it returns.
 
 A field is hidden when it reads through to a table the guest does not hold,
 which means granting the linked table too makes the field appear — the admin
-decides how much of the graph a guest sees by choosing the tables.
+decides how much of the graph a guest sees by choosing the tables. The same goes
+for a field that reads a hidden field, in this table or in another granted one.
 """
 
+from collections import defaultdict
 from typing import Any, Set
 
 from arabase.permissions.table_grants import table_grants_for, workspace_roles
@@ -48,26 +50,55 @@ def hidden_field_ids_for_guest(user: Any, table: Any) -> Set[int]:
         # member.
         return set()
 
+    # All granted tables are looked at, not only this one: a field can read a field of
+    # another granted table that reads out of the grant itself.
+    readable = granted | {table.id}
     hidden: Set[int] = set()
+    own_field_ids: Set[int] = set()
 
-    for link_field in LinkRowField.objects.filter(table_id=table.id).only(
-        "id", "link_row_table_id"
-    ):
-        if link_field.link_row_table_id not in granted:
-            hidden.add(link_field.id)
+    for field_id, table_id, link_row_table_id in LinkRowField.objects.filter(
+        table_id__in=readable
+    ).values_list("id", "table_id", "link_row_table_id"):
+        if table_id == table.id:
+            own_field_ids.add(field_id)
+        if link_row_table_id not in granted:
+            hidden.add(field_id)
 
     # Formulas, lookups, rollups and counts all land in the dependency graph,
     # so one query covers every type that can read across a table boundary --
     # including types added later.
-    dependencies = FieldDependency.objects.filter(
-        dependant__table_id=table.id
-    ).select_related("dependency", "via")
-    for dependency in dependencies:
-        target = dependency.dependency
-        if target is not None and target.table_id not in granted | {table.id}:
-            hidden.add(dependency.dependant_id)
-        via = dependency.via
-        if via is not None and via.link_row_table_id not in granted:
-            hidden.add(dependency.dependant_id)
+    dependants = defaultdict(set)
+    for (
+        dependant_id,
+        table_id,
+        target_id,
+        target_table_id,
+        via_id,
+        via_table_id,
+    ) in FieldDependency.objects.filter(dependant__table_id__in=readable).values_list(
+        "dependant_id",
+        "dependant__table_id",
+        "dependency_id",
+        "dependency__table_id",
+        "via_id",
+        "via__link_row_table_id",
+    ):
+        if table_id == table.id:
+            own_field_ids.add(dependant_id)
+        if target_id is not None:
+            dependants[target_id].add(dependant_id)
+            if target_table_id not in readable:
+                hidden.add(dependant_id)
+        if via_id is not None:
+            dependants[via_id].add(dependant_id)
+            if via_table_id not in granted:
+                hidden.add(dependant_id)
 
-    return hidden
+    # Whatever reads a hidden field shows its value as well.
+    unvisited = list(hidden)
+    while unvisited:
+        for dependant_id in dependants[unvisited.pop()] - hidden:
+            hidden.add(dependant_id)
+            unvisited.append(dependant_id)
+
+    return hidden & own_field_ids

@@ -20,6 +20,7 @@ describe('View Tests', () => {
   beforeEach(() => {
     testApp = new TestApp()
     mockServer = testApp.mockServer
+    testApp.authenticate({})
   })
 
   afterEach(async () => await testApp.afterEach())
@@ -45,7 +46,7 @@ describe('View Tests', () => {
     const galleryView = views[1]
 
     const tableComponent = await mountRoute(
-      `/database/${application.id}/table/${table.id}/${galleryView.id}?token=fake`
+      `/database/${application.id}/table/${table.id}/${galleryView.id}`
     )
 
     const tableId = gridView.table_id
@@ -75,7 +76,7 @@ describe('View Tests', () => {
     // The first view is the Grid view, the Default view is the Gallery view which
     // is going to be rendered initially:
     const tableComponent = await mountRoute(
-      `/database/${application.id}/table/${table.id}/${galleryView.id}?token=fake`
+      `/database/${application.id}/table/${table.id}/${galleryView.id}`
     )
 
     const tableId = gridView.table_id
@@ -124,7 +125,7 @@ describe('View Tests', () => {
     // The first (and default) view is the Grid view, which is going to be rendered
     // initially for the firstTable:
     const firstTableComponent = await mountRoute(
-      `/database/${application.id}/table/${firstTable.id}/?token=fake`
+      `/database/${application.id}/table/${firstTable.id}/`
     )
 
     // Check if Vuex store is updated correctly (first view):
@@ -149,7 +150,7 @@ describe('View Tests', () => {
     // The first (and default) view is the Grid view, which is going to be rendered
     // initially for the secondTable:
     const secondTableComponent = await mountRoute(
-      `/database/${application.id}/table/${secondTable.id}/?token=fake`
+      `/database/${application.id}/table/${secondTable.id}/`
     )
 
     // Check if Vuex store is updated correctly (first view):
@@ -171,9 +172,7 @@ describe('View Tests', () => {
     await secondTableComponent.unmount()
     // Let's switch back to the first table in the database and see if first table's
     // default view is appended to the *end* of remembered views array:
-    await mountRoute(
-      `/database/${application.id}/table/${firstTable.id}/?token=fake`
-    )
+    await mountRoute(`/database/${application.id}/table/${firstTable.id}/`)
 
     // Check if Vuex store is updated correctly (first view):
     expect(testApp.store.getters['view/first'].id).toBe(firstTableGridView.id)
@@ -221,7 +220,7 @@ describe('View Tests', () => {
     // we're not rendering any view initially and Default view (Gallery view)
     // should be picked up from the cookie
     const tableComponent = await mountRoute(
-      `/database/${application.id}/table/${table.id}/?token=fake`
+      `/database/${application.id}/table/${table.id}/`
     )
 
     // Check if Vuex store is updated correctly (first view):
@@ -266,7 +265,7 @@ describe('View Tests', () => {
 
     // Mount the component, which should update the cookies
     await mountRoute(
-      `/database/${application.id}/table/${table.id}/${gridView.id}?token=fake`
+      `/database/${application.id}/table/${table.id}/${gridView.id}`
     )
 
     // The Default view is the Grid view and it should be set (appended) in the cookie
@@ -299,7 +298,7 @@ describe('View Tests', () => {
 
     await expect(
       testApp.mount(Table, {
-        route: `/database/${application.id}/table/${table.id}/123?token=fake`,
+        route: `/database/${application.id}/table/${table.id}/123`,
       })
     ).rejects.toThrow('Request failed with status code 500')
   })
@@ -319,7 +318,7 @@ describe('View Tests', () => {
 
     await expect(
       testApp.mount(Table, {
-        route: `/database/${application.id}/table/${table.id}/123?token=fake`,
+        route: `/database/${application.id}/table/${table.id}/123`,
       })
     ).rejects.toThrow('Request failed with status code 400')
   })
@@ -334,7 +333,7 @@ describe('View Tests', () => {
     })
 
     const tableComponent = await testApp.mount(Table, {
-      route: `/database/${application.id}/table/${table.id}/${view.id}?token=fake`,
+      route: `/database/${application.id}/table/${table.id}/${view.id}`,
       global: {
         config: {
           errorHandler,

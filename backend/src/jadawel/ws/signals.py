@@ -262,8 +262,14 @@ def application_created(sender, application, user, **kwargs):
 def application_updated(sender, application: Application, user: AbstractUser, **kwargs):
     scope_type = object_scope_type_registry.get_by_model(application.specific)
 
-    transaction.on_commit(
-        lambda: broadcast_to_permitted_users.delay(
+    def broadcast_application_updated():
+        serialized_application = dict(
+            PolymorphicApplicationResponseSerializer(application).data
+        )
+        # Every receiver gets the same payload, but not every one of them may know
+        # about all the tables of a database. The web-frontend ignores them here.
+        serialized_application.pop("tables", None)
+        broadcast_to_permitted_users.delay(
             application.workspace_id,
             ReadApplicationOperationType.type,
             scope_type.type,
@@ -271,13 +277,12 @@ def application_updated(sender, application: Application, user: AbstractUser, **
             {
                 "type": "application_updated",
                 "application_id": application.id,
-                "application": PolymorphicApplicationResponseSerializer(
-                    application
-                ).data,
+                "application": serialized_application,
             },
             getattr(user, "web_socket_id", None),
         )
-    )
+
+    transaction.on_commit(broadcast_application_updated)
 
 
 @receiver(signals.application_deleted)

@@ -646,7 +646,11 @@ class RowHandler(metaclass=jadawel_trace_methods(tracer)):
         return cast(GeneratedTableModelForUpdate, row)
 
     def get_row_names(
-        self, table: "Table", row_ids: List[int], model: "GeneratedTableModel" = None
+        self,
+        table: "Table",
+        row_ids: List[int],
+        model: "GeneratedTableModel" = None,
+        hidden_field_ids: Optional[Set[int]] = None,
     ) -> Dict[str, str]:
         """
         Returns the row names for all row ids specified in `row_ids` parameter from
@@ -656,15 +660,18 @@ class RowHandler(metaclass=jadawel_trace_methods(tracer)):
         :param row_ids: The id of the rows that must be fetched.
         :param model: If the correct model has already been generated it can be
             provided so that it does not have to be generated for a second time.
+        :param hidden_field_ids: The fields that the names are not allowed to show. If
+            the primary field is one of them, then the rows are unnamed.
         :return: A dict of the requested rows names. The key are the row ids and the
             values are the row names.
         """
 
         if not model:
             primary_field = table.field_set.get(primary=True)
-            model = table.get_model(
-                field_ids=[], fields=[primary_field], add_dependencies=False
-            )
+            fields = [primary_field]
+            if primary_field.id in (hidden_field_ids or ()):
+                fields = []
+            model = table.get_model(field_ids=[], fields=fields, add_dependencies=False)
 
         queryset = model.objects.filter(pk__in=row_ids)
 
@@ -808,7 +815,7 @@ class RowHandler(metaclass=jadawel_trace_methods(tracer)):
             )
             user_field_names = False
 
-        self._raise_if_values_contain_hidden_fields(user, view, [values])
+        self._raise_if_values_contain_hidden_fields(user, table, view, [values])
         self._check_write_fields_values_permissions(user, model, [values])
 
         # Apply view default values for fields not explicitly provided by the
@@ -1125,7 +1132,7 @@ class RowHandler(metaclass=jadawel_trace_methods(tracer)):
                 updated_fields_by_name[field["name"]] = field["field"]
                 updated_fields.append(field["field"])
 
-        self._raise_if_values_contain_hidden_fields(user, view, [values])
+        self._raise_if_values_contain_hidden_fields(user, table, view, [values])
         self._check_write_fields_values_permissions(user, model, [values])
 
         rows = [row]
@@ -1568,7 +1575,7 @@ class RowHandler(metaclass=jadawel_trace_methods(tracer)):
         if model is None:
             model = table.get_model()
 
-        self._raise_if_values_contain_hidden_fields(user, view, rows_values)
+        self._raise_if_values_contain_hidden_fields(user, table, view, rows_values)
         self._check_write_fields_values_permissions(user, model, rows_values)
 
         # Apply view default values for fields not explicitly provided by the user.
@@ -2208,6 +2215,7 @@ class RowHandler(metaclass=jadawel_trace_methods(tracer)):
     def _raise_if_values_contain_hidden_fields(
         self,
         user: AbstractUser,
+        table: Table,
         view: Optional["View"],
         rows_values: List[Dict[str, Any]],
     ) -> None:
@@ -2216,14 +2224,27 @@ class RowHandler(metaclass=jadawel_trace_methods(tracer)):
         an editor on a restricted view could modify hidden cell values by
         including them in the request body.
 
+        :param user: The user that provided the values.
+        :param table: The table the rows are in.
+        :param view: The view in which the rows are changed, if any.
         :param rows_values: A list of dicts. The hidden field IDs are resolved once and
             then checked against all provided dicts.
         """
 
-        if view is None or not rows_values:
+        if not rows_values:
             return
-        ownership_type = view_ownership_type_registry.get(view.ownership_type)
-        hidden_ids = ownership_type.get_hidden_field_ids_for_user(user, view)
+
+        # Fork: also what is hidden from a table-scoped guest. See PATCHES.md.
+        from jadawel.contrib.database.api.views.utils import (
+            get_additional_hidden_field_ids,
+        )
+
+        hidden_ids = get_additional_hidden_field_ids(user, table)
+        if view is not None:
+            ownership_type = view_ownership_type_registry.get(view.ownership_type)
+            hidden_ids |= set(
+                ownership_type.get_hidden_field_ids_for_user(user, view) or ()
+            )
         if not hidden_ids:
             return
 
@@ -2676,7 +2697,7 @@ class RowHandler(metaclass=jadawel_trace_methods(tracer)):
         if model is None:
             model = table.get_model()
 
-        self._raise_if_values_contain_hidden_fields(user, view, rows_values)
+        self._raise_if_values_contain_hidden_fields(user, table, view, rows_values)
         self._check_write_fields_values_permissions(user, model, rows_values)
 
         return self.force_update_rows(
