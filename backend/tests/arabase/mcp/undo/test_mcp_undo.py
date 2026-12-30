@@ -735,7 +735,7 @@ def test_only_asking_for_more_rights_does_not_undo_the_change_before_it(setup):
 
 
 @pytest.mark.django_db
-def test_undo_keeps_an_approval_only_like_any_other_edit(setup, monkeypatch):
+def test_undo_stops_an_interactive_page_until_it_is_the_approved_one(setup):
     table = {"key": "items", "table_id": setup.table.id, "rights": ["read"]}
     app = {"tables": [table], "screens": []}
     view_id = call(
@@ -755,18 +755,14 @@ def test_undo_keeps_an_approval_only_like_any_other_edit(setup, monkeypatch):
     assert setup.undo()["status"] == "undone"
     view = HtmlPageView.objects.get(id=view_id)
     assert view.html == PAGE_V1
-    # This person holds every approved right themselves.
     approval = handler.describe(setup.user, view)["approval"]
-    assert approval["status"] == "approved"
+    assert approval["status"] == "document_changed"
 
-    monkeypatch.setattr(
-        "arabase.views.app.handler.holds_everything", lambda *args: False
-    )
     assert setup.redo()["status"] == "redone"
     view = HtmlPageView.objects.get(id=view_id)
     assert view.html == PAGE_V2
     approval = handler.describe(setup.user, view)["approval"]
-    assert approval["status"] == "document_changed"
+    assert approval["status"] == "approved"
 
 
 @pytest.mark.django_db
