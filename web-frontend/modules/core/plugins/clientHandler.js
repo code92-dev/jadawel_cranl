@@ -193,6 +193,10 @@ export class ClientErrorMap {
         $i18n.t('clientHandler.fieldConstraintTitle'),
         $i18n.t('clientHandler.fieldConstraintDescription')
       ),
+      ERROR_INTEGRATION_CREDENTIAL_REQUIRED: new ResponseErrorMessage(
+        $i18n.t('clientHandler.integrationCredentialRequiredTitle'),
+        $i18n.t('clientHandler.integrationCredentialRequiredDescription')
+      ),
     }
   }
 

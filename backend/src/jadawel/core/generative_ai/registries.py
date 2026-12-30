@@ -258,6 +258,10 @@ class FileHandler:
 
 
 class GenerativeAIModelType(Instance):
+    url_setting: Optional[str] = None
+    """Jadawel fork: the setting that holds the URL of the server, if it's one that a
+    workspace member can choose."""
+
     @cached_property
     def file_handler(self) -> FileHandler | None:
         """
@@ -352,6 +356,63 @@ class GenerativeAIModelType(Instance):
         # to the JADAWEL_<PROVIDER>_* environment variables as before.
         getter = generative_ai_model_type_registry.instance_settings_getter
         return getter(self.type, key) if getter else None
+
+    def get_member_settings_with_url(
+        self,
+        workspace: Optional[Workspace] = None,
+        settings_override: Optional[dict[str, Any]] = None,
+    ) -> Optional[list[dict[str, Any]]]:
+        """
+        Jadawel fork: when a workspace member chose the server of this provider, in the
+        settings of the workspace or in an override, returns the settings that may be
+        used with that server, the most specific first. Those of the instance are never
+        among them, as its credentials would be sent to a server it didn't choose. An
+        override doesn't get the credentials of the workspace for the same reason.
+
+        :param workspace: The workspace for settings resolution.
+        :param settings_override: Optional provider settings override.
+        :return: The settings, or None if the server is the one of the instance or the
+            default one of the provider.
+        """
+
+        if self.url_setting is None:
+            return None
+
+        override = settings_override or {}
+        if self.url_setting in override:
+            return [override] if override[self.url_setting] else None
+
+        if isinstance(workspace, Workspace):
+            settings = (workspace.generative_ai_models_settings or {}).get(self.type)
+            if settings and settings.get(self.url_setting):
+                return [override, settings]
+
+        return None
+
+    def get_credential(
+        self,
+        workspace: Optional[Workspace],
+        key: str,
+        settings_override: Optional[dict[str, Any]] = None,
+        default: Optional[str] = None,
+    ) -> Optional[str]:
+        """
+        Jadawel fork: same as `get_workspace_setting`, but for a value that must only
+        be sent to a server chosen by whoever set it.
+
+        :param workspace: The workspace to get settings from.
+        :param key: The setting key to retrieve.
+        :param settings_override: Optional provider settings override.
+        :param default: The value of the environment of the instance.
+        :return: The value or None.
+        """
+
+        member_settings = self.get_member_settings_with_url(
+            workspace, settings_override
+        )
+        if member_settings is not None:
+            return next((s[key] for s in member_settings if s.get(key)), None)
+        return self.get_workspace_setting(workspace, key, settings_override) or default
 
     def get_api_key(
         self,

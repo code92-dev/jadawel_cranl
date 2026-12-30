@@ -1,5 +1,4 @@
 import time
-from collections import deque
 from functools import wraps
 from uuid import uuid4
 
@@ -215,8 +214,8 @@ def rate_limit(rate: RateLimit, key: str, raise_exception: bool = True):
     """
     A general purpose throttling function decorator.
 
-    Currently the implementation is not suitable for highly concurrent access
-    as multiple callers can overwrite cached timestamps.
+    A call is counted before it's compared with the limit, in one Redis transaction,
+    so callers at the same time can't get past the limit together.
 
     :param rate: The number of allowed calls over specified period.
     :param key: The key parametrizes the same function calls that should be
@@ -230,24 +229,30 @@ def rate_limit(rate: RateLimit, key: str, raise_exception: bool = True):
     def decorator(func):
         @wraps(func)
         def wrapper(*args, **kwargs):
-            cache_key = f"{func.__name__}:{key}"
-            timestamps = cache.get(cache_key, deque())
+            calls_key = cache.make_key(f"rate_limit:{func.__name__}:{key}")
+            call_id = str(uuid4())
             current_time = time.time()
+            redis_cli = _get_redis_cli()
 
-            # Remove timestamps outside the current window
-            while timestamps and timestamps[0] <= current_time - rate.period_in_seconds:
-                timestamps.popleft()
+            with redis_cli.pipeline(transaction=True) as pipeline:
+                # Remove the calls outside the current window
+                pipeline.zremrangebyscore(
+                    calls_key, "-inf", current_time - rate.period_in_seconds
+                )
+                pipeline.zadd(calls_key, {call_id: current_time})
+                pipeline.zcard(calls_key)
+                pipeline.expire(calls_key, rate.period_in_seconds)
+                number_of_calls = pipeline.execute()[2]
 
-            if len(timestamps) >= rate.number_of_calls:
+            if number_of_calls > rate.number_of_calls:
+                # A denied call doesn't count.
+                redis_cli.zrem(calls_key, call_id)
                 if raise_exception:
                     raise RateLimitExceededException(
                         f"Rate limit exceeded for {func.__name__}"
                     )
                 else:
                     return None
-
-            timestamps.append(current_time)
-            cache.set(cache_key, timestamps, timeout=rate.period_in_seconds)
 
             return func(*args, **kwargs)
 

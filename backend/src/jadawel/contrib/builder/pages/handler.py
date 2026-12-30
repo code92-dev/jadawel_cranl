@@ -46,6 +46,7 @@ from jadawel.contrib.builder.workflow_actions.handler import (
 from jadawel.core.cache import global_cache
 from jadawel.core.exceptions import IdDoesNotExist, PermissionException
 from jadawel.core.psycopg import is_unique_violation_error
+from jadawel.core.registries import ImportExportConfig
 from jadawel.core.storage import ExportZipFile
 from jadawel.core.user_sources.user_source_user import UserSourceUser
 from jadawel.core.utils import ChildProgressBuilder, MirrorDict, find_unused_name
@@ -537,6 +538,7 @@ class PageHandler:
         files_zip: Optional[ExportZipFile] = None,
         storage: Optional[Storage] = None,
         cache: Optional[Dict[str, any]] = None,
+        import_export_config: Optional[ImportExportConfig] = None,
     ) -> PageDict:
         """
         Serializes the given page.
@@ -544,6 +546,7 @@ class PageHandler:
         :param page: The instance to serialize.
         :param files_zip: A zip file to store files in necessary.
         :param storage: Storage to use.
+        :param import_export_config: Says whether to leave out the sensitive data.
         :return: The serialized version.
         """
 
@@ -558,7 +561,11 @@ class PageHandler:
         # Get serialized versions of all workflow actions of the current page
         serialized_workflow_actions = [
             BuilderWorkflowActionHandler().export_workflow_action(
-                wa, files_zip=files_zip, storage=storage, cache=cache
+                wa,
+                import_export_config=import_export_config,
+                files_zip=files_zip,
+                storage=storage,
+                cache=cache,
             )
             for wa in BuilderWorkflowActionHandler().get_workflow_actions(page=page)
         ]
@@ -566,7 +573,11 @@ class PageHandler:
         # Get serialized version of all data_sources for the current page
         serialized_data_sources = [
             DataSourceHandler().export_data_source(
-                ds, files_zip=files_zip, storage=storage, cache=cache
+                ds,
+                files_zip=files_zip,
+                storage=storage,
+                cache=cache,
+                import_export_config=import_export_config,
             )
             for ds in DataSourceHandler().get_data_sources(page=page)
         ]

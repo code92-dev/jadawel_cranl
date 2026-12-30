@@ -11,7 +11,7 @@ from jadawel.contrib.automation.nodes.exceptions import AutomationNodeNotReplace
 from jadawel.contrib.automation.nodes.models import AutomationNode
 from jadawel.contrib.automation.nodes.types import AutomationNodeDict, NodePositionType
 from jadawel.contrib.automation.workflows.models import AutomationWorkflow
-from jadawel.core.integrations.models import Integration
+from jadawel.core.integrations.handler import IntegrationHandler
 from jadawel.core.models import Workspace
 from jadawel.core.registry import (
     CustomFieldsRegistryMixin,
@@ -164,7 +164,7 @@ class AutomationNodeType(
     def export_serialized(self, instance, import_export_config=None, **kwargs):
         """
         `serialize_property` doesn't know the export configuration, so the sensitive
-        data of the service, like the webhook uid of a trigger, is left out here.
+        data of the service, like the webhook uid of a trigger, is removed here.
         """
 
         serialized = super().export_serialized(
@@ -173,8 +173,7 @@ class AutomationNodeType(
         if serialized.get("service") and getattr(
             import_export_config, "exclude_sensitive_data", False
         ):
-            for name in self.get_service_type().sensitive_fields:
-                serialized["service"][name] = None
+            self.get_service_type().remove_sensitive_data(serialized["service"])
         return serialized
 
     def serialize_property(
@@ -219,14 +218,10 @@ class AutomationNodeType(
         """
 
         if prop_name == "service" and value:
-            integration = None
             serialized_service = value
-            integration_id = serialized_service.get("integration_id", None)
-            if integration_id:
-                integration_id = id_mapping["integrations"].get(
-                    integration_id, integration_id
-                )
-                integration = Integration.objects.get(id=integration_id)
+            integration = IntegrationHandler().get_imported_integration(
+                serialized_service.get("integration_id", None), id_mapping
+            )
 
             return ServiceHandler().import_service(
                 integration,

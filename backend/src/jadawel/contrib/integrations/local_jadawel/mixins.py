@@ -137,9 +137,13 @@ class LocalJadawelTableServiceFilterableMixin:
 
         for f in value:
             formula = JadawelFormulaObject.to_formula(f["value"])
-            field_id = id_mapping.get("database_fields", {}).get(
-                f["field_id"], f["field_id"]
-            )
+            field_id = f["field_id"]
+            if "database_fields" in id_mapping:
+                field_id = id_mapping["database_fields"].get(field_id)
+                if field_id is None:
+                    # The field isn't part of the import, and a filter can't exist
+                    # without one.
+                    continue
 
             if (
                 f["value_is_formula"]
@@ -497,16 +501,16 @@ class LocalJadawelTableServiceSortableMixin:
         :return: the deserialized version for the sort.
         """
 
+        if "database_fields" not in id_mapping:
+            return list(value)
+
+        # A sort can't exist without a field, so it's left out if the field isn't part
+        # of the import.
+        field_mapping = id_mapping["database_fields"]
         return [
-            {
-                **f,
-                "field_id": (
-                    id_mapping["database_fields"][f["field_id"]]
-                    if "database_fields" in id_mapping
-                    else f["field_id"]
-                ),
-            }
+            {**f, "field_id": field_mapping[f["field_id"]]}
             for f in value
+            if field_mapping.get(f["field_id"]) is not None
         ]
 
     def create_instance_from_serialized(

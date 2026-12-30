@@ -1,5 +1,7 @@
 from jadawel.core.exceptions import InstanceTypeDoesNotExist
 
+from .http import UnsafeAIProviderAddress
+
 
 class GenerativeAITypeDoesNotExist(InstanceTypeDoesNotExist):
     """Raised when trying to get a generative AI type that does not exist."""
@@ -38,6 +40,12 @@ def get_user_friendly_error_message(exc: Exception) -> str:
             return str(msg)
     if isinstance(body, str) and body:
         return body
+
+    # The SDKs only say that the connection failed.
+    cause = exc
+    while cause := cause.__cause__:
+        if isinstance(cause, UnsafeAIProviderAddress):
+            return str(cause)
 
     # Fallback: use the full string representation.
     return str(exc)

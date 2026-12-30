@@ -324,7 +324,8 @@ def test_call_periodic_services_that_are_due(
         tzinfo=timezone.utc, second=0, microsecond=0
     )
 
-    def check_service_count(services, event_payload):
+    def check_service_count(services, event_payload, isolate_failures):
+        assert isolate_failures is True
         if should_be_called:
             assert len(services) == 1
             next_run_at = calculate_next_periodic_run(

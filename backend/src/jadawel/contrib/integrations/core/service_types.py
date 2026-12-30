@@ -1,7 +1,7 @@
 import json
 import socket
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import partial
 from smtplib import SMTPAuthenticationError, SMTPConnectError, SMTPNotSupportedError
 from typing import (
@@ -179,6 +179,7 @@ class CoreHTTPRequestServiceType(CoreServiceType):
         timeout: int
 
     simple_formula_fields = ["body_content", "url"]
+    sensitive_fields = ["headers", "query_params", "form_data", "body_content"]
 
     @property
     def serializer_field_names(self):
@@ -1555,7 +1556,11 @@ class CorePeriodicServiceType(TriggerServiceTypeMixin, CoreServiceType):
             # - The next run would technically be scheduled for 10:01:00, but that time
             #   is also in the past. So we keep advancing until we find a future time
             #  (10:06:00 in this case).
-            next_run = dispatched_service.next_run_at or now
+            # An imported service can hold any date, so it isn't followed one run at a
+            # time from further back than a day.
+            next_run = max(
+                dispatched_service.next_run_at or now, now - timedelta(days=1)
+            )
             while next_run <= now:
                 next_run = calculate_next_periodic_run(
                     interval=dispatched_service.interval,
@@ -1572,9 +1577,13 @@ class CorePeriodicServiceType(TriggerServiceTypeMixin, CoreServiceType):
             periodic_services_dispatched.append(dispatched_service)
             return self._get_dispatch_payload(dispatched_service)
 
+        # Every service that is due is called in the same transaction, so a workflow
+        # that fails to start is isolated rather than rolling back all the others
+        # with it.
         self.on_event(
             periodic_services_due,
             _get_service_payload,
+            isolate_failures=True,
         )
 
         if periodic_services_dispatched:
@@ -1638,6 +1647,7 @@ class CoreResponseServiceType(CoreServiceType):
         headers: List[Dict[str, str | JadawelFormulaObject]]
 
     simple_formula_fields = ["status_code", "body"]
+    sensitive_fields = ["headers"]
 
     @property
     def serializer_field_overrides(self):
@@ -1891,6 +1901,23 @@ class CoreResponseServiceType(CoreServiceType):
         return DispatchResult(data=data["data"])
 
 
+def _exclude_test_run_copies(queryset: QuerySet) -> QuerySet:
+    """
+    Leaves out the trigger services of a test run's copy of an automation workflow. A
+    copy shares the address of the live version and is newer, so it would otherwise
+    receive the real events of that address, which it never starts a run for.
+
+    :param queryset: The trigger services to filter.
+    :return: The trigger services, without those of test run copies.
+    """
+
+    from jadawel.contrib.automation.workflows.constants import WorkflowState
+
+    return queryset.exclude(
+        automation_workflow_node__workflow__state=WorkflowState.TEST_CLONE
+    )
+
+
 class CoreHTTPTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
     type = "http_trigger"
     model_class = CoreHTTPTriggerService
@@ -2005,7 +2032,9 @@ class CoreHTTPTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         # uid is the same between the two, a filter is necessary to fetch only
         # the latest published service.
         service = (
-            self.model_class.objects.filter(uid=webhook_uid, is_public=not simulate)
+            _exclude_test_run_copies(
+                self.model_class.objects.filter(uid=webhook_uid, is_public=not simulate)
+            )
             .order_by("-id")
             .first()
         )
@@ -2145,6 +2174,7 @@ class CoreInboundEmailTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
     # client-chosen token could collide with another workspace's address. It
     # can only be regenerated via the `regenerate_token` flag.
     allowed_fields = ["token", "is_public"]
+    sensitive_fields = ["token"]
     serializer_field_names = [
         "token",
         "email_address",
@@ -2233,7 +2263,9 @@ class CoreInboundEmailTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         # kept (e.g. see `AutomationWorkflowHandler::publish()`). Since the
         # token is the same between the two, only the latest one is used.
         service = (
-            self.model_class.objects.filter(token=token, is_public=not simulate)
+            _exclude_test_run_copies(
+                self.model_class.objects.filter(token=token, is_public=not simulate)
+            )
             .order_by("-id")
             .first()
         )

@@ -100,7 +100,8 @@ def test_dashboard_export_serialized_with_widgets(data_fixture):
         "widget_grid_columns": 12,
         "integrations": [
             {
-                "authorized_user": user.email,
+                # Sensitive, so it's left out. The importing user takes its place.
+                "authorized_user": None,
                 "id": integration.id,
                 "name": "",
                 "order": "1.00000000000000000000",
