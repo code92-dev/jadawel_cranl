@@ -75,4 +75,47 @@ describe('store state on the server', () => {
     expect(signals).toHaveLength(2)
     expect(signals.map((signal) => signal.aborted)).toEqual([false, false])
   })
+
+  test('the rows of a grouped grid are never those of another visitor', async () => {
+    const { actions } =
+      await import('@jadawel/modules/database/store/view/grid')
+    const visit = (secret) => {
+      const get = vi.fn(async () => ({
+        data: { results: [], count: 1, secret },
+      }))
+      const store = {
+        $client: { get },
+        $config: { public: {} },
+        $registry: {},
+      }
+      const context = {
+        commit: () => {},
+        rootGetters: { 'page/view/public/getIsPublic': false },
+        state: { groupBy: {}, activeGroupBys: [] },
+        getters: {
+          getActiveGroupBys: [],
+          getBufferRequestSize: 40,
+          getCount: 1,
+          getServerSearchTerm: '',
+          getAdhocGrouping: false,
+          getAdhocSorting: false,
+          getAdhocFiltering: false,
+          isGroupByMode: true,
+        },
+      }
+      const rows = actions.fetchGroupByRowsForSections.call(store, context, {
+        gridId: 1,
+        view: { filters: [], sortings: [], group_bys: [] },
+        fields: [],
+        sections: [{ absoluteRowOffset: 0, startPosition: 0, endPosition: 1 }],
+        layout: { items: [] },
+      })
+      return { get, rows }
+    }
+
+    const [admin, guest] = [visit('admin'), visit('guest')]
+
+    expect((await admin.rows).secret).toBe('admin')
+    expect((await guest.rows).secret).toBe('guest')
+  })
 })

@@ -220,3 +220,52 @@ def test_signed_in_visitor_without_the_detail_gets_no_rows(app):
     data_source = app.data_source((app.email, "equal", "get('user.email')"))
 
     assert app.titles_signed_in(data_source, email="") == []
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("filter_type", ["not_equal", "contains_not"])
+def test_text_around_a_data_source_about_the_visitor(app, filter_type):
+    mine = app.data_source((app.email, "equal", "get('user.email')"), kind="get_row")
+    value = f"get('data_source.{mine.id}.{app.title.db_column}')"
+    others = app.data_source((app.title, filter_type, f"concat({value}, '-x')"))
+
+    assert app.titles(others) in ([], "ERROR_SERVICE_IMPROPERLY_CONFIGURED")
+
+
+@pytest.mark.django_db
+def test_data_source_with_its_own_value_for_signed_out_visitors(app):
+    mine = app.data_source(
+        (
+            app.email,
+            "equal",
+            "if(get('user.is_authenticated'), get('user.email'), 'public')",
+        )
+    )
+    value = f"get('data_source.{mine.id}.0.{app.title.db_column}')"
+    same = app.data_source((app.title, "equal", f"concat({value}, '')"))
+
+    assert app.titles(same) == ["three"]
+
+
+def test_text_around_an_empty_list_is_nothing_for_a_signed_out_visitor(monkeypatch):
+    """However the first data source resolves, its rows are those of the visitor."""
+
+    service = SimpleNamespace(
+        get_type=lambda: SimpleNamespace(
+            formula_generator=lambda service: iter(["get('user.email')"])
+        )
+    )
+    monkeypatch.setattr(
+        DataSourceHandler,
+        "get_data_source_with_cache",
+        lambda self, page, data_source_id: SimpleNamespace(
+            service_id=1, service=SimpleNamespace(specific=service)
+        ),
+    )
+    request = HttpRequest()
+    request.user_source_user = AnonymousUser()
+    context = SimpleNamespace(request=request, page=object())
+
+    formula = "concat(get('data_source.5.0.field_1'), '-x')"
+    assert matches_nothing_for_visitor(formula, "-x", context)
+    assert not matches_nothing_for_visitor("concat('a', '-x')", "a-x", context)

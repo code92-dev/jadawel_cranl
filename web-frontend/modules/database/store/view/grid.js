@@ -1789,15 +1789,26 @@ let lastQueryController = null
 let lastGroupByScrollRequest = null
 let lastGroupByScrollRequestKey = null
 let lastGroupByScrollQueryController = null
-const activeGroupByRowsRequests = new Map()
-
-// We want to cancel previous aggregation request before creating a new one.
-const lastAggregationRequest = { request: null, controller: null }
 // Keyed by view id so concurrent grid views (e.g. main and public) don't share
 // one timer and cancel each other's pending aggregation refetch.
 const fireAggregationPerView = {}
 
-const lastGroupByAggregationRequest = { controller: null }
+// The requests that are shared or cancelled, per store. On the server every visitor has
+// their own store: one visitor must never receive the rows that were fetched with the
+// session of another, and must not cancel their requests either.
+const requestsPerStore = new WeakMap()
+
+function getRequestsOfStore(store) {
+  if (!requestsPerStore.has(store)) {
+    requestsPerStore.set(store, {
+      activeGroupByRowsRequests: new Map(),
+      // We want to cancel previous aggregation request before creating a new one.
+      lastAggregationRequest: { request: null, controller: null },
+      lastGroupByAggregationRequest: { controller: null },
+    })
+  }
+  return requestsPerStore.get(store)
+}
 
 function supersedeRequest(pending) {
   pending.controller?.abort()
@@ -1841,6 +1852,7 @@ export const actions = {
       return
     }
     const gridId = getters.getLastGridId
+    const { lastGroupByAggregationRequest } = getRequestsOfStore(this)
     const controller = supersedeRequest(lastGroupByAggregationRequest)
     // A targeted fieldId spins those columns even on an otherwise-silent row-edit
     // refresh; a loud refresh with no target spins every column.
@@ -2064,6 +2076,7 @@ export const actions = {
         signal,
       })
 
+    const { activeGroupByRowsRequests } = getRequestsOfStore(this)
     let rowRequest = activeGroupByRowsRequests.get(requestKey)
     if (!rowRequest) {
       rowRequest = fetchRows().finally(() => {
@@ -3521,6 +3534,7 @@ export const actions = {
       return
     }
 
+    const { lastAggregationRequest } = getRequestsOfStore(this)
     try {
       if (lastAggregationRequest.request !== null) {
         lastAggregationRequest.controller.abort()
