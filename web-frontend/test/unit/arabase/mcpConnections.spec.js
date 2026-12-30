@@ -86,6 +86,22 @@ describe('Connected assistants', () => {
     expect(get(wrapper, 'mcp-signed-out-10').exists()).toBe(true)
   })
 
+  test('offers a viewer only the tools that read', async () => {
+    const wrapper = await mount([
+      {
+        ...connection,
+        read_only: true,
+        allowed_tools: ['list_tables', 'update_rows'],
+      },
+    ])
+    await get(wrapper, 'mcp-edit-tools-9').trigger('click')
+    const picker = wrapper.findComponent(McpToolPicker)
+    expect(picker.props('tools').map((tool) => tool.name)).toEqual([
+      'list_tables',
+    ])
+    expect(picker.props('modelValue')).toEqual(['list_tables'])
+  })
+
   test('disconnects only after a confirmation', async () => {
     const wrapper = await mount([connection])
     testApp.mock.onDelete(`${LIST}9/`).reply(204)

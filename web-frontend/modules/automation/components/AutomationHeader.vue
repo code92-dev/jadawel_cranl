@@ -1,16 +1,9 @@
 <template>
   <header class="layout__col-2-1 header header--space-between">
-    <ul
-      v-if="
-        $hasPermission(
-          'application.update',
-          automation,
-          automation.workspace.id
-        )
-      "
-      class="header__filter"
-    >
-      <li class="header__filter-item">
+    <!-- Jadawel fork: a viewer still gets the history and the state of the
+    workflow. -->
+    <ul v-if="canUpdate || isReadOnly" class="header__filter">
+      <li v-if="canUpdate" class="header__filter-item">
         <a
           data-item-type="settings"
           class="header__filter-link"
@@ -50,16 +43,7 @@
       </li>
     </ul>
 
-    <div
-      v-if="
-        $hasPermission(
-          'application.update',
-          automation,
-          automation.workspace.id
-        )
-      "
-      class="header__right"
-    >
+    <div v-if="canUpdate || isReadOnly" class="header__right">
       <span class="header__switch-container">
         <template v-if="!publishedOn">
           <Badge color="cyan" rounded size="small">{{
@@ -77,7 +61,9 @@
             $t('automationHeader.switchLabelLive')
           }}</Badge>
         </template>
+        <ReadOnlyBadge v-if="isReadOnly" />
         <SwitchInput
+          v-else
           small
           data-highlight="automation-workflow-state"
           :value="statusSwitch"
@@ -86,7 +72,10 @@
         ></SwitchInput>
       </span>
 
-      <div class="header__buttons header__buttons--with-separator">
+      <div
+        v-if="canUpdate"
+        class="header__buttons header__buttons--with-separator"
+      >
         <ClientOnly>
           <div v-if="publishedOn" class="automation-header__last-published">
             {{ $t('automationHeader.lastPublished') }}: {{ publishedOn }}
@@ -133,10 +122,12 @@ import { WORKFLOW_STATES } from '@jadawel/modules/automation/components/enums'
 
 import NodeGraphHandler from '@jadawel/modules/automation/utils/nodeGraphHandler'
 import WorkflowSettingsModal from '@jadawel/modules/automation/components/settings/WorkflowSettingsModal'
+import ReadOnlyBadge from '@jadawel/modules/arabase/components/ReadOnlyBadge'
+import { isViewer } from '@jadawel/modules/arabase/viewerRole'
 
 export default defineComponent({
   name: 'AutomationHeader',
-  components: { WorkflowSettingsModal },
+  components: { ReadOnlyBadge, WorkflowSettingsModal },
   props: {
     automation: {
       type: Object,
@@ -149,6 +140,18 @@ export default defineComponent({
     const app = useNuxtApp()
     const isDev = inject('isDev')
     const workflow = inject('workflow')
+
+    const canUpdate = computed(() =>
+      app.$hasPermission(
+        'application.update',
+        props.automation,
+        props.automation.workspace.id
+      )
+    )
+
+    const isReadOnly = computed(() =>
+      isViewer(store.getters['workspace/get'](props.automation.workspace.id))
+    )
 
     const debug = ref(false)
     const isPublishing = ref(false)
@@ -279,6 +282,8 @@ export default defineComponent({
 
     return {
       isDev,
+      canUpdate,
+      isReadOnly,
       debug,
       workflow,
       statusSwitch,

@@ -54,6 +54,7 @@ import { useVuelidate } from '@vuelidate/core'
 import { mapState } from 'vuex'
 import { required, helpers } from '@vuelidate/validators'
 
+import { isViewer } from '@jadawel/modules/arabase/viewerRole'
 import form from '@jadawel/modules/core/mixins/form'
 
 export default {
@@ -72,7 +73,9 @@ export default {
   },
   computed: {
     ...mapState({
-      workspaces: (state) => state.workspace.items,
+      // Jadawel fork: a viewer can't create a token.
+      workspaces: (state) =>
+        state.workspace.items.filter((workspace) => !isViewer(workspace)),
     }),
   },
   mounted() {

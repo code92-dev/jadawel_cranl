@@ -32,6 +32,7 @@
                 id: dataSource.id,
                 update: orderDS(true),
                 handle: '[data-sortable-handle]',
+                enabled: canOrderDataSources,
               }"
               :data-source="dataSource"
               shared
@@ -59,6 +60,7 @@
                 id: dataSource.id,
                 update: orderDS(false),
                 handle: '[data-sortable-handle]',
+                enabled: canOrderDataSources,
               }"
               :data-source="dataSource"
               @delete="deleteDataSource($event)"
@@ -147,6 +149,13 @@ export default {
     }
   },
   computed: {
+    canOrderDataSources() {
+      return this.$hasPermission(
+        'builder.page.order_data_sources',
+        this.page,
+        this.workspace.id
+      )
+    },
     integrations() {
       return this.$store.getters['integration/getIntegrations'](this.builder)
     },

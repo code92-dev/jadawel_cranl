@@ -1,5 +1,11 @@
 import KanbanService from '@jadawel/modules/arabase/kanban/service'
 import { stackIdOfRow } from '@jadawel/modules/arabase/kanban/viewType'
+import {
+  getFilters,
+  getOrderBy,
+  isAdhocFiltering,
+  isAdhocSorting,
+} from '@jadawel/modules/database/utils/view'
 
 /**
  * The kanban board's state: the stacks (one per select option of the view's
@@ -14,6 +20,25 @@ import { stackIdOfRow } from '@jadawel/modules/arabase/kanban/viewType'
  */
 
 const PAGE_SIZE = 40
+
+/**
+ * The filters and sorts on somebody's own screen, who may not change the view's.
+ * Whoever may has them saved, and the server applies those by itself.
+ */
+function adhocParams(app, rootGetters, view) {
+  const workspace = rootGetters['workspace/getSelected']
+  const params = {}
+  if (isAdhocFiltering(app, workspace, view, false)) {
+    const { filters } = getFilters(view, true)
+    if (filters) {
+      params.filters = filters[0]
+    }
+  }
+  if (isAdhocSorting(app, workspace, view, false)) {
+    params.order_by = getOrderBy(view, true)
+  }
+  return params
+}
 
 export const state = () => ({
   loading: false,
@@ -138,12 +163,13 @@ export const actions = {
    * Fetches the board (stacks with counts) and the first page of every
    * stack, in parallel.
    */
-  async fetch({ commit, dispatch }, { view, search = '' }) {
+  async fetch({ commit, dispatch, rootGetters }, { view, search = '' }) {
     commit('SET_LOADING', true)
     try {
       const { data } = await KanbanService(this.$client).fetchBoard({
         viewId: view.id,
         search,
+        adhoc: adhocParams(this.app, rootGetters, view),
       })
       commit('SET_FIELD_OPTIONS', data.field_options)
       commit('SET_STACKS', data.stacks)
@@ -157,7 +183,7 @@ export const actions = {
     }
   },
   async fetchStack(
-    { commit, getters },
+    { commit, getters, rootGetters },
     { view, stackId, search = '', append = false }
   ) {
     const stackIdKey = stackId === null ? 'null' : stackId
@@ -172,6 +198,7 @@ export const actions = {
         offset: append ? current.nextOffset : 0,
         limit: PAGE_SIZE,
         search,
+        adhoc: adhocParams(this.app, rootGetters, view),
       })
       commit('SET_STACK_ROWS', {
         stackId,

@@ -171,6 +171,13 @@ const { data, error } = await useAsyncData(
         if (e.response.status === 404) {
           throw createError({ statusCode: 404, message: 'Invalid edit token.' })
         }
+        // Jadawel fork: a viewer of the workspace is refused while signed in.
+        if (e.response.status === 401) {
+          throw createError({
+            statusCode: 403,
+            message: nuxtApp.$i18n.t('formEditLink.notAllowed'),
+          })
+        }
         throw e
       }
     }

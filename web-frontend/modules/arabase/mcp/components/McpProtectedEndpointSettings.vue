@@ -76,6 +76,7 @@
           <McpRecentChanges
             v-if="changesEndpointId === endpoint.id"
             :endpoint-id="endpoint.id"
+            :read-only="isReadOnly(endpoint)"
           />
           <McpProtectionPolicyEditor
             v-if="editingEndpointId === endpoint.id"
@@ -111,6 +112,7 @@ import McpConnections from '@jadawel/modules/arabase/mcp/components/McpConnectio
 import McpProtectionFlow from '@jadawel/modules/arabase/mcp/components/McpProtectionFlow'
 import McpProtectionPolicyEditor from '@jadawel/modules/arabase/mcp/components/McpProtectionPolicyEditor'
 import McpRecentChanges from '@jadawel/modules/arabase/mcp/components/McpRecentChanges'
+import { isViewer } from '@jadawel/modules/arabase/viewerRole'
 import ProtectionPolicyService from '@jadawel/modules/arabase/mcp/services/protectionPolicy'
 
 export default {
@@ -160,6 +162,11 @@ export default {
     }
   },
   methods: {
+    isReadOnly(endpoint) {
+      return isViewer(
+        this.$store.getters['workspace/get'](endpoint.workspace_id)
+      )
+    },
     protectedFieldCount(endpoint) {
       return (
         endpoint.protection_summary?.protected_field_count ??

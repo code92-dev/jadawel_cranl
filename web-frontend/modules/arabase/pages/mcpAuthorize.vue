@@ -73,7 +73,7 @@
           <McpToolPicker
             v-model="selectedTools"
             class="mcp-authorize__section"
-            :tools="consent.tools"
+            :tools="tools"
           />
 
           <section class="mcp-authorize__section" data-test="mcp-protection">
@@ -207,6 +207,7 @@ import ConnectionsService from '@jadawel/modules/arabase/mcp/services/connection
 import {
   allowedToolNames,
   readOnlyToolNames,
+  toolsToGive,
 } from '@jadawel/modules/arabase/mcp/tools'
 import ApplicationService from '@jadawel/modules/core/services/application'
 import { notifyIf } from '@jadawel/modules/core/utils/error'
@@ -323,6 +324,9 @@ const legacy = computed(() => consent.value?.legacy_endpoint || null)
 const workspace = computed(() =>
   consent.value?.workspaces.find((item) => item.id === workspaceId.value)
 )
+const tools = computed(() =>
+  toolsToGive(consent.value?.tools || [], workspace.value?.read_only)
+)
 const connection = computed(() => workspace.value?.connection || null)
 const username = computed(() => store.getters['auth/getUsername'])
 
@@ -349,7 +353,10 @@ const canAllow = computed(
  */
 function startWith(data, chosen) {
   selectedTools.value = chosen?.connection
-    ? allowedToolNames(data.tools, chosen.connection.allowed_tools)
+    ? allowedToolNames(
+        toolsToGive(data.tools, chosen.read_only),
+        chosen.connection.allowed_tools
+      )
     : readOnlyToolNames(data.tools)
   choosingFields.value = false
   databases.value = []

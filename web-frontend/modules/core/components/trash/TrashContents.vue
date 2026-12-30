@@ -9,7 +9,11 @@
       </div>
       <div class="trash__title-right">
         <Button
-          v-show="totalServerSideTrashContentsCount > 0 && !parentIsTrashed"
+          v-show="
+            totalServerSideTrashContentsCount > 0 &&
+            !parentIsTrashed &&
+            !isReadOnly
+          "
           type="danger"
           :loading="loadingContents"
           :disabled="loadingContents"
@@ -41,7 +45,9 @@
             v-for="item in trashContents"
             :key="'trash-item-' + item.id"
             :trash-entry="item"
-            :disabled="loadingContents || shouldTrashEntryBeDisabled(item)"
+            :disabled="
+              loadingContents || isReadOnly || shouldTrashEntryBeDisabled(item)
+            "
             @restore="$emit('restore', $event)"
           ></TrashEntry>
         </template>
@@ -70,6 +76,7 @@
  * contents.
  */
 
+import { isViewer } from '@jadawel/modules/arabase/viewerRole'
 import moment from '@jadawel/modules/core/moment'
 import TrashEntry from '@jadawel/modules/core/components/trash/TrashEntry'
 import InfiniteScroll from '@jadawel/modules/core/components/helpers/InfiniteScroll'
@@ -108,6 +115,15 @@ export default {
   },
   emits: ['empty', 'load-next-page', 'restore'],
   computed: {
+    /**
+     * Jadawel fork: a viewer sees what was thrown away, but restores and empties
+     * nothing. The workspaces of the trash carry no role, so it is looked up.
+     */
+    isReadOnly() {
+      return isViewer(
+        this.$store.getters['workspace/get'](this.selectedTrashWorkspace.id)
+      )
+    },
     parentIsTrashed() {
       return (
         this.selectedTrashApplication !== null &&

@@ -146,6 +146,19 @@ describe('MCP consent page', () => {
     )
   })
 
+  test('a viewer can only let an app read', async () => {
+    const { wrapper } = await open({
+      ...consent,
+      workspaces: [{ ...consent.workspaces[1], read_only: true }],
+    })
+    const picker = wrapper.findComponent({ name: 'McpToolPicker' })
+    expect(picker.props('tools').map(({ name }) => name)).toEqual([
+      'list_tables',
+    ])
+    // What the connection had from before is no longer offered or sent.
+    expect(picker.props('modelValue')).toEqual([])
+  })
+
   test('protecting a field replaces the confirmation', async () => {
     const { wrapper } = await open(onlyNew)
     testApp.mock.onGet('/applications/workspace/1/').reply(200, [

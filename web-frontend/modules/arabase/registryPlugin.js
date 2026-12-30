@@ -17,6 +17,7 @@ import { ViewerRoleType } from '@jadawel/modules/arabase/roleTypes'
 import {
   GuestRoleTranslationsPermissionManagerType,
   TableGrantsPermissionManagerType,
+  ViewerRolePermissionManagerType,
   ViewerRoleTranslationsPermissionManagerType,
 } from '@jadawel/modules/arabase/permissions'
 import { TableAccessWorkspaceSettingsPageType } from '@jadawel/modules/arabase/workspaceSettingsPageTypes'
@@ -140,6 +141,10 @@ export default defineNuxtPlugin({
     $registry.register(
       'permissionManager',
       new ViewerRoleTranslationsPermissionManagerType(context)
+    )
+    $registry.register(
+      'permissionManager',
+      new ViewerRolePermissionManagerType(context)
     )
 
     // Table-scoped guest access (docs/TABLE_LEVEL_ACCESS_PLAN.md): the tab that

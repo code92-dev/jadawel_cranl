@@ -12,8 +12,7 @@ import { Registerable } from '@jadawel/modules/core/registry'
  *
  * The role is enforced server-side by the additive `viewer_role` permission
  * manager (see `backend/src/arabase/permissions/viewer_role.py`): a viewer
- * sees everything a member sees — including row colors — but view
- * configuration (colors, filters, sorts, groupings) is read-only.
+ * sees everything a member sees and changes nothing.
  */
 
 class ForkRoleType extends Registerable {

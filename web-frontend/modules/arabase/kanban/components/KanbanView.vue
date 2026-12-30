@@ -2,9 +2,13 @@
   <div class="kanban-view">
     <div v-if="!groupingField" class="kanban-view__empty">
       <p class="kanban-view__empty-title">
-        {{ $t('kanbanView.chooseGroupingField') }}
+        {{
+          canUpdateView
+            ? $t('kanbanView.chooseGroupingField')
+            : $t('kanbanView.noGroupingField')
+        }}
       </p>
-      <Dropdown ref="groupingDropdown" :value="null">
+      <Dropdown v-if="canUpdateView" ref="groupingDropdown" :value="null">
         <DropdownItem
           v-for="singleSelectField in singleSelectFields"
           :key="singleSelectField.id"
@@ -13,7 +17,10 @@
           @click="selectGroupingField(singleSelectField)"
         ></DropdownItem>
       </Dropdown>
-      <p v-if="singleSelectFields.length === 0" class="kanban-view__empty-hint">
+      <p
+        v-if="canUpdateView && singleSelectFields.length === 0"
+        class="kanban-view__empty-hint"
+      >
         {{ $t('kanbanView.noSingleSelectField') }}
       </p>
     </div>
@@ -162,6 +169,16 @@ export default {
       return this.fields
         .filter(filterVisibleFieldsFunction(fieldOptions))
         .sort(sortFieldsByOrderAndIdFunction(fieldOptions))
+    },
+    canUpdateView() {
+      return (
+        !this.readOnly &&
+        this.$hasPermission(
+          'database.table.view.update',
+          this.view,
+          this.database.workspace.id
+        )
+      )
     },
     canMoveRows() {
       return (

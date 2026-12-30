@@ -1879,6 +1879,24 @@ export default {
       await this.pasteData(textData, jsonData)
     },
     /**
+     * Jadawel fork: also asked before the selected cells are cleared.
+     */
+    canUpdateRows() {
+      return (
+        !this.readOnly &&
+        (this.$hasPermission(
+          'database.table.update_row',
+          this.table,
+          this.database.workspace.id
+        ) ||
+          this.$hasPermission(
+            'database.table.view.update_row',
+            this.view,
+            this.database.workspace.id
+          ))
+      )
+    },
+    /**
      * Called when data must be pasted into the grid view. It basically forwards the
      * request to a store action which handles the actual updating of rows. It also
      * shows a loading animation while busy, so the user knows something is while the
@@ -1891,17 +1909,7 @@ export default {
       if (
         textData.length === 0 ||
         textData[0].length === 0 ||
-        this.readOnly ||
-        (!this.$hasPermission(
-          'database.table.update_row',
-          this.table,
-          this.database.workspace.id
-        ) &&
-          !this.$hasPermission(
-            'database.table.view.update_row',
-            this.view,
-            this.database.workspace.id
-          ))
+        !this.canUpdateRows()
       ) {
         return
       }
@@ -1971,6 +1979,10 @@ export default {
      * Clears the values of all selected cells by updating them to their null values.
      */
     async clearValuesFromMultipleCellSelection() {
+      if (!this.canUpdateRows()) {
+        return
+      }
+
       try {
         this.$store.dispatch('toast/setClearing', true)
 

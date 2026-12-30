@@ -131,6 +131,16 @@ const handleNodeChange = async ({
   node: nodeChanges,
   service: serviceChanges,
 }) => {
+  if (
+    !app.$hasPermission(
+      'automation.node.update',
+      node.value,
+      workspace.value.id
+    )
+  ) {
+    return
+  }
+
   let updatedNode = {}
   let anyChanges = false
 

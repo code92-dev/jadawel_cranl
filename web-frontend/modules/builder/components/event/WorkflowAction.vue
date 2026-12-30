@@ -47,7 +47,7 @@ export default {
   name: 'WorkflowAction',
   components: { SidebarExpandable },
   mixins: [applicationContext],
-  inject: ['builder', 'elementPage', 'mode'],
+  inject: ['workspace', 'builder', 'elementPage', 'mode'],
   props: {
     availableWorkflowActionTypes: {
       type: Array,
@@ -91,6 +91,16 @@ export default {
       actionUpdateWorkflowAction: 'builderWorkflowAction/updateDebounced',
     }),
     async updateWorkflowAction(values) {
+      if (
+        !this.$hasPermission(
+          'builder.page.workflow_action.update',
+          this.workflowAction,
+          this.workspace.id
+        )
+      ) {
+        return
+      }
+
       if (this.$refs.actionForm && !this.$refs.actionForm.isFormValid()) {
         return
       }

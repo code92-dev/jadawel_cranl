@@ -35,6 +35,7 @@
 </template>
 
 <script>
+import { isViewer } from '@jadawel/modules/arabase/viewerRole'
 import { notifyIf } from '@jadawel/modules/core/utils/error'
 import TemplateService from '@jadawel/modules/core/services/template'
 
@@ -70,8 +71,11 @@ export default {
     // because the granular permissions are only fetched for the selected workspace,
     // and fetching them for all workspaces is too expensive. The backend rejects the
     // install if the user doesn't have permission.
+    // Jadawel fork: the role is known though, and a viewer can't install anything.
     workspaces() {
-      return this.$store.getters['workspace/getAll']
+      return this.$store.getters['workspace/getAll'].filter(
+        (workspace) => !isViewer(workspace)
+      )
     },
     targetWorkspaceId() {
       return this.workspace !== null
