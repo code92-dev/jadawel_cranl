@@ -51,8 +51,12 @@ nothing that runs. The differences that shape everything below:
 - **Build type and branch are set only at creation.** The Settings tab exposes
   domain, port and delete; there is no update-application endpoint in the API.
   Changing either means creating a new app and deleting the old one.
-- **4 GB RAM per app on Pro.** The Nuxt production build peaks above that, so
-  building this repo on CranL fails regardless of configuration.
+- **The app runs with 2 GB of memory** (measured on 2026-12-30; earlier notes said
+  4 GB). The Nuxt production build needs far more, so building this repo on CranL
+  fails regardless of configuration. Without a limit on Node the app itself runs out
+  too: with 20 simultaneous visitors on a local copy, 2.3.28 left 38 of 136 requests
+  unanswered and 2.3.29 had processes killed. With `NODE_OPTIONS` below, 2.3.29
+  answered all 538 and peaked at 1.8 GB.
 - **CranL terminates TLS and routes to the container itself.** No Traefik
   labels, no external proxy network, no certresolver — all of which the Coolify
   compose file exists to configure.
@@ -145,9 +149,10 @@ for the full working set and why each is needed.
 | `PORT` | **Do not add in CranL** | CranL injects and reserves `PORT=80`, and its dashboard now filters attempts to persist a replacement. The root deployment `Dockerfile` scopes `PORT=3000` to the Supervisor web-frontend program instead, leaving Caddy on `:80`. `NITRO_PORT` does not override CranL's injected value. |
 | `POSTHOG_PROJECT_API_KEY`, `POSTHOG_HOST` | **Do not add in CranL** | PostHog is disabled for this deployment. The root `Dockerfile` forces both the legacy and Nuxt runtime names empty because CranL can retain deleted values in an existing container. |
 | `DISABLE_VOLUME_CHECK` | `yes` | Boot otherwise stops at the unmounted-data-folder warning. Safe: Postgres and Redis are external. |
-| `JADAWEL_RUN_MINIMAL` | `yes` | Folds the export worker into the main worker on a 4 GB plan. |
+| `JADAWEL_RUN_MINIMAL` | `yes` | Folds the export worker into the main worker, to save memory. |
 | `JADAWEL_AMOUNT_OF_WORKERS` | `1` | Required for the above to take effect. |
 | `NITRO_CLUSTER_WORKERS` | `2` | Uses both bounded SSR workers validated by the production load gate. The root Dockerfile also sets this value; keep it explicit if the app is recreated from another deployment file. |
+| `NODE_OPTIONS` | `--max-old-space-size=512` | Keeps each page server within the 2 GB of the app. The root Dockerfile also sets it from the release after 2.3.29. |
 | `SYNC_TEMPLATES_ON_STARTUP` | `false` | Drops a step that can take 30 minutes from every boot. |
 | `JADAWEL_TRIGGER_SYNC_TEMPLATES_AFTER_MIGRATION` | `false` | The fork reconciles its six authoritative local templates synchronously after migrations. Leave core's broad 150+ template sync disabled; `ArabaseConfig` also enforces this setting in-process. |
 | `SECRET_KEY` | *generated* | Must be set explicitly. `jadawel.sh` otherwise generates one into `/jadawel/data/.secret`, which is ephemeral here — so every redeploy would invalidate all sessions. |

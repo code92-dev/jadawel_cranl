@@ -500,10 +500,15 @@ RUN grep -Fqx 'command=/jadawel/supervisor/wrapper.sh YELLOW WEBFRONTEND node --
     && sed -i '/^command=\/jadawel\/supervisor\/wrapper.sh YELLOW WEBFRONTEND node --import \.\/env-remap\.mjs \.output\/server\/index\.mjs$/a environment=PORT="3000"' /jadawel/supervisor/supervisor.conf
 
 # The portable image defaults to one Nitro worker so it remains safe under its
-# documented 768 MB frontend cap. CranL has a 4 GB whole-app allocation, and
-# the two-worker production benchmark removes single-process SSR queueing while
-# keeping aggregate frontend RSS bounded at roughly 1.3 GB.
+# documented 768 MB frontend cap. The two-worker production benchmark removes
+# single-process SSR queueing.
 ENV NITRO_CLUSTER_WORKERS=2
+
+# The base image lets every Node process grow to 4 GB, but CranL runs the whole
+# app in 2 GB. Under 20 simultaneous visitors the kernel then killed processes and
+# requests hung; with this limit every request was answered, twice as fast.
+# See docs/DEPLOY_CRANL.md.
+ENV NODE_OPTIONS=--max-old-space-size=512
 
 # Inherited from the base image and repeated here only so the deployment target
 # is readable without chasing the base: ENTRYPOINT ["/jadawel.sh"], CMD ["start"].
