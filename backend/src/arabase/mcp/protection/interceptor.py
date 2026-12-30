@@ -24,6 +24,7 @@ from arabase.mcp.protection.vault import (
     get_mask_token_vault,
 )
 from jadawel.contrib.database.api.rows.serializers import serialize_rows_for_response
+from jadawel.contrib.database.api.views.utils import get_additional_hidden_field_ids
 from jadawel.contrib.database.fields.models import Field
 from jadawel.contrib.database.mcp import services
 from jadawel.core.mcp.errors import SafeMCPToolError
@@ -190,10 +191,12 @@ def _prepare_update_for_protected_cells(endpoint, args, policy):
 
     table = services.get_table(endpoint.user, endpoint.workspace, args.table_id)
     model = table.get_model()
+    # The row service refuses the fields that are hidden from the user.
+    hidden_field_ids = get_additional_hidden_field_ids(endpoint.user, table)
     fields = {
         field.field_name: field
         for field in policy.protected_fields
-        if field.table_id == args.table_id
+        if field.table_id == args.table_id and field.field_id not in hidden_field_ids
     }
     row_ids = [row.id for row in args.rows]
     if len(set(row_ids)) != len(row_ids):

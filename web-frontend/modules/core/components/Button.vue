@@ -28,10 +28,7 @@
 
 <script>
 import { hasRealNodes } from '@jadawel/modules/core/utils/dom.js'
-import { getUrlScheme } from '@jadawel/modules/core/utils/url'
-
-// The href can come from a cell or a formula, so it must not be able to run a script.
-const UNSAFE_HREF_SCHEMES = ['javascript:', 'vbscript:', 'data:']
+import { hasDangerousUrlScheme } from '@jadawel/modules/core/utils/url'
 
 export default {
   name: 'Button',
@@ -201,9 +198,8 @@ export default {
     customBind() {
       const attr = {}
       if (this.tag === 'a') {
-        attr.href = UNSAFE_HREF_SCHEMES.includes(getUrlScheme(this.href))
-          ? null
-          : this.href
+        // It can come from a cell or a formula, so it must not be able to run a script.
+        attr.href = hasDangerousUrlScheme(this.href) ? null : this.href
         attr.target = this.target
         attr.rel = this.rel
         attr.download = this.download

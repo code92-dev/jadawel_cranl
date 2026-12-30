@@ -14,6 +14,7 @@ from arabase.mcp.protection.vault import (
     MaskTokenVaultUnavailable,
     get_mask_token_vault,
 )
+from jadawel.contrib.database.api.views.utils import get_additional_hidden_field_ids
 from jadawel.contrib.database.table.models import Table
 from jadawel.core.mcp.errors import SafeMCPToolError
 from jadawel.core.mcp.models import MCPEndpoint
@@ -40,6 +41,16 @@ def mask_table_rows(
     rows = output["results"] if isinstance(output, dict) else output
     if not isinstance(rows, list):
         raise protection_unavailable()
+    # The row tools leave out what is hidden from the user, so that isn't missing.
+    hidden_field_ids = get_additional_hidden_field_ids(endpoint.user, table)
+    fields = [
+        field
+        for field in fields
+        if field.field_id not in hidden_field_ids
+        or any(field.field_name in row for row in rows)
+    ]
+    if not fields:
+        return result
     if len(rows) > limits.MAX_ROWS_PER_CALL:
         raise protection_unavailable()
 

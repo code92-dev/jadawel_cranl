@@ -72,6 +72,27 @@ def get_additional_hidden_field_ids(user: AbstractUser, table) -> Set[int]:
     return hidden
 
 
+def get_user_ids_without_field(
+    user_ids: Iterable[int], table, field_id: int
+) -> Set[int]:
+    """
+    Fork hook: the counterpart of `get_additional_hidden_field_ids` for many users and
+    one field, such as the recipients of a notification. See PATCHES.md.
+
+    :return: The ids of the users that may not see the field.
+    """
+
+    from jadawel.core.registries import plugin_registry
+
+    user_ids = set(user_ids)
+    without_field: Set[int] = set()
+    for plugin in plugin_registry.registry.values():
+        callback = getattr(plugin, "get_user_ids_without_field", None)
+        if callback:
+            without_field |= set(callback(user_ids, table, field_id))
+    return without_field
+
+
 def get_hidden_field_ids_for_table_user(
     user: AbstractUser, table
 ) -> Optional[Set[int]]:

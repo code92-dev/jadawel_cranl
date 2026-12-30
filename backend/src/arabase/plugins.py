@@ -26,6 +26,13 @@ class ArabasePlugin(Plugin):
 
         return hidden_field_ids_for_guest(user, table)
 
+    def get_user_ids_without_field(self, user_ids, table, field_id):
+        """Core hook: the same for one field and the recipients of a notification."""
+
+        from arabase.table_access.hidden_fields import guest_ids_without_field
+
+        return guest_ids_without_field(user_ids, table, field_id)
+
     def get_api_urls(self):
         return [
             path(

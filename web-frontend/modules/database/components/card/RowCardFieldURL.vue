@@ -1,7 +1,7 @@
 <template>
   <div class="card-text">
     <a
-      :href="value"
+      :href="getHref(value)"
       target="_blank"
       rel="nofollow noopener noreferrer"
       class="forced-pointer-events-auto"
@@ -12,6 +12,8 @@
 </template>
 
 <script>
+import { ensureUrlProtocol } from '@jadawel/modules/core/utils/url'
+
 export default {
   name: 'RowCardFieldURL',
   height: 16,
@@ -19,6 +21,11 @@ export default {
     value: {
       type: String,
       default: '',
+    },
+  },
+  methods: {
+    getHref(value) {
+      return ensureUrlProtocol(value)
     },
   },
 }

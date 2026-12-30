@@ -2,7 +2,7 @@ import re
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from itertools import chain, groupby
-from typing import TYPE_CHECKING, Iterable, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Iterable, List, Optional, Tuple
 
 from django.contrib.auth.models import AbstractUser
 from django.dispatch import receiver
@@ -27,6 +27,43 @@ from jadawel.core.notifications.registries import (
 if TYPE_CHECKING:
     from jadawel.contrib.database.fields.models import Field
     from jadawel.contrib.database.table.models import GeneratedTableModel
+
+
+def _split_recipients_by_row_name(
+    fields_rows_and_user_ids: Iterable[Tuple["Field", "GeneratedTableModel", Any]],
+) -> Iterable[Tuple["Field", "GeneratedTableModel", str, List[int]]]:
+    """
+    Every recipient of a notification gets the same data, but not every one of them may
+    see the primary field that names the row. Those get a neutral name instead.
+
+    :param fields_rows_and_user_ids: What to notify about, and the ids of the users to
+        notify. The rows must all be in the same table.
+    :return: The same, per name of the row that must be shown to the users.
+    """
+
+    from jadawel.contrib.database.api.views.utils import get_user_ids_without_field
+
+    entries = [
+        (field, row, list(user_ids))
+        for field, row, user_ids in fields_rows_and_user_ids
+    ]
+    if not entries:
+        return
+
+    model = entries[0][1]._meta.model
+    without_name = get_user_ids_without_field(
+        {user_id for _, _, user_ids in entries for user_id in user_ids},
+        model.jadawel_table,
+        model._primary_field_id,
+    )
+
+    for field, row, user_ids in entries:
+        named = [user_id for user_id in user_ids if user_id not in without_name]
+        unnamed = [user_id for user_id in user_ids if user_id in without_name]
+        if named:
+            yield field, row, str(row), named
+        if unnamed:
+            yield field, row, f"unnamed row {row.id}", unnamed
 
 
 @dataclass
@@ -66,7 +103,11 @@ class CollaboratorAddedToRowNotificationType(
 
     @classmethod
     def construct_notification(
-        cls, sender: AbstractUser, row: "GeneratedTableModel", field: "Field"
+        cls,
+        sender: AbstractUser,
+        row: "GeneratedTableModel",
+        field: "Field",
+        row_name: str,
     ):
         """
         Notifies the given users that they have been added to the given row.
@@ -74,13 +115,14 @@ class CollaboratorAddedToRowNotificationType(
         :param sender: The user that added the given users to the row.
         :param row: The row that the users have been added to.
         :param field: The field that the users have been added to.
+        :param row_name: The name of the row that the users may see.
         """
 
         table = row.jadawel_table
         workspace = table.database.workspace
         data = CollaboratorAddedToRowNotificationData(
             row_id=row.id,
-            row_name=str(row),
+            row_name=row_name,
             field_id=field.id,
             field_name=field.name,
             table_id=table.id,
@@ -150,9 +192,11 @@ class CollaboratorAddedToRowNotificationType(
         iterator = cls._iter_field_row_and_collaborators_to_notify(
             m2m_change_tracker, rows
         )
-        for field, row, user_ids_to_notify in iterator:
-            notification = cls.construct_notification(sender=user, row=row, field=field)
-            notification_grouper.add(notification, list(user_ids_to_notify))
+        for field, row, row_name, user_ids in _split_recipients_by_row_name(iterator):
+            notification = cls.construct_notification(
+                sender=user, row=row, field=field, row_name=row_name
+            )
+            notification_grouper.add(notification, user_ids)
 
         if notification_grouper.has_notifications_to_send():
             notification_grouper.create_all_notifications_and_trigger_task()
@@ -194,7 +238,11 @@ class UserMentionInRichTextFieldNotificationType(
 
     @classmethod
     def construct_notification(
-        cls, sender: AbstractUser, row: "GeneratedTableModel", field: "Field"
+        cls,
+        sender: AbstractUser,
+        row: "GeneratedTableModel",
+        field: "Field",
+        row_name: str,
     ):
         """
         Notifies the given users that they have been mentioned into the given row.
@@ -202,13 +250,14 @@ class UserMentionInRichTextFieldNotificationType(
         :param sender: The user that mentioned the given users to the row.
         :param row: The row that the users have been mentioned to.
         :param field: The field that the users have been mentioned to.
+        :param row_name: The name of the row that the users may see.
         """
 
         table = row.jadawel_table
         workspace = table.database.workspace
         data = UserMentionInRichTextFieldNotificationData(
             row_id=row.id,
-            row_name=str(row),
+            row_name=row_name,
             field_name=field.name,
             field_id=field.id,
             table_id=table.id,
@@ -353,9 +402,11 @@ class UserMentionInRichTextFieldNotificationType(
         notification_grouper = UserNotificationsGrouper()
 
         iterator = cls._iter_field_row_and_users_to_notify(rows, updated_field_ids)
-        for field, row, user_ids_to_notify in iterator:
-            notification = cls.construct_notification(sender=user, row=row, field=field)
-            notification_grouper.add(notification, list(user_ids_to_notify))
+        for field, row, row_name, user_ids in _split_recipients_by_row_name(iterator):
+            notification = cls.construct_notification(
+                sender=user, row=row, field=field, row_name=row_name
+            )
+            notification_grouper.add(notification, user_ids)
 
         if notification_grouper.has_notifications_to_send():
             notification_grouper.create_all_notifications_and_trigger_task()

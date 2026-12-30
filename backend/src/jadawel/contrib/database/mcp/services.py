@@ -40,6 +40,32 @@ def get_table(user: AbstractUser, workspace: Workspace, table_id: int) -> Table:
     return filter_tables(user, workspace).get(id=table_id)
 
 
+def _get_hidden_field_ids(user: AbstractUser, table: Table) -> set[int]:
+    """Return the ids of the table's fields that the user may not see."""
+    from jadawel.contrib.database.api.views.utils import (
+        get_additional_hidden_field_ids,
+    )
+
+    return get_additional_hidden_field_ids(user, table)
+
+
+def _serialize_rows(rows, model, hidden_field_ids: set[int]) -> list[dict]:
+    """Serialize rows with user field names, without the hidden fields."""
+    from jadawel.contrib.database.api.rows.serializers import (
+        serialize_rows_for_response,
+    )
+    from jadawel.contrib.database.api.views.utils import get_visible_field_ids
+
+    return list(
+        serialize_rows_for_response(
+            rows,
+            model,
+            user_field_names=True,
+            field_ids=get_visible_field_ids(model, hidden_field_ids),
+        )
+    )
+
+
 # ---------------------------------------------------------------------------
 # Database operations
 # ---------------------------------------------------------------------------
@@ -160,9 +186,13 @@ def get_table_schema(
         )
     )
 
+    hidden_field_ids = {
+        tid: _get_hidden_field_ids(user, tables[tid]) for tid in valid_table_ids
+    }
     fields_by_table: dict[int, list] = {}
     for field in all_fields:
-        fields_by_table.setdefault(field.table_id, []).append(field)
+        if field.id not in hidden_field_ids[field.table_id]:
+            fields_by_table.setdefault(field.table_id, []).append(field)
 
     return [
         {
@@ -401,9 +431,7 @@ def list_rows(
     """
     from django.conf import settings
 
-    from jadawel.contrib.database.api.rows.serializers import (
-        serialize_rows_for_response,
-    )
+    from jadawel.contrib.database.api.views.utils import get_visible_field_ids
 
     # Clamp pagination parameters to safe bounds.
     page = max(1, page)
@@ -411,29 +439,37 @@ def list_rows(
 
     table = get_table(user, workspace, table_id)
     model = table.get_model()
+    hidden_field_ids = _get_hidden_field_ids(user, table)
     qs = model.objects.filter(trashed=False).order_by("order", "id")
 
     if search:
-        qs = qs.search_all_fields(search)
+        qs = qs.search_all_fields(
+            search,
+            only_search_by_field_ids=get_visible_field_ids(model, hidden_field_ids),
+        )
 
     count = qs.count()
     offset = (page - 1) * size
     rows = list(qs[offset : offset + size])
 
-    data = serialize_rows_for_response(rows, model, user_field_names=True)
-    return {"count": count, "results": list(data)}
+    data = _serialize_rows(rows, model, hidden_field_ids)
+    return {"count": count, "results": data}
 
 
-def _map_user_field_names(model, rows: list[dict]) -> list[dict]:
+def _map_user_field_names(
+    model, rows: list[dict], hidden_field_ids: set[int]
+) -> list[dict]:
     """
     Convert user field names to internal column names.
 
     e.g. ``{"Name": "John"}`` → ``{"field_1": "John"}``.
 
-    :raises ValueError: if a field name is not recognised.
+    :raises ValueError: if a field name is not recognised, or is a hidden field's.
     """
     name_to_col = {
-        info["field"].name: info["name"] for info in model._field_objects.values()
+        info["field"].name: info["name"]
+        for info in model._field_objects.values()
+        if info["field"].id not in hidden_field_ids
     }
     result = []
     for row in rows:
@@ -461,16 +497,14 @@ def create_rows(
     :param rows: List of dicts mapping user field name → value.
     :returns: List of created row dicts with user field names.
     """
-    from jadawel.contrib.database.api.rows.serializers import (
-        serialize_rows_for_response,
-    )
     from jadawel.contrib.database.rows.actions import CreateRowsActionType
 
     table = get_table(user, workspace, table_id)
     model = table.get_model()
-    rows_values = _map_user_field_names(model, rows)
+    hidden_field_ids = _get_hidden_field_ids(user, table)
+    rows_values = _map_user_field_names(model, rows, hidden_field_ids)
     created = CreateRowsActionType.do(user, table, rows_values, model=model)
-    return list(serialize_rows_for_response(created, model, user_field_names=True))
+    return _serialize_rows(created, model, hidden_field_ids)
 
 
 def update_rows(
@@ -483,19 +517,15 @@ def update_rows(
 
     :returns: List of updated row dicts with user field names.
     """
-    from jadawel.contrib.database.api.rows.serializers import (
-        serialize_rows_for_response,
-    )
     from jadawel.contrib.database.rows.actions import UpdateRowsActionType
 
     table = get_table(user, workspace, table_id)
     model = table.get_model()
-    rows_values = _map_user_field_names(model, rows)
+    hidden_field_ids = _get_hidden_field_ids(user, table)
+    rows_values = _map_user_field_names(model, rows, hidden_field_ids)
     with transaction.atomic():
         result = UpdateRowsActionType.do(user, table, rows_values, model=model)
-    return list(
-        serialize_rows_for_response(result.updated_rows, model, user_field_names=True)
-    )
+    return _serialize_rows(result.updated_rows, model, hidden_field_ids)
 
 
 def delete_rows(

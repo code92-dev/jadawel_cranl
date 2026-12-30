@@ -53,12 +53,19 @@ export function getUrlScheme(value) {
   return match ? `${match[1].toLowerCase()}:` : null
 }
 
+/**
+ * Whether opening the URL can run script or show content as if it's part of this app.
+ * Such a URL must never become the `href` of a link.
+ */
+export function hasDangerousUrlScheme(value) {
+  return DANGEROUS_URL_PROTOCOLS.includes(getUrlScheme(value))
+}
+
 export function ensureUrlProtocol(value) {
   const scheme = getUrlScheme(value)
   if (
     PLAIN_URL_PROTOCOLS.includes(scheme) ||
-    (/^ *[a-z][a-z0-9+.-]*:\/\//i.test(value) &&
-      !DANGEROUS_URL_PROTOCOLS.includes(scheme))
+    (/^ *[a-z][a-z0-9+.-]*:\/\//i.test(value) && !hasDangerousUrlScheme(value))
   ) {
     return value
   }
