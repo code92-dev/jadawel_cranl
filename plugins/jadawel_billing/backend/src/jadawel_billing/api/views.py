@@ -37,6 +37,9 @@ class AccountSerializer(serializers.ModelSerializer[Any]):
         ]
         read_only_fields = ["id", "created_at"]
         extra_kwargs = {"responsible_user": {"required": False}}
+        # The owner can be given by email instead, so REST framework must not demand
+        # `responsible_user` for the unique constraint. `create_account` checks it.
+        validators = []
 
     def validate(self, attrs: Any) -> Any:
         email = attrs.pop("responsible_email", None)
