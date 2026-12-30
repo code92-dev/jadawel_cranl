@@ -2110,3 +2110,198 @@ docs/MY_DASHBOARDS.md. The feature is additive (`arabase/saved_dashboards`,
 | File | Change | Reason | Risk |
 | ---- | ------ | ------ | ---- |
 | `web-frontend/config/nuxt.config.base.ts` | `detectBrowserLanguage` gains `cookieSecure: true` | `@nuxtjs/i18n` defaults `cookieSecure: false`, so `i18n-language` was sent without the Secure flag on the HTTPS production deployment. The cookie holds no secret (HttpOnly deliberately left off; client JS reads it), but it must not ride plain-HTTP requests. Audit finding SEC-HDR-006. | low; browsers allow Secure cookies on http://localhost, so dev locale detection keeps working — over non-localhost HTTP the cookie is dropped and the locale falls back to detection |
+
+## Stages 2 to 5 of the Baserow 3 plan (2026-12-30)
+
+What Baserow added after 2.2.2 in its free core and is worth having here, adapted to
+this fork. The interactive pages need no core edit (docs/PAGE_VIEW.md).
+
+### AI apps sign in at `/mcp` (docs/MCP_SIGN_IN.md)
+
+| File | Change | Reason |
+|------|--------|--------|
+| `backend/pyproject.toml`, `backend/uv.lock` | Adds `django-oauth-toolkit==3.4.1` and `oauthlib>=4.0.1` | The sign-in server of `/mcp` (docs/MCP_SIGN_IN.md) |
+| `backend/src/jadawel/config/settings/base.py` | `oauth2_provider` app, `OAUTH2_PROVIDER`, `MCP_*` addresses and the `JADAWEL_MCP_OAUTH_*` settings, queue of the clean-up task | Same |
+| `backend/src/jadawel/config/asgi.py` | `/mcp` without a trailing slash also goes to the MCP application | The shared address is `/mcp` |
+| `backend/src/jadawel/config/urls.py` | Includes `jadawel.core.mcp.oauth.urls` at the root | `/oauth/*` and the two `/.well-known/` documents |
+| `backend/src/jadawel/core/mcp/__init__.py` | Stateless Streamable HTTP on `/mcp` with a token; a tool call checks `mcp_tool_registry.is_allowed` | One address for everyone; tools that were not chosen are refused |
+| `backend/src/jadawel/core/mcp/models.py`, `core/migrations/0121_mcp_endpoint_oauth_grants.py` | `MCPEndpoint.key` may be empty; new `oauth_client_id` and `allowed_tools`; one connection per person, workspace and app | A connection made by signing in is an endpoint without a key |
+| `backend/src/jadawel/core/mcp/registries.py` | A tool has a title, group, `read_only` and `destructive`; `get_enabled_tools`, `get_allowed_tools`, `is_allowed` | The person chooses the tools |
+| `backend/src/jadawel/core/mcp/sse.py` | A client that disconnects while sending is not an error | Ported from Baserow |
+| `backend/src/jadawel/core/apps.py`, `core/tasks.py` | Load the MCP receivers and the token clean-up task | Leaving a workspace, a new password or a deleted endpoint end the sign-in |
+| `backend/src/jadawel/api/mcp/views.py` | The key endpoints API leaves out connections | A connection has no key and its own API |
+| `backend/src/jadawel/test_utils/fixtures/mcp.py` | Fixtures for a connection | Tests |
+| `web-frontend/modules/core/components/settings/McpEndpoint.vue` | No crash when the endpoint's workspace is not loaded | A key endpoint of a workspace the user left broke the settings page |
+| `backend/src/jadawel/core/migrations/0122_mcp_oauth_user_delete_cascade.py` | `ON DELETE CASCADE` on the foreign keys from `oauth2_provider_*` to users | An older version doesn't know these tables and could not delete a user who signed an app in |
+| `Caddyfile` | `/mcp`, `/oauth/*` and the two well-known documents go to the backend; `/mcp-authorize` may not be framed | The sign-in |
+| `Caddyfile`, `docker-compose.yml`, `deploy/all-in-one/supervisor/default_jadawel_env.sh` | `JADAWEL_CADDY_TRUSTED_PROXIES` and `JADAWEL_CADDY_CLIENT_IP_HEADER`; the backend gets only the client's address in `X-Forwarded-For` | Behind a hosting edge every visitor shared one rate limit |
+| `deploy/nginx/no-caddy/nginx.conf`, `deploy/apache/no-caddy/sub-domain.conf`, `deploy/helm/jadawel/templates/ingress.yaml` | Same routes; nginx also gets `/mcp/` and `/assistant/`, which were missing | Same |
+| `docker-compose.yml`, `docker-compose.no-caddy.yml` | Pass the `JADAWEL_MCP_OAUTH_*` settings | Same |
+
+### Undo for what an AI app changed (docs/MCP_SIGN_IN.md)
+
+| File | Change | Reason |
+|------|--------|--------|
+| `backend/src/jadawel/core/mcp/registries.py` | `add_mcp_call_note()`, and `MCPTool.call` returns each note as an extra text after the result | A tool's answer has to say when its change can't be undone, without changing the JSON that clients already read (docs/MCP_SIGN_IN.md, "Undoing what an app did") |
+| `backend/src/jadawel/contrib/database/rows/actions.py` | `DeleteRowsActionType.do` leaves the cell values out of its params for an MCP call on a table with protected fields | They would stay readable in the undo history. The undo restores the rows from the trash |
+| `backend/tests/jadawel/contrib/database/mcp/test_mcp_table_tools.py` | `undo` and `redo` in the list of offered tools | The two new tools |
+
+### Undo, redo and trash in the application builder
+
+| File | Change | Reason |
+| ---- | ------ | ------ |
+| `backend/src/jadawel/api/integrations/views.py` | Create, update, delete and move go through the new actions | Undo and redo in the application builder |
+| `backend/src/jadawel/contrib/builder/api/data_sources/views.py` | Create, update, delete and move go through the new actions | Undo and redo in the application builder |
+| `backend/src/jadawel/contrib/builder/api/elements/views.py` | Create, update, delete, duplicate and move go through the new actions | Undo and redo in the application builder |
+| `backend/src/jadawel/contrib/builder/api/pages/views.py` | Create, update, delete and order go through the new actions | Undo and redo in the application builder |
+| `backend/src/jadawel/contrib/builder/api/workflow_actions/views.py` | Create, update, delete and order go through the new actions | Undo and redo in the application builder |
+| `backend/src/jadawel/contrib/builder/application_types.py` | A trashed login page is not exported | Something in the trash must not be shown, exposed or used |
+| `backend/src/jadawel/contrib/builder/apps.py` | Registers the action scopes, actions, trash types and restore operations | Undo and redo in the application builder |
+| `backend/src/jadawel/contrib/builder/data_providers/data_provider_types.py` | A collection element whose data source is in the trash yields nothing | Something in the trash must not be shown, exposed or used |
+| `backend/src/jadawel/contrib/builder/data_sources/handler.py` | Restoring a name, orders that count the trash, a cleared cache, no reuse of a trashed integration | Deleted things of an application can be restored |
+| `backend/src/jadawel/contrib/builder/data_sources/models.py` | Orders count the trash; a name is unique among the data sources that are not in the trash | Deleted things of an application can be restored |
+| `backend/src/jadawel/contrib/builder/data_sources/operations.py` | `RestoreDataSourceOperationType` | Restoring needs a permission |
+| `backend/src/jadawel/contrib/builder/data_sources/service.py` | Delete moves to the trash | Deleted things of an application can be restored |
+| `backend/src/jadawel/contrib/builder/elements/collection_field_types.py` | The actions of a removed table column go to the trash instead of being deleted | Undo brings the column back with its buttons |
+| `backend/src/jadawel/contrib/builder/elements/element_types.py` | A trashed data source exposes no fields; `export_undo_values` for choice options and menu items; removed menu items keep their actions in the trash; a link to a trashed page stays editable | Something in the trash must not be shown, exposed or used; undo and redo in the application builder |
+| `backend/src/jadawel/contrib/builder/elements/handler.py` | Trash and restore of an element with everything inside it, undo values, orders that count the trash | Deleted things of an application can be restored |
+| `backend/src/jadawel/contrib/builder/elements/mixins.py` | `export_undo_values` for table columns and property options; removed columns run `after_remove` | Undo and redo in the application builder |
+| `backend/src/jadawel/contrib/builder/elements/models.py` | Default manager leaves out elements in the trash or on a trashed page; `objects_and_trash` | Something in the trash must not be shown, exposed or used |
+| `backend/src/jadawel/contrib/builder/elements/operations.py` | `RestoreElementOperationType` | Restoring needs a permission |
+| `backend/src/jadawel/contrib/builder/elements/receivers.py` | Links in table columns are reset when a page is permanently deleted, not when it is trashed | Restoring a page brings its links back |
+| `backend/src/jadawel/contrib/builder/elements/registries.py` | Hooks `export_undo_values`, `prepare_undo_values` and `after_remove` | Undo and redo in the application builder |
+| `backend/src/jadawel/contrib/builder/elements/service.py` | Delete moves to the trash; `element_moved` says where the element came from | Deleted things of an application can be restored |
+| `backend/src/jadawel/contrib/builder/pages/handler.py` | Page names and paths, order, import and shared page take the trash into account | A page can be created or duplicated while a trashed one has the same path |
+| `backend/src/jadawel/contrib/builder/pages/job_types.py` | Duplicating goes through the action and refuses a trashed page | Undo and redo in the application builder |
+| `backend/src/jadawel/contrib/builder/pages/last_viewed_types.py` | A trashed page is hidden from the last viewed list like other trashed things | Something in the trash must not be shown, exposed or used |
+| `backend/src/jadawel/contrib/builder/pages/models.py` | Default manager leaves out trashed pages; name and path are unique among the pages that are not in the trash | Deleted things of an application can be restored |
+| `backend/src/jadawel/contrib/builder/pages/operations.py` | `RestorePageOperationType` | Restoring needs a permission |
+| `backend/src/jadawel/contrib/builder/pages/receivers.py` | `page_deleted_forget_last_viewed` removed | The trash framework does it, and a restore brings it back |
+| `backend/src/jadawel/contrib/builder/pages/service.py` | Delete moves to the trash | Deleted things of an application can be restored |
+| `backend/src/jadawel/contrib/builder/workflow_actions/handler.py` | Orders count the trash | Deleted things of an application can be restored |
+| `backend/src/jadawel/contrib/builder/workflow_actions/models.py` | `trashed` with a database default, and managers that leave out what is in the trash | Something in the trash must not be shown, exposed or used |
+| `backend/src/jadawel/contrib/builder/workflow_actions/operations.py` | `RestoreBuilderWorkflowActionOperationType` | Restoring needs a permission |
+| `backend/src/jadawel/contrib/builder/workflow_actions/service.py` | Delete and a change of type move the old action to the trash; the reorder signal says which element | Undo and redo in the application builder |
+| `backend/src/jadawel/contrib/builder/workflow_actions/workflow_action_types.py` | A refresh action drops its data source when that is not part of the import | Something in the trash must not be shown, exposed or used |
+| `backend/src/jadawel/contrib/builder/ws/element/signals.py` | Events for restored elements, elements deleted together, and moved elements | An undo, or a change by somebody else, reaches every open editor |
+| `backend/src/jadawel/contrib/builder/ws/signals.py` | Exports the reorder receiver | An undo, or a change by somebody else, reaches every open editor |
+| `backend/src/jadawel/contrib/builder/ws/workflow_actions/signals.py` | New `workflow_actions_reordered` event | An undo, or a change by somebody else, reaches every open editor |
+| `backend/src/jadawel/contrib/dashboard/data_sources/handler.py` | A new service does not reuse a trashed integration, and a data source without one can change type | Something in the trash must not be shown, exposed or used |
+| `backend/src/jadawel/contrib/integrations/core/service_types.py` | `get_undo_relations` for headers, query parameters and form data | Undoing a change of a data source or action, without secrets in the action log |
+| `backend/src/jadawel/contrib/integrations/local_jadawel/mixins.py` | `get_undo_relations` for filters and sorts | Undoing a change of a data source or action, without secrets in the action log |
+| `backend/src/jadawel/contrib/integrations/local_jadawel/service_types.py` | `get_undo_relations` for field mappings, skipping deleted fields; `build_queryset` refuses a trashed integration | Undoing a change of a data source or action, without secrets in the action log; something in the trash must not be shown, exposed or used |
+| `backend/src/jadawel/core/apps.py` | Registers the integration actions, trash type, restore operation and live events | Undo and redo in the application builder |
+| `backend/src/jadawel/core/integrations/handler.py` | Orders count the trash; an import without integrations does not fail | Deleted things of an application can be restored |
+| `backend/src/jadawel/core/integrations/models.py` | Orders count the trash | Deleted things of an application can be restored |
+| `backend/src/jadawel/core/integrations/operations.py` | `RestoreIntegrationOperationType` | Restoring needs a permission |
+| `backend/src/jadawel/core/integrations/registries.py` | `get_action_log_excluded_fields` | Secrets, and where they are sent, stay out of the action log |
+| `backend/src/jadawel/core/integrations/service.py` | Delete moves to the trash; `put_back_values` for undo | Undoing a rename must not change the user an integration reads its data as |
+| `backend/src/jadawel/core/services/handler.py` | A service whose integration is in the trash loads without it and refuses to run | Something in the trash must not be shown, exposed or used |
+| `backend/src/jadawel/core/services/registries.py` | `get_undo_relations` and `prepare_undo_relations`; the check on the application of an integration also works when the current one is in the trash | Undoing a change of a data source or action, without secrets in the action log |
+| `backend/src/jadawel/core/user_sources/handler.py` | A user source whose integration is in the trash loads without it | Something in the trash must not be shown, exposed or used |
+| `backend/src/jadawel/core/utils.py` | `extract_undo_redo_values`, ported | Undo and redo in the application builder |
+| `web-frontend/locales/{en,ar}.json` | Name of an integration in the trash | Deleted things of an application can be restored |
+| `web-frontend/modules/builder/collectionFieldTypes.js` | A link to a page in the trash is shown as an error | Something in the trash must not be shown, exposed or used |
+| `web-frontend/modules/builder/components/PublicPageContent.vue` | A login page that is in the trash does not break the application | Something in the trash must not be shown, exposed or used |
+| `web-frontend/modules/builder/components/elements/components/forms/general/LinkNavigationSelectionForm.vue` | Keeps the link to a page in the trash | The link works again after a restore |
+| `web-frontend/modules/builder/components/event/WorkflowAction.vue` | The form is rebuilt when the action changes from outside | An undo, or a change by somebody else, reaches every open editor |
+| `web-frontend/modules/builder/components/page/sidePanels/GeneralSidePanel.vue` | The form is rebuilt when the element changes from outside | An undo, or a change by somebody else, reaches every open editor |
+| `web-frontend/modules/builder/components/page/sidePanels/StyleSidePanel.vue` | The form is rebuilt when the element changes from outside | An undo, or a change by somebody else, reaches every open editor |
+| `web-frontend/modules/builder/components/page/sidePanels/VisibilitySidePanel.vue` | The form is rebuilt when the element changes from outside | An undo, or a change by somebody else, reaches every open editor |
+| `web-frontend/modules/builder/elementTypeMixins.js` | An element keeps its link to a deleted data source | The link works again after a restore |
+| `web-frontend/modules/builder/elementTypes.js` | Errors for links to a trashed page or data source | Something in the trash must not be shown, exposed or used |
+| `web-frontend/modules/builder/eventTypes.js` | An event with a refresh of a trashed data source does not fail | Something in the trash must not be shown, exposed or used |
+| `web-frontend/modules/builder/locales/{en,ar}.json` | Names of builder things in the trash | Deleted things of an application can be restored |
+| `web-frontend/modules/builder/mixins/collectionElementForm.js` | An open form no longer clears the link to a deleted data source | The link works again after a restore |
+| `web-frontend/modules/builder/mixins/elementSidePanel.js` | `elementRevision`, the key of the forms | An undo, or a change by somebody else, reaches every open editor |
+| `web-frontend/modules/builder/realtime.js` | Handlers for restored, moved and reordered things, and data sources that change page | An undo, or a change by somebody else, reaches every open editor |
+| `web-frontend/modules/builder/store/builderWorkflowAction.js` | Adding twice is harmless; ordering leaves other actions alone; counts outside changes | An undo, or a change by somebody else, reaches every open editor |
+| `web-frontend/modules/builder/store/dataSource.js` | Adding twice is harmless; `applyUpdate` moves between pages | An undo, or a change by somebody else, reaches every open editor |
+| `web-frontend/modules/builder/store/element.js` | Adding or deleting twice is harmless; `applyMove`; counts outside changes | An undo, or a change by somebody else, reaches every open editor |
+| `web-frontend/modules/builder/store/page.js` | Sets the undo scopes of the open page and the shared page; adding twice is harmless | Undo and redo in the application builder |
+| `web-frontend/modules/builder/utils/params.js` | `navigationPageMissing` | Something in the trash must not be shown, exposed or used |
+| `web-frontend/modules/builder/utils/undoRedoConstants.js` | The scope of the shared page | Undo and redo in the application builder |
+| `web-frontend/modules/builder/workflowActionTypes.js` | A refresh of a trashed data source is an error and does nothing | Something in the trash must not be shown, exposed or used |
+| `web-frontend/modules/core/components/trash/TrashEntry.vue` | Shows a readable name for builder things | Deleted things of an application can be restored |
+| `web-frontend/modules/core/plugins/realTimeHandler.js` | Handlers for the four integration events | An undo, or a change by somebody else, reaches every open editor |
+| `web-frontend/modules/core/store/integration.js` | Adding twice is harmless; moving to the end works | `getIntegrations.length` was the length of a function; an undo, or a change by somebody else, reaches every open editor |
+| `backend/src/jadawel/contrib/builder/pages/handler.py` | Import skips an action whose column or menu item is gone | One such action made publishing and duplicating fail |
+| `backend/src/jadawel/contrib/builder/elements/handler.py` | Duplicating an element skips such an action too | The same |
+| `backend/src/jadawel/contrib/builder/elements/{registries,mixins,element_types}.py` | `get_event_uids`: the columns or menu items that start actions | A restore checks that what starts the action is still there |
+| `backend/src/jadawel/contrib/builder/workflow_actions/models.py` | `get_event_uid` | The same |
+| `backend/src/jadawel/contrib/builder/workflow_actions/handler.py` | `can_import_workflow_action` | Used by both imports above |
+| `backend/src/jadawel/core/integrations/handler.py` | `get_imported_integration_id` | A user source can point at an integration that is not in the export |
+| `backend/src/jadawel/core/user_sources/registries.py` | A user source is imported without an integration that was in the trash | It raised a KeyError |
+| `web-frontend/modules/core/plugins/clientHandler.js` | Message for `ERROR_TRASH_ITEM_DISALLOWED` | A refused restore says why, in both languages |
+| `web-frontend/locales/{en,ar}.json` | The texts of that message | The same |
+
+### Automations: retry and wait (docs/AUTOMATION_REDESIGN.md)
+
+Ported from Baserow 3.0.2 (free core: #5615, #5579, #5621) and
+adapted.
+
+#### Retry a step when it fails
+
+| File | Change | Reason |
+| ---- | ------ | ------ |
+| `backend/src/jadawel/contrib/automation/nodes/{models,constants,types,registries,node_types}.py`, migration `automation/0033_node_error_policy` | `on_failure`, `max_retries` and `retry_condition` on a node; `has_error_policy` per node type; imported values are kept within their limits | A step can be retried when it fails |
+| `backend/src/jadawel/contrib/automation/nodes/{handler,tasks}.py` | A failed attempt is recorded and the Celery task schedules the next one; the retry condition is evaluated on the result; duplicating a node mirrors integrations and services | Same |
+| `backend/src/jadawel/contrib/automation/history/{models,handler,constants}.py`, `api/{nodes,workflows}/serializers.py` | `attempt` and status `retried` on a node history; the last result of a node counts | The history shows each try |
+| `backend/src/jadawel/contrib/automation/{apps,automation_dispatch_context}.py`, `data_providers/data_provider_types.py` | The `current_node` data provider | The retry condition reads the result of its own step |
+| `backend/src/jadawel/core/services/{exceptions,registries}.py` | `RuntimeDispatchException` and `RemoteBusyDispatchException`; a dispatch runs in a savepoint when its caller has a transaction | Only passing failures are retried, and a failed attempt leaves no changes behind (#5621) |
+| `backend/src/jadawel/contrib/integrations/{core,slack,ai}/service_types.py` | Unreachable servers, timeouts, rate limits and AI provider errors raise those exceptions | Same |
+| `web-frontend/modules/automation/{enums,plugin,nodeTypes,nodeTypeMixins,dataProviderTypes}.js`, `components/form/NodeErrorHandlingForm.vue`, `components/workflow/sidePanels/{NodeSidePanel,NodeHistory,WorkflowHistory}.vue`, `locales/{en,ar}.json` | The settings in the step panel; the history lists every try and every time a step ran, also while the run is in progress | Same |
+
+#### Wait step
+
+| file | change | reason |
+| ---- | ------ | ------ |
+| `backend/src/jadawel/core/services/{types,registries}.py` | `PendingDispatch` in a `DispatchResult`, `ServiceType.resume_dispatch()`; fields that only instruct the runner are left out of the sample data | A service can go on later without holding a worker |
+| `backend/src/jadawel/contrib/integrations/{apps.py,core/models.py,core/service_types.py}`, migration `integrations/0033_wait_service` | The `wait` service | The step itself |
+| `backend/src/jadawel/contrib/automation/{apps.py,nodes/models.py,nodes/node_types.py,nodes/registries.py,nodes/constants.py,nodes/types.py}`, migrations `automation/0034_wait_node` and `0035_wait_node_waiting_index` | The `wait` node and `resume_dispatch()` of a node type | Same |
+| `backend/src/jadawel/contrib/automation/nodes/{handler,tasks}.py` | A waiting node is stored and its task comes back at least every 10 minutes; overdue nodes get a new task with the rest of the run computed from the graph, also in a loop; the run time limit is checked before each node | A wait survives a restart, a deploy or an emptied Redis |
+| `backend/src/jadawel/contrib/automation/history/{constants,models,handler,service}.py`, `api/workflows/serializers.py` | Status `waiting`, `resume_at`, `resume_state` and `iteration_path` of a node history, `halted` of a run; cancelling a waiting run ends it at once | Same |
+| `backend/src/jadawel/contrib/automation/workflows/{handler,tasks,signals}.py`, `workflows/ws/signals.py` | The timeout sweep closes waiting nodes; waiting runs don't count as running for the rate limit and aren't cleaned up; a deleted run is ignored; the event `automation_workflow_dispatch_updated` | Same, and the history panel stays current |
+| `backend/src/jadawel/config/settings/base.py`, `docker-compose.yml`, `docker-compose.no-caddy.yml`, `web-frontend/env-remap.mjs`, `web-frontend/modules/core/module.js` | `JADAWEL_AUTOMATION_WAIT_MAX_SECONDS` | The longest wait |
+| `web-frontend/modules/integrations/{plugin.js,core/serviceTypes.js,core/components/services/CoreWaitServiceForm.vue,locales/{en,ar}.json}`, `web-frontend/modules/automation/{plugin,nodeTypes,realtime}.js`, `components/workflow/sidePanels/NodeHistory.vue`, `locales/{en,ar}.json` | The step in the editor, and until when it waits in the history | Same |
+
+#### Fixes after the review of retry and wait
+
+| file | change | reason |
+| ---- | ------ | ------ |
+| `backend/src/jadawel/core/management/commands/locked_migrate.py` | An atomic migration waits at most 3 seconds for a lock; then all of `migrate` is tried again every 5 seconds, for at most 10 minutes | A migration that waits for a long transaction of the old version blocked everything else that used the table |
+| migrations `automation/0034_wait_node`, `0035_wait_node_waiting_index` | The run is changed before its nodes; the index is dropped first if it exists, and also covers retries | No deadlock with a running step; an interrupted index can be made again |
+| `backend/src/jadawel/contrib/automation/history/{handler,models}.py`, `workflows/handler.py` | A failed run with a waiting node can be stopped; `take_retry()`; `resume_state` is also kept for a retry | Stopping loops that wait after a failure; a retry is made only once |
+| `backend/src/jadawel/contrib/automation/nodes/{handler,tasks,types,constants}.py` | `requeue_overdue_nodes` (was `requeue_overdue_waiting_nodes`) also makes lost retries; a wait refused for the time limit halts the run | A retry survives an emptied Redis; later items of a loop don't start in vain |
+| `backend/src/jadawel/core/generative_ai/{exceptions,registries}.py`, `contrib/integrations/ai/service_types.py` | `TemporaryGenerativeAIPromptError` for timeouts, connection errors, 408, 429 and 5xx | Only those are retried, not a wrong key or an unusable answer |
+| `backend/src/jadawel/core/services/exceptions.py`, `contrib/integrations/core/service_types.py` | `RemoteUnreachableDispatchException` for a refused SMTP connection and an unknown host | These are retried too |
+| `web-frontend/modules/automation/components/workflow/sidePanels/WorkflowHistory.vue` | The stop link is shown for every run that can be stopped | Same as the first history row |
+
+### Dashboard filters (docs/DASHBOARD_FILTERS.md)
+
+| File | Change | Reason |
+| ---- | ------ | ------ |
+| `backend/src/jadawel/core/services/dispatch_context.py` | `DispatchContext.narrow_queryset()`, which returns the rows unchanged | Hook that lets a dashboard's filters narrow the rows a service reads (docs/DASHBOARD_FILTERS.md) |
+| `backend/src/jadawel/contrib/integrations/local_jadawel/mixins.py` | `get_table_queryset` calls that hook after the service's own filters | One place that every row, aggregate, chart and upcoming-dates service goes through |
+| `backend/src/jadawel/contrib/dashboard/data_sources/dispatch_context.py` | Carries the viewer's filter values and timezone and applies them in `narrow_queryset` | Dashboard filters |
+| `backend/src/jadawel/contrib/dashboard/api/data_sources/views.py` | The dispatch endpoint reads an optional `filters` and `timezone` body; a value it can't read is a 400 | Dashboard filters |
+| `backend/src/jadawel/contrib/dashboard/api/data_sources/errors.py` | `ERROR_DASHBOARD_FILTER_VALUE_INVALID` | The error above |
+| `backend/src/jadawel/contrib/dashboard/widgets/registries.py` | `WidgetType.prepare_values()` and `after_widgets_imported()`, which do nothing by default | A filter's links must be checked against what the saving user may see, and mapped once every imported widget exists |
+| `backend/src/jadawel/contrib/dashboard/widgets/service.py` | Create and update call `prepare_values()` | As above; undo and redo go through it too |
+| `backend/src/jadawel/contrib/dashboard/application_types.py` | `import_serialized` calls `after_widgets_imported()` for each widget at the end | As above; used by duplicate, import and templates |
+| `web-frontend/modules/dashboard/store/dashboardApplication.js` | Filter values and their actions; the dispatch request carries them; a late answer no longer replaces the last one; a widget that was created or deleted elsewhere is added or removed safely | Dashboard filters. Core's `widget_created` handler crashed, so an undone delete only showed after a reload |
+| `web-frontend/modules/dashboard/services/dataSource.js` | `dispatch()` takes a body | Dashboard filters |
+| `web-frontend/modules/dashboard/realtime.js` | `widget_created` calls `handleWidgetCreated` | The crash above |
+| `web-frontend/modules/dashboard/pages/dashboard.vue` | Passes the address query to `fetchInitial` | Filter values are kept in the address |
+| `backend/tests/jadawel/contrib/integrations/local_jadawel/test_mixins.py` | One mocked dispatch context gets the real `narrow_queryset` | A `Mock` answers the new hook with another mock instead of rows |
+| `backend/src/jadawel/contrib/dashboard/api/data_sources/{errors,views}.py` | `ERROR_DASHBOARD_FILTER_NOT_APPLIED` | A widget must not show unfiltered data while a filter that is linked to it is set but can't be applied |
+| `backend/src/jadawel/contrib/dashboard/api/widgets/views.py` | Passes the viewer in the widget serializer's context | What a filter can do depends on the fields its viewer may see |
+
+### Outgoing email queue (docs/EMAIL_SETUP.md)
+
+| File | Change | Reason |
+|---|---|---|
+| `backend/src/jadawel/config/settings/base.py` | `EMAIL_BACKEND` is the fork's database queue, `djcelery_email` is no longer an installed app (its task name is kept in `arabase/tasks.py`), `EMAIL_TIMEOUT` is 30 seconds, `JADAWEL_MAX_EMAILS_PER_MINUTE` counts emails, `CELERY_EMAIL_CHUNK_SIZE` and the Celery rate limit are gone | About 5 single emails a minute went out instead of 50, and the waiting ones held up live updates and jobs in the same worker |
+| `backend/src/jadawel/core/emails.py`, `core/user/emails.py` | `email_priority` on the email classes | Password resets and confirmations go before invitations, and those before notification digests |
+| `backend/src/jadawel/core/notifications/handler.py` | Digest emails are queued inside the transaction that marks the notifications as sent | A restart in between lost the digest |
+| `docker-compose.yml`, `docker-compose.no-caddy.yml` | Pass on `JADAWEL_MAX_EMAILS_PER_MINUTE`; `docker-compose.yml` no longer lists `JADAWEL_AUTOMATION_WORKFLOW_RESPONSE_TIMEOUT_MAX_SECONDS` twice | The limit couldn't be set; Docker Compose refuses a file with a duplicate key |

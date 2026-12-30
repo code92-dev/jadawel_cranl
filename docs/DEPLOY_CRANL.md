@@ -226,6 +226,24 @@ This is permanent: these items can't be restored afterwards, other than from a
 image runs with it. If an older image is already running, deploy the new one again,
 run the command and go back once more.
 
+**Automations that wait or retry.** An image from before the wait and retry steps
+does not know their tasks. Runs that are waiting or about to retry would stay
+"started" and count towards the limit of runs. Just before going back, while the
+container still runs the new image:
+
+```bash
+cd /jadawel/backend/src/jadawel
+/jadawel/venv/bin/python manage.py end_waiting_runs        # only shows what it would do
+/jadawel/venv/bin/python manage.py end_waiting_runs --yes  # ends the runs
+```
+
+The command also lists every workflow with a wait step. The older image cannot open
+these workflows or their history: remove the wait step and publish the workflow again
+before going back. Wait steps in the trash or in earlier versions can make the older
+image's clean-up task fail, which does not affect other workflows. Runs that start
+waiting after the command are not covered, so deploy the older image right after it.
+Leave the migrations in place: the older image works with the extra columns.
+
 ## MCP sign-in
 
 AI apps connect to `<JADAWEL_PUBLIC_URL>/mcp` and sign the person in through the browser.
