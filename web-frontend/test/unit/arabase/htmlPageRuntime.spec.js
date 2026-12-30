@@ -169,6 +169,38 @@ describe('the page runtime', () => {
     })
   })
 
+  test('an answer that is faster than the state waits for the field names', async () => {
+    const { jadawel, receive } = startRuntime()
+    const answered = vi.fn()
+    const row = jadawel.table('customers').get(1).then(answered)
+    receive({
+      type: 'jadawel:result',
+      id: 1,
+      ok: true,
+      value: { id: 1, order: '1', version: 'ab', raw: { field_10: 'Noura' } },
+    })
+    await new Promise((resolve) => setTimeout(resolve))
+    // Without the names the row would look empty, and a page could save that.
+    expect(answered).not.toHaveBeenCalled()
+
+    receive(state())
+    await row
+    expect(answered.mock.calls[0][0].values).toEqual({ Name: 'Noura' })
+  })
+
+  test('a row of a table whose fields are unknown is an error, not empty', async () => {
+    const { jadawel, receive } = startRuntime()
+    receive(state({ tables: {} }))
+    const row = jadawel.table('customers').get(1)
+    receive({
+      type: 'jadawel:result',
+      id: 1,
+      ok: true,
+      value: { id: 1, order: '1', version: 'ab', raw: { field_10: 'Noura' } },
+    })
+    await expect(row).rejects.toMatchObject({ code: 'failed' })
+  })
+
   test('a save carries a request id, and an update the version it read', () => {
     const { jadawel, receive, outbox } = startRuntime()
     receive(state())
