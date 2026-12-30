@@ -18,6 +18,7 @@ from jadawel.contrib.database.data_sync.models import (
     SyncDataSyncTableJob,
 )
 from jadawel.contrib.database.data_sync.postgresql_data_sync_type import (
+    PostgreSQLDataSyncType,
     TextPostgreSQLSyncProperty,
 )
 from jadawel.contrib.database.fields.handler import FieldHandler
@@ -935,3 +936,88 @@ def test_create_data_sync_with_negative_int_and_positive_jadawel_number_field(
         job["human_readable_error"]
         == f"The value for field {fields[1].id} cannot be negative."
     )
+
+
+def _create_postgresql_data_sync(data_fixture, user, postgresql_table, **kwargs):
+    default_database = settings.DATABASES["default"]
+    database = data_fixture.create_database_application(user=user)
+    return DataSyncHandler().create_data_sync_table(
+        user=user,
+        database=database,
+        table_name="Test",
+        type_name="postgresql",
+        postgresql_host=default_database["HOST"],
+        postgresql_username=default_database["USER"],
+        postgresql_password=default_database["PASSWORD"],
+        postgresql_port=default_database["PORT"],
+        postgresql_database=default_database["NAME"],
+        postgresql_table=postgresql_table,
+        postgresql_sslmode=default_database["OPTIONS"].get("sslmode", "prefer"),
+        **kwargs,
+    )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_sync_postgresql_data_sync_keeps_rows_with_falsy_primary_key(
+    data_fixture, create_postgresql_test_table
+):
+    user = data_fixture.create_user()
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"UPDATE {create_postgresql_test_table} SET id = 0 "  # noqa: S608
+            "WHERE id = 1"
+        )
+
+    data_sync = _create_postgresql_data_sync(
+        data_fixture,
+        user,
+        create_postgresql_test_table,
+        synced_properties=["id", "text_col"],
+    )
+    note_field = FieldHandler().create_field(
+        user=user, table=data_sync.table, type_name="text", name="Note"
+    )
+    model = data_sync.table.get_model()
+
+    handler = DataSyncHandler()
+    handler.sync_data_sync_table(user=user, data_sync=data_sync)
+    model.objects.update(**{note_field.db_column: "Note"})
+    before = list(model.objects.order_by("id").values_list("id", flat=True))
+
+    handler.sync_data_sync_table(user=user, data_sync=data_sync)
+
+    rows = list(model.objects.order_by("id").values_list("id", note_field.db_column))
+    assert rows == [(row_id, "Note") for row_id in before]
+
+    # A row that is removed from the source is still deleted, also with a falsy key.
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"DELETE FROM {create_postgresql_test_table} WHERE id = 0"  # noqa: S608
+        )
+    handler.sync_data_sync_table(user=user, data_sync=data_sync)
+    assert model.objects.count() == len(before) - 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_postgresql_data_sync_has_connect_and_statement_timeout(
+    data_fixture, create_postgresql_test_table
+):
+    user = data_fixture.create_user()
+    data_sync = _create_postgresql_data_sync(
+        data_fixture, user, create_postgresql_test_table, synced_properties=["id"]
+    )
+    data_sync_type = PostgreSQLDataSyncType()
+
+    with data_sync_type._connection(data_sync) as cursor:
+        assert cursor.connection.get_dsn_parameters()["connect_timeout"] == "10"
+        cursor.execute("SHOW statement_timeout")
+        assert cursor.fetchone()[0] == "3min"
+
+    with patch(
+        "jadawel.contrib.database.data_sync.postgresql_data_sync_type"
+        ".STATEMENT_TIMEOUT_SECONDS",
+        0.1,
+    ):
+        with pytest.raises(SyncError, match="statement timeout"):
+            with data_sync_type._connection(data_sync) as cursor:
+                cursor.execute("SELECT pg_sleep(5)")

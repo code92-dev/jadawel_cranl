@@ -24,6 +24,9 @@ from .models import PostgreSQLDataSync
 from .registries import DataSyncProperty, DataSyncType
 from .utils import compare_date
 
+CONNECT_TIMEOUT_SECONDS = 10
+STATEMENT_TIMEOUT_SECONDS = 180
+
 
 class BasePostgreSQLSyncProperty(DataSyncProperty):
     decimal_places = None
@@ -194,8 +197,18 @@ class PostgreSQLDataSyncType(DataSyncType):
                 password=instance.postgresql_password,
                 port=instance.postgresql_port,
                 sslmode=instance.postgresql_sslmode,
+                connect_timeout=CONNECT_TIMEOUT_SECONDS,
+                # Notice within about a minute that the server is gone.
+                keepalives_idle=30,
+                keepalives_interval=10,
+                keepalives_count=3,
             )
             cursor = connection.cursor()
+            # Applies to the transaction, which is all this connection is used for.
+            cursor.execute(
+                "SELECT set_config('statement_timeout', %s, true)",
+                [str(int(STATEMENT_TIMEOUT_SECONDS * 1000))],
+            )
             yield cursor
         except psycopg.Error as e:
             raise SyncError(str(e))

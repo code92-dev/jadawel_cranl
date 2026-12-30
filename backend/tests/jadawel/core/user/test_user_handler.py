@@ -642,6 +642,56 @@ def test_delete_expired_users_and_related_workspaces_if_last_admin(
 
 
 @pytest.mark.django_db
+def test_delete_expired_users_keeps_workspaces_without_admin_of_others(data_fixture):
+    expired = data_fixture.create_user(to_be_deleted=True)
+    member = data_fixture.create_user()
+
+    def add(user, permissions, workspace=None):
+        kwargs = {"workspace": workspace} if workspace else {}
+        return data_fixture.create_user_workspace(
+            user=user, permissions=permissions, **kwargs
+        ).workspace
+
+    own_workspace = add(expired, "ADMIN")
+    # No admin, for example because the admin account was deleted by the instance
+    # admin or because the membership is managed elsewhere.
+    unrelated = add(member, "MEMBER")
+    # The deleted user was in here, but not as admin.
+    deleted_was_member = add(member, "MEMBER")
+    add(expired, "MEMBER", deleted_was_member)
+    without_users = data_fixture.create_workspace()
+
+    with freeze_time("2020-01-01 12:00"):
+        UserHandler().update_last_login(expired)
+    with freeze_time("2020-01-07 12:00"):
+        UserHandler().delete_expired_users_and_related_workspaces_if_last_admin(
+            grace_delay=timedelta(days=3)
+        )
+
+    assert not User.objects.filter(id=expired.id).exists()
+    assert set(Workspace.objects.values_list("id", flat=True)) == {
+        unrelated.id,
+        deleted_was_member.id,
+        without_users.id,
+    }
+    assert not Workspace.objects_and_trash.filter(id=own_workspace.id).exists()
+
+
+@pytest.mark.django_db
+def test_delete_expired_users_without_expired_users_deletes_nothing(data_fixture):
+    member = data_fixture.create_user()
+    workspace = data_fixture.create_user_workspace(
+        user=member, permissions="MEMBER"
+    ).workspace
+
+    UserHandler().delete_expired_users_and_related_workspaces_if_last_admin(
+        grace_delay=timedelta(days=3)
+    )
+
+    assert Workspace.objects.filter(id=workspace.id).exists()
+
+
+@pytest.mark.django_db
 def test_active_users_qs_excludes_deactivated_users(data_fixture):
     deactivated_user = data_fixture.create_user(
         email="test1@localhost", is_active=False

@@ -1,8 +1,9 @@
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from unittest.mock import patch
 
-from django.core.cache import cache
-from django.db import connection
+from django.db import connection, transaction
 
 import pytest
 import responses
@@ -963,7 +964,19 @@ def test_sync_data_sync_table_without_permissions(data_fixture):
         DataSyncHandler().sync_data_sync_table(user=user, data_sync=data_sync)
 
 
-@pytest.mark.django_db
+def _can_lock_data_sync_from_other_connection(data_sync_id):
+    def lock():
+        try:
+            with transaction.atomic():
+                return DataSyncHandler()._acquire_table_sync_lock(data_sync_id)
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        return executor.submit(lock).result()
+
+
+@pytest.mark.django_db(transaction=True)
 @responses.activate
 def test_sync_data_sync_table_already_running(data_fixture):
     responses.add(
@@ -975,9 +988,7 @@ def test_sync_data_sync_table_already_running(data_fixture):
 
     user = data_fixture.create_user()
     database = data_fixture.create_database_application(user=user)
-
     handler = DataSyncHandler()
-
     data_sync = handler.create_data_sync_table(
         user=user,
         database=database,
@@ -987,13 +998,97 @@ def test_sync_data_sync_table_already_running(data_fixture):
         ical_url="https://jadawl.site/ical.ics",
     )
 
-    cache.add(f"data_sync_{data_sync.id}_syncing_table", "locked", timeout=2)
+    second_sync_errors = []
 
-    with pytest.raises(SyncDataSyncTableAlreadyRunning):
+    def second_sync():
+        try:
+            DataSyncHandler().sync_data_sync_table(
+                user=user, data_sync=DataSync.objects.get(id=data_sync.id).specific
+            )
+        except Exception as error:
+            second_sync_errors.append(error)
+        finally:
+            connection.close()
+
+    original_get_all_rows = ICalCalendarDataSyncType.get_all_rows
+    calls = []
+
+    def slow_get_all_rows(self, *args, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            # A source that needs longer than a couple of seconds must not make room
+            # for a second sync, because both would create the same rows.
+            time.sleep(2.1)
+            with ThreadPoolExecutor(max_workers=1) as executor:
+                executor.submit(second_sync).result()
+        return original_get_all_rows(self, *args, **kwargs)
+
+    with patch.object(ICalCalendarDataSyncType, "get_all_rows", slow_get_all_rows):
         handler.sync_data_sync_table(user=user, data_sync=data_sync)
+
+    assert data_sync.table.get_model().objects.count() == 2
+    assert [type(e) for e in second_sync_errors] == [SyncDataSyncTableAlreadyRunning]
+
+    # The lock is released, so the next sync works.
+    handler.sync_data_sync_table(user=user, data_sync=data_sync)
+    assert data_sync.table.get_model().objects.count() == 2
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("empty_key", ["", None])
+@responses.activate
+def test_sync_data_sync_table_keeps_row_with_empty_unique_key(data_fixture, empty_key):
+    """
+    A row with an empty text as key is a normal row of the source. Only a row without
+    a key can't be identified, so that one can't be matched.
+    """
+
+    responses.add(
+        responses.GET,
+        "https://jadawl.site/ical.ics",
+        status=200,
+        body=ICAL_FEED_WITH_TWO_ITEMS,
+    )
+    user = data_fixture.create_user()
+    database = data_fixture.create_database_application(user=user)
+    handler = DataSyncHandler()
+    data_sync = handler.create_data_sync_table(
+        user=user,
+        database=database,
+        table_name="Test",
+        type_name="ical_calendar",
+        synced_properties=["uid", "summary"],
+        ical_url="https://jadawl.site/ical.ics",
+    )
+    rows = [
+        {"uid": empty_key, "summary": "Empty"},
+        {"uid": "other", "summary": "Other"},
+    ]
+    user_field = FieldHandler().create_field(
+        user=user, table=data_sync.table, type_name="text", name="Note"
+    )
+
+    with patch.object(ICalCalendarDataSyncType, "get_all_rows", return_value=rows):
+        handler.sync_data_sync_table(user=user, data_sync=data_sync)
+        model = data_sync.table.get_model()
+        before = list(model.objects.order_by("id").values_list("id", flat=True))
+        model.objects.update(**{user_field.db_column: "Note"})
+
+        handler.sync_data_sync_table(user=user, data_sync=data_sync)
+
+    after = list(model.objects.order_by("id").values_list("id", flat=True))
+    notes = list(
+        model.objects.order_by("id").values_list(user_field.db_column, flat=True)
+    )
+    assert len(after) == 2
+    if empty_key is None:
+        assert before[1] in after and before[0] not in after
+    else:
+        assert after == before
+        assert notes == ["Note", "Note"]
+
+
+@pytest.mark.django_db(transaction=True)
 @responses.activate
 def test_sync_data_sync_table_lock_is_removed(data_fixture):
     responses.add(
@@ -1018,10 +1113,10 @@ def test_sync_data_sync_table_lock_is_removed(data_fixture):
     )
 
     handler.sync_data_sync_table(user=user, data_sync=data_sync)
-    assert cache.get(f"data_sync_{data_sync.id}_syncing_table") != "locked"
+    assert _can_lock_data_sync_from_other_connection(data_sync.id)
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)
 @responses.activate
 def test_sync_data_sync_table_lock_is_removed_on_sync_error(data_fixture):
     responses.add(
@@ -1047,10 +1142,10 @@ def test_sync_data_sync_table_lock_is_removed_on_sync_error(data_fixture):
 
     data_sync = handler.sync_data_sync_table(user=user, data_sync=data_sync)
     assert data_sync.last_error
-    assert cache.get(f"data_sync_{data_sync.id}_syncing_table") != "locked"
+    assert _can_lock_data_sync_from_other_connection(data_sync.id)
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)
 @responses.activate
 def test_sync_data_sync_table_lock_is_removed_on_failure(data_fixture):
     responses.add(
@@ -1089,7 +1184,7 @@ def test_sync_data_sync_table_lock_is_removed_on_failure(data_fixture):
         with pytest.raises(ValueError):
             handler.sync_data_sync_table(user=user, data_sync=data_sync)
 
-    assert cache.get(f"data_sync_{data_sync.id}_syncing_table") != "locked"
+    assert _can_lock_data_sync_from_other_connection(data_sync.id)
 
 
 @pytest.mark.django_db
