@@ -1,4 +1,4 @@
-"""``arabase.generative_ai.usage``: token counts survive genai-prices' extras."""
+"""pydantic-ai counts the tokens of reasoning models, which Sanad's budget needs."""
 
 from pydantic_ai.usage import RequestUsage
 
@@ -36,25 +36,7 @@ def extract():
 
 
 def test_a_reasoning_models_tokens_are_counted():
-    # Installed by ArabaseConfig.ready().
     usage = extract()
 
     assert (usage.input_tokens, usage.output_tokens) == (32, 33)
     assert usage.details["reasoning_tokens"] == 30
-
-
-def test_the_wrapper_is_still_needed():
-    """Fails once pydantic-ai accepts every field genai-prices returns; then
-    delete ``arabase/generative_ai/usage.py`` and its call in ``apps.py``."""
-
-    original = RequestUsage.extract.__func__.__wrapped__
-    usage = original(
-        RequestUsage,
-        {"model": "deepseek/deepseek-v4.1-flash", "usage": OPENROUTER_USAGE},
-        provider="openrouter",
-        provider_url="https://openrouter.ai/api/v1",
-        provider_fallback="openai",
-        api_flavor="chat",
-    )
-
-    assert usage.input_tokens == 0 and usage.output_tokens == 0

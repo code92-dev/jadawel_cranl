@@ -55,6 +55,14 @@ Tests are in `backend/tests/arabase/test_security_*.py` and beside the code they
 | `web-frontend/modules/database/fieldTypes.js`, `core/components/Button.vue` | Select options are escaped in the API docs; buttons drop `javascript:`, `vbscript:` and `data:` links | Script injection from cell values |
 | `web-frontend/modules/core/middleware/authentication.js`, `test/unit/database/{table,view}.spec.js`, `e2e-tests/pages/{jadawelPage,workspacePage}.ts` | `?token=` and `?user_session=` no longer sign anyone in | A link could sign its visitor in to someone else's account |
 
+**Component upgrades**
+
+| File | Change | Reason |
+| ---- | ------ | ------ |
+| `backend/{pyproject.toml,uv.lock}`, `web-frontend/{package.json,yarn.lock}` | Django 5.2.20, Pillow 13, DRF 3.18.3, axios 1.22 and others | Published security advisories |
+| `{backend,web-frontend,deploy/all-in-one}/Dockerfile`, `Caddy.Dockerfile` | Python 3.14.11, Node 24.24.0, Caddy 2.11.7 | Published security advisories |
+| `backend/src/jadawel/config/settings/base.py` | `LIST_SERIALIZER_ERRORS_AS_DICT: False` | DRF 3.18 changed the format of list errors, which API clients and the file import report read |
+
 **Integrations, automations and published apps**
 
 | File | Change | Reason |
