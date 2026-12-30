@@ -264,8 +264,78 @@ def test_text_around_an_empty_list_is_nothing_for_a_signed_out_visitor(monkeypat
     )
     request = HttpRequest()
     request.user_source_user = AnonymousUser()
-    context = SimpleNamespace(request=request, page=object())
+    context = SimpleNamespace(
+        request=request,
+        page=object(),
+        cache={"data_source_contents": {5: {"results": [], "has_next_page": False}}},
+    )
 
     formula = "concat(get('data_source.5.0.field_1'), '-x')"
     assert matches_nothing_for_visitor(formula, "-x", context)
     assert not matches_nothing_for_visitor("concat('a', '-x')", "a-x", context)
+
+
+@pytest.mark.django_db
+def test_data_source_with_public_rows_can_be_followed(app):
+    """ "Public or mine" finds rows for everyone, so what belongs to them shows."""
+
+    visible = app.data_source(
+        (app.email, "equal", "get('user.email')"),
+        (app.email, "equal", "'public'"),
+        filter_type="OR",
+    )
+    value = f"get('data_source.{visible.id}.0.{app.title.db_column}')"
+    related = app.data_source((app.title, "equal", value))
+
+    assert app.titles(related) == ["three"]
+
+
+@pytest.mark.django_db
+def test_value_left_in_a_filter_without_value_does_not_empty_others(app):
+    everyone = app.data_source((app.email, "not_empty", "get('user.email')"))
+    value = f"get('data_source.{everyone.id}.0.{app.title.db_column}')"
+    related = app.data_source((app.title, "equal", value))
+
+    assert app.titles(related) == ["one"]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("path", [".0.{field}", ".*.{field}", ""])
+@pytest.mark.parametrize(
+    "mine",
+    [
+        "get('user.email')",
+        "if(get('user.is_authenticated'), get('user.email'), '')",
+    ],
+)
+def test_text_around_a_list_without_rows_for_the_visitor(app, mine, path):
+    source = app.data_source((app.email, "equal", mine))
+    path = path.format(field=app.title.db_column)
+    others = app.data_source(
+        (app.title, "not_equal", f"concat(get('data_source.{source.id}{path}'), '-x')")
+    )
+
+    assert app.titles(others) == []
+
+
+@pytest.mark.django_db
+def test_own_value_does_not_excuse_an_empty_data_source(app):
+    source = app.data_source((app.email, "equal", "get('user.email')"))
+    value = f"get('data_source.{source.id}.0.{app.title.db_column}')"
+    own = "if(get('user.is_authenticated'), '', '-x')"
+    others = app.data_source((app.title, "not_equal", f"concat({value}, {own})"))
+
+    assert app.titles(others) == []
+
+
+@pytest.mark.django_db
+def test_text_around_a_chain_of_data_sources(app):
+    first = app.data_source((app.email, "equal", "get('user.email')"))
+    title = app.title.db_column
+    second = app.data_source(
+        (app.title, "equal", f"get('data_source.{first.id}.0.{title}')")
+    )
+    value = f"get('data_source.{second.id}.0.{title}')"
+    third = app.data_source((app.title, "not_equal", f"concat({value}, '-x')"))
+
+    assert app.titles(third) == []
