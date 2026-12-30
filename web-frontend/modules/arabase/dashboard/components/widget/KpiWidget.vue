@@ -4,6 +4,7 @@
     :loading="loading"
     :edit-mode="isEditMode"
     :misconfigured="dataSourceMisconfigured"
+    :filter-not-applied="filterNotApplied"
     :misconfigured-message="$t('kpiWidget.misconfigured')"
   >
     <div class="widget-kpi">

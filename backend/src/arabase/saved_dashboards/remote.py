@@ -18,6 +18,7 @@ from urllib.parse import quote
 
 from django.conf import settings
 
+from arabase.dashboard.filters.exceptions import DashboardFilterNotApplied
 from arabase.saved_dashboards.exceptions import (
     RemoteDispatchFailed,
     SavedDashboardPasswordIncorrect,
@@ -62,6 +63,7 @@ class RemoteDashboardClient:
         :param body: The viewer's filters, for that server to check and apply.
 
         :raises SavedDashboardPasswordRequired: without a valid token.
+        :raises DashboardFilterNotApplied: when it cannot apply a filter that is set.
         :raises RemoteDispatchFailed: for any other refusal, which concerns this
             data source only.
         """
@@ -71,6 +73,12 @@ class RemoteDashboardClient:
         )
         if status == 401:
             raise SavedDashboardPasswordRequired()
+        if (
+            status == 400
+            and isinstance(data, dict)
+            and data.get("error") == "ERROR_DASHBOARD_FILTER_NOT_APPLIED"
+        ):
+            raise DashboardFilterNotApplied()
         if status != 200:
             raise RemoteDispatchFailed()
         return data

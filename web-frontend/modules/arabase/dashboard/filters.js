@@ -82,6 +82,16 @@ export const isRange = (widget) =>
 /** The ids of the widgets a filter changes right now, as the server tells. */
 export const linkedWidgetIds = (widget) => widget?.link_state?.widget_ids || []
 
+/**
+ * The widgets to read again when the filter's value changes. That includes the ones it
+ * is linked to but can't change: the server refuses their data while the filter is set,
+ * so that nobody takes unfiltered numbers for filtered ones.
+ */
+export const affectedWidgetIds = (widget) => [
+  ...linkedWidgetIds(widget),
+  ...(widget?.link_state?.unavailable_widget_ids || []),
+]
+
 const latinDigits = (text) =>
   text
     .replace(/[\u0660-\u0669]/g, (digit) => digit.charCodeAt(0) - 0x0660)
@@ -127,11 +137,16 @@ const isAfter = (type, from, to) =>
 /**
  * The value as this filter can use it now, or null when there is none. An address
  * may hold anything, and an editor may have changed the filter since the value was
- * picked: what no longer fits is left out rather than sent.
+ * picked: what no longer fits is left out rather than sent. So is the value of a filter
+ * that can't change any widget, whose control is off and must not look set.
  */
 export const usableValue = (widget, value) => {
   const type = widget.filter_type
-  if (value === null || value === undefined) {
+  if (
+    value === null ||
+    value === undefined ||
+    linkedWidgetIds(widget).length === 0
+  ) {
     return null
   }
 

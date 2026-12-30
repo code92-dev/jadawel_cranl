@@ -714,7 +714,8 @@
     "misconfigured": "This widget is not set up yet",
     "openSettings": "Select it to finish its settings",
     "empty": "Nothing to show yet",
-    "openTable": "Open the table"
+    "openTable": "Open the table",
+    "filterNotApplied": "A filter that is set can't be applied to this widget, so its data is not shown. Clear the filter to see it."
   },
   "kpiWidget": {
     "name": "Key number",
@@ -764,6 +765,7 @@
     "clear": "Clear",
     "clearNamed": "Clear the filter “{name}”",
     "notLinked": "This filter is not linked to any widget",
+    "unavailable": "This filter can't be used right now",
     "linkHint": "Choose the widgets it changes in the filter's settings",
     "errors": {
       "number": "Not a number",
@@ -801,7 +803,7 @@
     },
     "chooseField": "Not linked",
     "notLinked": "Not linked",
-    "broken": "This link does nothing now: its field was deleted, changed type or is hidden from the user the dashboard reads its data as.",
+    "broken": "This link does nothing now: its field was deleted, changed type or is hidden from the user the dashboard reads its data as. While the filter is set, this widget shows no data.",
     "spread": "Use “{field}” for all widgets on this table",
     "unsupported": "Text widgets and other filters show no data, so they cannot be linked. Links to other tables, files, people, durations and lookups cannot be filtered by.",
     "privacyTitle": "Before you share this dashboard",

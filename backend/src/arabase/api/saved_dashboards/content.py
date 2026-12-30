@@ -49,7 +49,9 @@ def saved_dashboard_content(request: Request, saved: SavedDashboard) -> dict:
         payload = {
             "dashboard": PublicDashboardSerializer(dashboard).data,
             "widgets": [
-                widget_type_registry.get_serializer(widget, WidgetSerializer).data
+                widget_type_registry.get_serializer(
+                    widget, WidgetSerializer, context={"viewer": request.user}
+                ).data
                 for widget in WidgetService().get_widgets(request.user, dashboard.id)
             ],
             "data_sources": [
@@ -64,7 +66,9 @@ def saved_dashboard_content(request: Request, saved: SavedDashboard) -> dict:
             ],
         }
     elif saved.source == SavedDashboardSource.LINK:
-        payload = public_dashboard_payload(handler.get_link_share(saved).dashboard)
+        payload = public_dashboard_payload(
+            handler.get_link_share(saved).dashboard, request.user
+        )
     else:
         payload = handler.call_remote(saved, lambda client, token: client.info(token))
     handler.remember(saved, payload)

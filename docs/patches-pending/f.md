@@ -13,3 +13,5 @@
 | `web-frontend/modules/dashboard/realtime.js` | `widget_created` calls `handleWidgetCreated` | The crash above |
 | `web-frontend/modules/dashboard/pages/dashboard.vue` | Passes the address query to `fetchInitial` | Filter values are kept in the address |
 | `backend/tests/jadawel/contrib/integrations/local_jadawel/test_mixins.py` | One mocked dispatch context gets the real `narrow_queryset` | A `Mock` answers the new hook with another mock instead of rows |
+| `backend/src/jadawel/contrib/dashboard/api/data_sources/{errors,views}.py` | `ERROR_DASHBOARD_FILTER_NOT_APPLIED` | A widget must not show unfiltered data while a filter that is linked to it is set but can't be applied |
+| `backend/src/jadawel/contrib/dashboard/api/widgets/views.py` | Passes the viewer in the widget serializer's context | What a filter can do depends on the fields its viewer may see |

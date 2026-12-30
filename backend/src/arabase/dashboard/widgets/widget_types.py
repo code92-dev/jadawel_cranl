@@ -209,6 +209,17 @@ class FilterTargetSerializer(serializers.Serializer):
     )
 
 
+class LinkStateField(serializers.DictField):
+    """What a filter does for the viewer in the serializer's context. Without one, such
+    as in a real-time message to everybody, for whoever may see every field."""
+
+    def __init__(self, **kwargs):
+        super().__init__(**{"source": "*", "read_only": True, **kwargs})
+
+    def to_representation(self, widget):
+        return widget.get_link_state(self.context.get("viewer"))
+
+
 class FilterWidgetType(WidgetType):
     """
     A control that narrows what other widgets show. See `arabase.dashboard.filters`.
@@ -236,11 +247,10 @@ class FilterWidgetType(WidgetType):
         "date_format",
     ]
     serializer_field_overrides = {
-        "link_state": serializers.DictField(
-            source="get_link_state",
-            read_only=True,
-            help_text="What the filter does now: `widget_ids` it changes and the "
-            "`options` a choice offers.",
+        "link_state": LinkStateField(
+            help_text="What the filter does now for the viewer: `widget_ids` it "
+            "changes, `unavailable_widget_ids` it is linked to but cannot change, and "
+            "the `options` a choice offers.",
         )
     }
     request_serializer_field_overrides = {

@@ -225,7 +225,7 @@ class FilterWidget(Widget):
         "or ISO (2020-02-20).",
     )
 
-    def get_link_state(self) -> dict:
+    def get_link_state(self, viewer=None) -> dict:
         from arabase.dashboard.filters.links import get_link_state
 
-        return get_link_state(self)
+        return get_link_state(self, viewer)

@@ -4,9 +4,9 @@ import DataSourceService from '@jadawel/modules/dashboard/services/dataSource'
 import IntegrationService from '@jadawel/modules/core/services/integration'
 import debounce from 'lodash/debounce'
 import {
+  affectedWidgetIds,
   dispatchBody,
   isFilterWidget,
-  linkedWidgetIds,
   readAddress,
   usableValue,
 } from '@jadawel/modules/arabase/dashboard/filters'
@@ -50,6 +50,9 @@ export const loadDataSource = async (
     values = (await request()).data
   } catch (error) {
     values = { _error: true }
+    if (error.response?.data?.error === 'ERROR_DASHBOARD_FILTER_NOT_APPLIED') {
+      values._filterNotApplied = true
+    }
   }
   if (state.dispatchCounts[dataSourceId] === count) {
     commit('UPDATE_DATA', { dataSourceId, values })
@@ -349,7 +352,7 @@ export const actions = {
     const wasFiltering = getters.getFilterValues[widgetId] !== undefined
     commit('DELETE_WIDGET', widgetId)
     if (wasFiltering) {
-      await dispatch('dispatchWidgets', linkedWidgetIds(widget))
+      await dispatch('dispatchWidgets', affectedWidgetIds(widget))
     }
   },
   /**
@@ -389,7 +392,7 @@ export const actions = {
             value,
             filter.operator,
             filter.targets,
-            linkedWidgetIds(filter),
+            affectedWidgetIds(filter),
           ])
     }
     const effectBefore = effect(old)
@@ -397,8 +400,8 @@ export const actions = {
     const saved = getters.getWidgetById(widgetId)
     if (effectBefore !== effect(saved)) {
       await dispatch('dispatchWidgets', [
-        ...linkedWidgetIds(old),
-        ...linkedWidgetIds(saved),
+        ...affectedWidgetIds(old),
+        ...affectedWidgetIds(saved),
       ])
     }
   },
@@ -446,12 +449,12 @@ export const actions = {
     }
     commit('SET_FILTER_VALUES', values)
     if (JSON.stringify(getters.getFilterValues[widgetId]) !== before) {
-      await dispatch('dispatchWidgets', linkedWidgetIds(widget))
+      await dispatch('dispatchWidgets', affectedWidgetIds(widget))
     }
   },
   async clearFilters({ commit, dispatch, getters }) {
     const widgetIds = Object.keys(getters.getFilterValues).flatMap((id) =>
-      linkedWidgetIds(getters.getWidgetById(Number(id)))
+      affectedWidgetIds(getters.getWidgetById(Number(id)))
     )
     commit('SET_FILTER_VALUES', {})
     await dispatch('dispatchWidgets', widgetIds)

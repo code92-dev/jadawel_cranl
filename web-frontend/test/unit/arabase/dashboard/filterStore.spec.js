@@ -121,6 +121,48 @@ describe('dashboard filters in the store', () => {
     expect(data(21)).toEqual({ results: ['last'] })
   })
 
+  test('a refused filter leaves no data and says why there is none', async () => {
+    await open()
+    mock.reset()
+    mock.onPost('/dashboard/data-sources/21/dispatch/').reply(400, {
+      error: 'ERROR_DASHBOARD_FILTER_NOT_APPLIED',
+      detail: '',
+    })
+    await dispatch('setFilterValue', { widgetId: 5, value: ['Open'] })
+    expect(data(21)).toEqual({ _error: true, _filterNotApplied: true })
+  })
+
+  test('a widget the filter cannot change is read again as well', async () => {
+    widgets[2] = filterWidget({
+      link_state: {
+        widget_ids: [1],
+        unavailable_widget_ids: [2],
+        options: [{ value: 'Open' }],
+      },
+    })
+    await open()
+    mock.resetHistory()
+    await dispatch('setFilterValue', { widgetId: 5, value: ['Open'] })
+    expect(sent().map(([id]) => id)).toEqual([21, 22])
+    mock.resetHistory()
+    await dispatch('clearFilters')
+    expect(sent()).toEqual([
+      [21, undefined],
+      [22, undefined],
+    ])
+  })
+
+  test('a filter that can change nothing takes no value from the address', async () => {
+    widgets[2] = filterWidget({
+      filter_type: 'text',
+      operator: 'contains',
+      link_state: { widget_ids: [], unavailable_widget_ids: [1], options: [] },
+    })
+    await open({ filter_5: 'ab' })
+    expect(values()).toEqual({})
+    expect(sent()[0]).toEqual([21, undefined])
+  })
+
   test('deleting a filter in use shows everything again', async () => {
     await open({ filter_5: 'Open' })
     mock.resetHistory()

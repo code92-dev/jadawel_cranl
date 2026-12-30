@@ -87,7 +87,9 @@ class WidgetsView(APIView):
 
         widgets = WidgetService().get_widgets(request.user, dashboard_id)
         data = [
-            widget_type_registry.get_serializer(widget, WidgetSerializer).data
+            widget_type_registry.get_serializer(
+                widget, WidgetSerializer, context={"viewer": request.user}
+            ).data
             for widget in widgets
         ]
 
@@ -150,7 +152,9 @@ class WidgetsView(APIView):
         widget = CreateWidgetActionType.do(
             request.user, dashboard_id, widget_type, data
         )
-        serializer = widget_type_registry.get_serializer(widget, WidgetSerializer)
+        serializer = widget_type_registry.get_serializer(
+            widget, WidgetSerializer, context={"viewer": request.user}
+        )
         return Response(serializer.data)
 
 
@@ -217,7 +221,7 @@ class WidgetView(APIView):
             request.user, widget_id, widget_type, data
         )
         serializer = widget_type_registry.get_serializer(
-            updated_widget, WidgetSerializer
+            updated_widget, WidgetSerializer, context={"viewer": request.user}
         )
         return Response(serializer.data)
 

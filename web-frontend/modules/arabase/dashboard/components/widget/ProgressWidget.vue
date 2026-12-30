@@ -4,6 +4,7 @@
     :loading="loading"
     :edit-mode="isEditMode"
     :misconfigured="dataSourceMisconfigured"
+    :filter-not-applied="filterNotApplied"
     :misconfigured-message="$t('progressWidget.misconfigured')"
   >
     <template #badges>
