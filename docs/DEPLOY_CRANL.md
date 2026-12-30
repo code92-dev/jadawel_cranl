@@ -239,9 +239,19 @@ cd /jadawel/backend/src/jadawel
 
 The command also lists every workflow with a wait step. The older image cannot open
 these workflows or their history: remove the wait step and publish the workflow again
-before going back. Wait steps in the trash or in earlier versions can make the older
-image's clean-up task fail, which does not affect other workflows. Runs that start
-waiting after the command are not covered, so deploy the older image right after it.
+before going back. Two places keep the step even then, and the command does not clear
+them:
+
+- **The trash.** The older image cannot delete a wait step, or a workflow or automation
+  that has one. Its clean-up takes the oldest entry first and stops at an error, so once
+  such an entry is due, after three days, nothing in the trash of the whole site is
+  permanently deleted anymore. Permanently delete these entries in the trash of their
+  workspace before going back.
+- **Earlier published versions.** On the older image, publishing a workflow again fails if
+  an earlier version of it had a wait step.
+
+Nothing is lost in either case, and both work again once the newer image is back. Runs that
+start waiting after the command are not covered, so deploy the older image right after it.
 Leave the migrations in place: the older image works with the extra columns.
 
 ## MCP sign-in
