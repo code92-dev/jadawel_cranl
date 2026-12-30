@@ -1,7 +1,7 @@
 <template>
   <div
     class="node-history__header"
-    :style="depth > 0 ? { marginLeft: '24px' } : {}"
+    :style="depth > 0 ? { marginInlineStart: '24px' } : {}"
   >
     <Expandable v-if="hasChildren" toggle-on-click>
       <template #header="{ expanded }">
@@ -35,32 +35,28 @@
 
           <div class="node-history__spacer"></div>
 
-          <Badge
-            rounded
-            :color="status === 'error' ? 'red' : 'green'"
-            size="small"
-          >
-            {{ statusLabel }}
+          <Badge rounded :color="badge.color" size="small">
+            {{ $t(badge.label) }}
           </Badge>
         </div>
       </template>
       <template #default>
         <Expandable
-          v-for="group in childNodeHistoriesByIteration"
+          v-for="group in iterations"
           :key="group.iteration"
           toggle-on-click
         >
           <template #header="{ expanded }">
             <div
               class="node-history__header-row"
-              :style="{ marginLeft: 48 + 'px' }"
+              :style="{ marginInlineStart: '48px' }"
             >
               <div class="node-history__header-info">
                 <span
                   class="node-history__header-info-type"
                   :class="{
                     'node-history__header-info-type-error':
-                      iterationHasError(group),
+                      group.entries.some(hasError),
                   }"
                 >
                   {{
@@ -84,11 +80,9 @@
             <div class="node-history__nested-scroll">
               <div class="node-history__nested-scroll-inner">
                 <NodeHistory
-                  v-for="nodeHistory in group.histories"
-                  :key="nodeHistory.id"
-                  :node-id="nodeHistory.node"
-                  :node-histories="[nodeHistory]"
-                  :child-node-histories-by-parent="childNodeHistoriesByParent"
+                  v-for="childEntry in group.entries"
+                  :key="childEntry.key"
+                  :entry="childEntry"
                   :depth="depth + 1"
                 />
               </div>
@@ -126,14 +120,18 @@
 
       <div class="node-history__spacer"></div>
 
-      <Badge rounded :color="status === 'error' ? 'red' : 'green'" size="small">
-        {{ statusLabel }}
+      <Badge rounded :color="badge.color" size="small">
+        {{ $t(badge.label) }}
       </Badge>
     </div>
 
-    <div v-if="hasOwnError" class="node-history__error">
+    <div v-if="note" class="node-history-note">{{ note }}</div>
+
+    <NodeHistoryTries v-if="entry.tries.length > 1" :tries="entry.tries" />
+
+    <div v-else-if="nodeHistory.status === 'error'" class="node-history__error">
       <div class="node-history__error-info">
-        {{ errorMessage }}
+        {{ nodeHistory.message }}
       </div>
 
       <Expandable toggle-on-click>
@@ -161,7 +159,7 @@
         </template>
         <template #default>
           <div class="node-history__error-expanded">
-            {{ errorMessage }}
+            {{ nodeHistory.message }}
           </div>
         </template>
       </Expandable>
@@ -191,22 +189,25 @@
 <script setup>
 import { ref } from 'vue'
 
+import moment from '@jadawel/modules/core/moment'
+import { getUserTimeZone } from '@jadawel/modules/core/utils/date'
 import SampleDataModal from '@jadawel/modules/automation/components/sidebar/SampleDataModal'
+import NodeHistoryTries from '@jadawel/modules/arabase/automation/components/NodeHistoryTries'
+import {
+  hasError,
+  lastTry,
+  statusBadge,
+} from '@jadawel/modules/arabase/automation/historyTree'
 
 const app = useNuxtApp()
 
 const props = defineProps({
-  nodeId: {
-    type: Number,
-    required: true,
-  },
-  nodeHistories: {
-    type: Array,
-    default: () => [],
-  },
-  childNodeHistoriesByParent: {
+  /**
+   * The entry of the step, as made by `buildHistoryTree`.
+   */
+  entry: {
     type: Object,
-    default: () => ({}),
+    required: true,
   },
   depth: {
     type: Number,
@@ -218,8 +219,10 @@ const nodeResultButtonContext = ref(null)
 const nodeResultButtonContextToggle = ref(null)
 const nodeResultModal = ref(null)
 
+const nodeHistory = computed(() => lastTry(props.entry))
+
 const nodeType = computed(() => {
-  return app.$registry.get('node', props.nodeHistories[0].node_type)
+  return app.$registry.get('node', nodeHistory.value.node_type)
 })
 
 const nodeIconClass = computed(() => {
@@ -227,9 +230,8 @@ const nodeIconClass = computed(() => {
 })
 
 const nodeTypeLabel = computed(() => {
-  const nodeHistory = props.nodeHistories[0]
-  const baseLabel = nodeHistory.node_label || nodeType.value.name
-  const result = nodeHistory.result
+  const baseLabel = nodeHistory.value.node_label || nodeType.value.name
+  const result = nodeHistory.value.result
   if (result.edge) {
     // Show which branch was taken.
     return `${baseLabel} (${result.edge?.label || app.$i18n.t('nodeType.defaultEdgeLabelFallback')})`
@@ -240,7 +242,7 @@ const nodeTypeLabel = computed(() => {
 const nodeResultData = computed(() => {
   // Since the SampleDataModal is only shown for final nodes (not nodes with
   // children), the history will only ever have just one result.
-  const result = props.nodeHistories[0].result
+  const result = nodeHistory.value.result
 
   if (result?._error) {
     return result._error
@@ -251,72 +253,29 @@ const nodeResultData = computed(() => {
   return result
 })
 
-const hasDescendantError = (nodeId) => {
-  const children = props.childNodeHistoriesByParent[nodeId] || []
-  return children.some(
-    (child) => child.status === 'error' || hasDescendantError(child.node)
-  )
-}
-
-const iterationHasError = (group) => {
-  return group.histories.some(
-    (h) => h.status === 'error' || hasDescendantError(h.node)
-  )
-}
-
-const hasOwnError = computed(() =>
-  props.nodeHistories.some((nh) => nh.status === 'error')
+const status = computed(() =>
+  hasError(props.entry) ? 'error' : nodeHistory.value.status
 )
 
-const status = computed(() => {
-  if (props.nodeHistories.length === 0) return 'success'
+const badge = computed(() => statusBadge(status.value))
 
-  const childError = hasDescendantError(props.nodeId)
-  return hasOwnError.value || childError ? 'error' : 'success'
-})
-
-const statusLabel = computed(() => {
-  return status.value === 'success'
-    ? app.$i18n.t('historySidePanel.statusSuccessBadge')
-    : app.$i18n.t('historySidePanel.statusErrorBadge')
-})
-
-const errorMessage = computed(() => {
-  const historyWithError = props.nodeHistories.find(
-    (nh) => nh.status === 'error'
-  )
-  return historyWithError.message
-})
-
-const childNodeHistories = computed(
-  () => props.childNodeHistoriesByParent[props.nodeId] || []
-)
-
-const hasChildren = computed(() => childNodeHistories.value.length > 0)
-
-/**
- * Return an array of objects with keys: iteration and histories.
- *
- * iteration: the run number of the current node run.
- * histories: the child node histories for that run.
- *
- * This is used to group child node histories by run, so that we can show
- * Run 1, Run 2, etc and the correct child histories for each run.
- */
-const childNodeHistoriesByIteration = computed(() => {
-  const iterationsHistories = {}
-  for (const childHistory of childNodeHistories.value) {
-    const iteration = childHistory.iteration ?? 0
-    if (!iterationsHistories[iteration]) iterationsHistories[iteration] = []
-    iterationsHistories[iteration].push(childHistory)
+/** Until when the step waits, or why it was stopped while it waited. */
+const note = computed(() => {
+  const { status, resume_at: resumeAt, message } = nodeHistory.value
+  if (status === 'waiting' && resumeAt) {
+    return app.$i18n.t('automationRun.waitingUntil', {
+      time: moment
+        .utc(resumeAt)
+        .tz(getUserTimeZone())
+        .format('YYYY-MM-DD HH:mm:ss'),
+    })
   }
-  return Object.entries(iterationsHistories)
-    .sort((a, b) => Number(a[0]) - Number(b[0]))
-    .map(([iteration, histories]) => ({
-      iteration: Number(iteration),
-      histories,
-    }))
+  return status === 'cancelled' ? message : null
 })
+
+const iterations = computed(() => props.entry.iterations)
+
+const hasChildren = computed(() => iterations.value.length > 0)
 
 const openNodeResultButtonContext = () => {
   if (nodeResultButtonContext.value && nodeResultButtonContextToggle.value) {

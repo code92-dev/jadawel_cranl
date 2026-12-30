@@ -1079,6 +1079,10 @@
       "response": {
         "name": "Reply to the caller",
         "description": "Sends the answer back to the system whose web request started this workflow."
+      },
+      "wait": {
+        "name": "Wait",
+        "description": "Pauses the workflow, for minutes or hours, before the next step."
       }
     }
   },
@@ -1233,6 +1237,16 @@
           "trigger": "New row",
           "step1": "Ask AI",
           "step2": "Save the answer"
+        }
+      },
+      "follow_up_later": {
+        "name": "Follow up after a while",
+        "description": "Wait after a row is added, read it again, then send a reminder.",
+        "labels": {
+          "trigger": "New row",
+          "step1": "Wait",
+          "step2": "Read the row again",
+          "step3": "Send a reminder"
         }
       }
     }
@@ -1480,5 +1494,12 @@
       "busy": "Something else is changing the same data. Try again in a moment.",
       "failed": "It could not be done. Everything was left as it was."
     }
+  },
+  "automationRun": {
+    "statusRetried": "Tried again",
+    "statusStarted": "Running",
+    "tryNumber": "Try {n}",
+    "statusWaiting": "Waiting",
+    "waitingUntil": "Waits until {time}"
   }
 }

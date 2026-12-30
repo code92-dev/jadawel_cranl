@@ -73,6 +73,7 @@ export default defineNuxtModule({
         jadawelUsePgFulltextSearch: 'true',
         integrationLocalJadawelPageSizeLimit: 200,
         automationWorkflowResponseTimeoutMaxSeconds: 20,
+        automationWaitMaxSeconds: 21600,
         jadawelFormulaRangeMaxItems: 10000,
         extraPublicWebFrontendHostnames: [],
         jadawelBuilderDomains: [],

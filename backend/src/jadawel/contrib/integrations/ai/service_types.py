@@ -17,8 +17,8 @@ from jadawel.core.generative_ai.registries import generative_ai_model_type_regis
 from jadawel.core.integrations.handler import IntegrationHandler
 from jadawel.core.services.dispatch_context import DispatchContext
 from jadawel.core.services.exceptions import (
+    RuntimeDispatchException,
     ServiceImproperlyConfiguredDispatchException,
-    UnexpectedDispatchException,
 )
 from jadawel.core.services.registries import DispatchTypes, ServiceType
 from jadawel.core.services.types import DispatchResult, FormulaToResolve, ServiceDict
@@ -235,7 +235,7 @@ class AIAgentServiceType(ServiceType):
             )
             return {"result": result}
         except GenerativeAIPromptError as e:
-            raise UnexpectedDispatchException(
+            raise RuntimeDispatchException(
                 f"AI prompt execution failed: {str(e)}"
             ) from e
 

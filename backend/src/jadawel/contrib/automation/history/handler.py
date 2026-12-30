@@ -52,7 +52,7 @@ class AutomationHistoryHandler:
                     "node", "node__workflow"
                 )
                 .prefetch_related("node_results")
-                .order_by("started_on"),
+                .order_by("started_on", "id"),
             ),
         )
 
@@ -183,6 +183,57 @@ class AutomationHistoryHandler:
         )
         return updated == 1
 
+    def halt_workflow_history(
+        self,
+        workflow_history: AutomationWorkflowHistory,
+        message: str,
+        status: HistoryStatusChoices = HistoryStatusChoices.ERROR,
+    ) -> None:
+        """
+        Ends a run for good: none of its nodes is dispatched anymore, not even those of
+        the next iterations of a loop. A run that already failed keeps its error.
+        """
+
+        histories = AutomationWorkflowHistory.objects.filter(id=workflow_history.id)
+        histories.update(halted=True)
+        histories.filter(status=HistoryStatusChoices.STARTED).update(
+            status=status, message=message, completed_on=timezone.now()
+        )
+
+    def close_waiting_nodes(
+        self,
+        workflow_history: AutomationWorkflowHistory,
+        status: HistoryStatusChoices,
+        message: str,
+    ) -> int:
+        """
+        Ends the nodes of a run that are waiting, because the run itself ended.
+
+        :return: How many nodes were waiting.
+        """
+
+        return AutomationNodeHistory.objects.filter(
+            workflow_history=workflow_history, status=HistoryStatusChoices.WAITING
+        ).update(status=status, message=message, completed_on=timezone.now())
+
+    def cancel_waiting_workflow_history(
+        self, workflow_history: AutomationWorkflowHistory
+    ) -> bool:
+        """
+        Ends a run whose cancellation was requested right away if it's waiting, as
+        nothing else would notice the request before the wait is over.
+
+        :return: Whether the run was waiting.
+        """
+
+        if not self.close_waiting_nodes(
+            workflow_history, HistoryStatusChoices.CANCELLED, ""
+        ):
+            return False
+
+        self.finalize_workflow_history_cancellation(workflow_history)
+        return True
+
     def create_node_history(
         self,
         workflow_history: AutomationWorkflowHistory,
@@ -191,6 +242,8 @@ class AutomationHistoryHandler:
         status: HistoryStatusChoices = HistoryStatusChoices.STARTED,
         completed_on: Optional[datetime] = None,
         message: str = "",
+        attempt: int = 1,
+        iteration_path: str = "",
     ) -> AutomationNodeHistory:
         """Creates a history entry for a Node dispatch."""
 
@@ -201,6 +254,8 @@ class AutomationHistoryHandler:
             status=status,
             completed_on=completed_on,
             message=message,
+            attempt=attempt,
+            iteration_path=iteration_path,
         )
 
     def create_node_result(
@@ -220,16 +275,21 @@ class AutomationHistoryHandler:
 
     def get_node_result(self, history, node, iteration_path):
         """
-        Returns the result for the given history/node/iteration_path.
+        Returns the result for the given history/node/iteration_path. A node that
+        was dispatched more than once has a result for each time; the last one counts.
         """
 
-        try:
-            node_result = AutomationNodeResult.objects.only("result").get(
+        node_result = (
+            AutomationNodeResult.objects.only("result")
+            .filter(
                 node_history__workflow_history_id=history.id,
                 node_history__node_id=node.id,
                 iteration_path=iteration_path,
             )
-        except AutomationNodeResult.DoesNotExist:
+            .order_by("-id")
+            .first()
+        )
+        if node_result is None:
             raise AutomationWorkflowHistoryNodeResultDoesNotExist()
 
         return node_result.result

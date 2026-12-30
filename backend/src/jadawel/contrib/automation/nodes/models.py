@@ -1,10 +1,18 @@
 from typing import Iterable
 
 from django.contrib.contenttypes.models import ContentType
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Manager
 
+from jadawel.contrib.automation.nodes.constants import (
+    AUTOMATION_NODE_DEFAULT_RETRIES,
+    AUTOMATION_NODE_MAX_RETRIES,
+    AUTOMATION_NODE_MIN_RETRIES,
+    AutomationNodeOnFailure,
+)
 from jadawel.contrib.automation.workflows.models import AutomationWorkflow
+from jadawel.core.formula.field import FormulaField
 from jadawel.core.mixins import (
     CreatedAndUpdatedOnMixin,
     HierarchicalModelMixin,
@@ -76,6 +84,30 @@ class AutomationNode(
         help_text="The service which this node is associated with.",
         related_name="automation_workflow_node",
         on_delete=models.CASCADE,
+    )
+    on_failure = models.CharField(
+        choices=AutomationNodeOnFailure.choices,
+        default=AutomationNodeOnFailure.STOP,
+        db_default=AutomationNodeOnFailure.STOP,
+        max_length=16,
+        help_text="What happens when this node fails: stop, or retry the node first.",
+    )
+    max_retries = models.PositiveSmallIntegerField(
+        default=AUTOMATION_NODE_DEFAULT_RETRIES,
+        db_default=AUTOMATION_NODE_DEFAULT_RETRIES,
+        validators=[
+            MinValueValidator(AUTOMATION_NODE_MIN_RETRIES),
+            MaxValueValidator(AUTOMATION_NODE_MAX_RETRIES),
+        ],
+        help_text="How many times the node is dispatched again after its first "
+        "attempt failed. Only used when on_failure is retry.",
+    )
+    retry_condition = FormulaField(
+        default="",
+        db_default="",
+        help_text="A formula that can read the result of this node through the "
+        "`current_node` data provider. When it's true the attempt counts as failed. "
+        "Empty means there is no condition.",
     )
 
     objects = AutomationNodeTrashManager()
@@ -212,6 +244,9 @@ class CoreRouterActionNode(AutomationActionNode): ...
 
 
 class CoreIteratorActionNode(AutomationActionNode): ...
+
+
+class CoreWaitActionNode(AutomationActionNode): ...
 
 
 class CoreResponseActionNode(AutomationActionNode): ...

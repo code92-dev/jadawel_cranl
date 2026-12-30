@@ -186,6 +186,8 @@ Sanad's tool labels and skills repeat them.
 | Step (automation) | خطوة | One action of a workflow: "Step 2 of 4" is الخطوة 2 من 4. |
 | Trigger / starting event | حدث البدء | What starts a workflow. The periodic one is جدول زمني, never الزناد. |
 | Recipe (automation) | وصفة جاهزة | A ready-made workflow built in one click from the start screen. |
+| Wait (step) | الانتظار | The step that pauses a run; a run that waits is "في الانتظار". |
+| Try again (step) | إعادة المحاولة | Repeating a step that failed. |
 | Response (step) | الرد على الطلب | The step that sets what a web request's caller gets back; "wait for workflow response" = انتظار رد سير العمل. |
 | Email trigger | عند وصول بريد إلكتروني | Starts a workflow when mail reaches the workflow's own address. |
 | Cancel a run | إلغاء التشغيل | Stopping a workflow run from its history; "cancelled" = أُلغي. |

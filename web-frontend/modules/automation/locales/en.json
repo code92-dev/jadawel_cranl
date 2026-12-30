@@ -94,7 +94,8 @@
   "dataProviderType": {
     "currentIteration": "Current iteration",
     "item": "Item",
-    "previousNode": "Previous node"
+    "previousNode": "Previous node",
+    "currentNode": "Result of this step"
   },
   "nodeSidePanel": {
     "labelTitle": "Label"
@@ -150,7 +151,8 @@
     "periodicTriggerLabel": "Periodic trigger",
     "aiAgent": "AI prompt",
     "slackWriteMessageName": "Send a Slack message",
-    "slackWriteMessageLabel": "Send a message to #{channel}"
+    "slackWriteMessageLabel": "Send a message to #{channel}",
+    "waitLabel": "Wait"
   },
   "workflowNode": {
     "actionDelete": "Delete",
@@ -209,5 +211,15 @@
   },
   "lastViewedItemType": {
     "automationWorkflow": "Workflow"
+  },
+  "nodeErrorHandlingForm": {
+    "title": "If this step fails",
+    "onFailureLabel": "What to do",
+    "stop": "Stop the run",
+    "retry": "Try again",
+    "retriesLabel": "Number of retries",
+    "retriesHelp": "Only temporary failures are retried, such as a server that doesn't answer. The wait gets longer each time: 2, 5, 15, 30, then 60 seconds. Earlier steps don't run again.",
+    "conditionLabel": "Also try again when",
+    "conditionHelp": "Optional. Checked against the result of this step after each try. When it's true, the try counts as failed. The step itself runs again in full, so be careful with steps that add or change something."
   }
 }

@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import NamedTuple, NewType, Optional, TypedDict, TypeVar
 
 from jadawel.core.formula.runtime_formula_context import RuntimeFormulaContext
@@ -28,10 +29,29 @@ class ServiceSortDict(TypedDict):
 
 
 @dataclass
+class PendingDispatch:
+    """
+    Part of the `DispatchResult` of a service that has to go on later, e.g. because it
+    waits. Whoever runs the service must store this, free the worker, and call
+    `ServiceType.resume_dispatch()` once `resume_at` has passed. Only the automation
+    runner supports it.
+    """
+
+    resume_at: datetime
+    # JSON-serializable data that is given back to `resume_dispatch()`.
+    state: dict = field(default_factory=dict)
+
+
+@dataclass
 class DispatchResult:
     data: dict = field(default_factory=dict)
     status: int = 200
     output_uid: str = ""
+    # Set when the service isn't finished yet. Fields with `sample_data: False` tell
+    # the runner what to do and aren't part of the data the service returns.
+    pending: Optional[PendingDispatch] = field(
+        default=None, metadata={"sample_data": False}
+    )
 
 
 @dataclass

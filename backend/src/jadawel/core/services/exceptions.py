@@ -14,8 +14,28 @@ class UnexpectedDispatchException(DispatchException):
     """Raised when trying to dispatch a service and an unexpected error happens."""
 
 
+class RuntimeDispatchException(UnexpectedDispatchException):
+    """
+    Raised when the dispatch failed for a reason outside its configuration and a
+    later attempt may succeed: the remote could not be reached, dropped the
+    connection or was busy. An automation retries these, and only these, when the
+    failed node asks for it. So it must only be raised where the failure is known
+    to be a passing one, never from a catch-all branch.
+    """
+
+
 class ServiceImproperlyConfiguredDispatchException(DispatchException):
     """Raised when trying to dispatch a service that is not fully configured."""
+
+
+class RemoteBusyDispatchException(
+    ServiceImproperlyConfiguredDispatchException, RuntimeDispatchException
+):
+    """
+    Raised when the remote was reached and asked for the request to be repeated
+    later, because of a rate limit. It is reported like any other refusal of that
+    remote, but a retry is expected to help.
+    """
 
 
 class InvalidContextDispatchException(DispatchException):

@@ -30,7 +30,7 @@ use it; the service's own name stays the default label on the canvas.
 | Web (starts)          | cyan    | When a web request arrives                                                        |
 | Records               | sage    | Add a row · Update a row · Find a row · Find rows · Summarise rows · Delete a row |
 | Messages              | blue    | Send an email · Post to Slack (Slack's logo)                                      |
-| Logic                 | purple  | Split into branches · Repeat for each item                                        |
+| Logic                 | purple  | Split into branches · Repeat for each item · Wait                                 |
 | AI                    | magenta | Ask AI                                                                            |
 | Web                   | cyan    | Call a web address                                                                |
 
@@ -55,6 +55,7 @@ by purpose:
 |                      | Post new rows to Slack          | row added → post to Slack                                  |
 |                      | Email when a row changes        | row changed → send an email                                |
 |                      | Email the person in charge      | row added → find a row (the linked person) → send an email |
+|                      | Follow up after a while         | row added → wait → find a row (read again) → send an email |
 | Keep tables in order | Create a follow-up task         | row added → add a row                                      |
 |                      | Archive finished rows           | row changed → add a row (archive) → delete a row           |
 |                      | Keep a log of deleted rows      | row deleted → add a row                                    |
@@ -145,3 +146,38 @@ does, and a status — "Set up" or the reason it is not.
 - **Plain-language summary of settings** on the cards ("in Tasks, when Status
   changes"): each service type would need a describer.
 - **Run history on the canvas** (last run's outcome per step).
+
+## Steps ported from Baserow 3 (2026-12-30)
+
+### Trying a step again
+
+A step that calls something outside of Jadawel, or that works with rows, has an "If this
+step fails" section: stop the run (the default), or try again up to 5 times. The waits are
+2, 5, 15, 30 and 60 seconds. They don't hold a worker.
+
+- Only failures that can pass are retried: a server that doesn't answer, a rate limit, an
+  AI provider error. A missing field or a wrong password fails at once.
+- "Also try again when" is a formula on the result of the step, for example an HTTP
+  answer of 500. An HTTP request with such an answer is a success otherwise.
+- Only the failed step runs again. What it changed in the database is undone first,
+  unless its own result was the reason to try again.
+- The history shows each try with its error. Testing a single step never retries.
+
+Splitting into branches, repeating for each item, waiting and answering a web request
+don't have this section: they would fail in the same way again.
+
+### Wait
+
+"Wait" pauses the run for a number of seconds, at most 6 hours
+(`JADAWEL_AUTOMATION_WAIT_MAX_SECONDS`), then goes on. The time can come from a field.
+
+- A waiting run takes no worker. It is stored in the database, so it survives a restart, a
+  deploy and an emptied Redis: a task that runs every minute picks up the runs that are
+  late, also in the middle of a loop.
+- The run goes on with the version of the workflow it started with. When the workflow was
+  paused, disabled or deleted meanwhile, the run is stopped and its history says why.
+  Baserow lets such a run go on.
+- Stopping a waiting run works at once.
+- A run may take 24 hours in all (`JADAWEL_AUTOMATION_WORKFLOW_TIMEOUT_HOURS`). A wait
+  that would end later fails when it starts.
+- Testing the single step doesn't wait. Testing the whole workflow does.

@@ -32,12 +32,10 @@
           {{ item.message }}
         </div>
         <NodeHistory
-          v-for="nodeId in rootNodeIds"
+          v-for="entry in entries"
           v-else
-          :key="nodeId"
-          :node-id="nodeId"
-          :node-histories="nodeHistoriesByNode[nodeId] || []"
-          :child-node-histories-by-parent="childNodeHistoriesByParent"
+          :key="entry.key"
+          :entry="entry"
           :depth="0"
         />
         <div class="workflow-history__run-time">
@@ -45,6 +43,12 @@
         </div>
       </template>
       <template v-else>
+        <NodeHistory
+          v-for="entry in entries"
+          :key="entry.key"
+          :entry="entry"
+          :depth="0"
+        />
         <div class="workflow-history__run-time">
           {{ totalRunTimeMessage }}
         </div>
@@ -80,6 +84,7 @@ import historySuccessIcon from '@jadawel/modules/core/assets/images/history-succ
 import historyFailedIcon from '@jadawel/modules/core/assets/images/history-failed.svg?url'
 import historyDisabledIcon from '@jadawel/modules/core/assets/images/history-disabled.svg?url'
 import NodeHistory from '@jadawel/modules/automation/components/workflow/sidePanels/NodeHistory.vue'
+import { buildHistoryTree } from '@jadawel/modules/arabase/automation/historyTree'
 
 const app = useNuxtApp()
 const store = useStore()
@@ -203,62 +208,10 @@ const historyTitlePrefix = computed(() => {
 })
 
 /**
- * Return an array of root node IDs, e.g. nodes that do not have a parent node.
- *
- * WorkflowHistory only renders the root nodes directly via NodeHistory.
- * NodeHistory then renders any child nodes recursively. This makes it easy
- * to correctly nest child nodes as well as their expandable content.
+ * The steps in the order they ran. Only those outside of a loop are rendered here,
+ * NodeHistory renders the steps in its iterations.
  */
-const rootNodeIds = computed(() => {
-  const _rootNodeIds = []
-  for (const nodeHistory of props.item.node_histories) {
-    if (
-      nodeHistory.parent_node_id == null &&
-      !_rootNodeIds.includes(nodeHistory.node)
-    ) {
-      _rootNodeIds.push(nodeHistory.node)
-    }
-  }
-  return _rootNodeIds
-})
-
-/**
- * Return an object where keys are node IDs and values are an array of node
- * histories for that node.
- *
- * This is used to show the correct histories (node status, run number) are
- * shown in the NodeHistory.
- */
-const nodeHistoriesByNode = computed(() => {
-  const _nodeHistoriesByNode = {}
-  for (const nodeHistory of props.item.node_histories) {
-    if (!_nodeHistoriesByNode[nodeHistory.node]) {
-      _nodeHistoriesByNode[nodeHistory.node] = []
-    }
-    _nodeHistoriesByNode[nodeHistory.node].push(nodeHistory)
-  }
-  return _nodeHistoriesByNode
-})
-
-/**
- * Return an object where keys are parent node IDs and values are an array
- * of child node histories for that node.
- *
- * This is used to determine if a node has children, as well as the number of
- * runs for a collection node.
- */
-const childNodeHistoriesByParent = computed(() => {
-  const _childNodeHistoriesByParent = {}
-  for (const nodeHistory of props.item.node_histories) {
-    if (nodeHistory.parent_node_id != null) {
-      const parent = nodeHistory.parent_node_id
-      if (!_childNodeHistoriesByParent[parent])
-        _childNodeHistoriesByParent[parent] = []
-      _childNodeHistoriesByParent[parent].push(nodeHistory)
-    }
-  }
-  return _childNodeHistoriesByParent
-})
+const entries = computed(() => buildHistoryTree(props.item.node_histories))
 
 const historyIconPath = computed(() => {
   switch (props.item.status) {

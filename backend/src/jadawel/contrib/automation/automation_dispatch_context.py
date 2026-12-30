@@ -45,6 +45,10 @@ class AutomationDispatchContext(DispatchContext):
         self.history = history
         self.simulate_until_node = simulate_until_node
         self.current_iterations: Dict[int, int] = {}
+        # Only set while the retry condition of a node is evaluated, which is the
+        # only formula that can read the result of its own node.
+        self.current_node: Optional[AutomationActionNode] = None
+        self.current_node_result: Optional[Dict] = None
 
         if current_iterations:
             # The keys are strings due to JSON serialization by Celery. We need
@@ -73,6 +77,8 @@ class AutomationDispatchContext(DispatchContext):
     def clone(self, **kwargs):
         new_context = super().clone(**kwargs)
         new_context.current_iterations = {**self.current_iterations}
+        new_context.current_node = self.current_node
+        new_context.current_node_result = self.current_node_result
         return new_context
 
     def get_iteration_path(self, node):

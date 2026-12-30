@@ -24,6 +24,7 @@ import {
   LocalJadawelAggregateRowsActionNodeType,
   CoreHttpRequestNodeType,
   CoreIteratorNodeType,
+  CoreWaitNodeType,
   CoreSMTPEmailNodeType,
   CoreRouterNodeType,
   CorePeriodicTriggerNodeType,
@@ -46,6 +47,7 @@ import { AutomationGuidedTourType } from '@jadawel/modules/automation/guidedTour
 import {
   PreviousNodeDataProviderType,
   CurrentIterationDataProviderType,
+  CurrentNodeDataProviderType,
 } from '@jadawel/modules/automation/dataProviderTypes'
 
 export default defineNuxtPlugin({
@@ -90,6 +92,10 @@ export default defineNuxtPlugin({
       'automationDataProvider',
       new CurrentIterationDataProviderType(context)
     )
+    $registry.register(
+      'automationDataProvider',
+      new CurrentNodeDataProviderType(context)
+    )
 
     // Automation node types
     $registry.register(
@@ -113,6 +119,7 @@ export default defineNuxtPlugin({
     $registry.register('node', new CoreRouterNodeType(context))
     $registry.register('node', new CoreResponseNodeType(context))
     $registry.register('node', new CoreIteratorNodeType(context))
+    $registry.register('node', new CoreWaitNodeType(context))
     $registry.register('node', new SlackWriteMessageNodeType(context))
     $registry.register('node', new LocalJadawelDeleteRowActionNodeType(context))
     $registry.register('node', new LocalJadawelGetRowActionNodeType(context))

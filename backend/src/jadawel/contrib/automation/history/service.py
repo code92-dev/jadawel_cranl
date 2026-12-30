@@ -13,6 +13,7 @@ from jadawel.contrib.automation.workflows.operations import (
 )
 from jadawel.contrib.automation.workflows.signals import (
     automation_workflow_dispatch_cancellation_requested,
+    automation_workflow_dispatch_done,
 )
 from jadawel.core.handler import CoreHandler
 
@@ -89,5 +90,12 @@ class AutomationHistoryService:
         automation_workflow_dispatch_cancellation_requested.send(
             self, workflow_history=workflow_history, user=user
         )
+
+        if self.handler.cancel_waiting_workflow_history(workflow_history):
+            workflow_history = self.handler.get_workflow_history(workflow_history.id)
+            self.handler.ensure_default_response(workflow_history)
+            automation_workflow_dispatch_done.send(
+                self, workflow_history=workflow_history
+            )
 
         return workflow_history

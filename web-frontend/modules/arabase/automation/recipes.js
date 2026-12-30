@@ -45,6 +45,13 @@ export const RECIPES = [
     trigger: 'local_jadawel_rows_created',
     steps: ['local_jadawel_get_row', 'smtp_email'],
   },
+  {
+    key: 'follow_up_later',
+    category: 'notify',
+    trigger: 'local_jadawel_rows_created',
+    // The row is read again after the wait: it may have changed meanwhile.
+    steps: ['wait', 'local_jadawel_get_row', 'smtp_email'],
+  },
   // Keep tables in order
   {
     key: 'task_for_new_row',

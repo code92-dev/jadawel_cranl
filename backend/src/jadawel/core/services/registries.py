@@ -1,10 +1,12 @@
 from abc import ABC, abstractmethod
+from contextlib import nullcontext
 from dataclasses import fields
 from enum import Enum
 from typing import Any, Callable, Dict, List, Optional, Tuple, Type, TypeVar
 
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
+from django.db import transaction
 
 from loguru import logger
 from rest_framework.exceptions import ValidationError as DRFValidationError
@@ -494,10 +496,24 @@ class ServiceType(
         ):
             return DispatchResult(**sample_data)
 
+        # When the caller has a transaction open, the dispatch gets a savepoint of
+        # its own. A failed dispatch then leaves none of its changes behind, and a
+        # database error in it doesn't prevent the caller from storing the failure.
+        # A caller without a transaction isn't given one, so that no transaction is
+        # held open while an external service answers.
+        savepoint = (
+            transaction.atomic()
+            if transaction.get_connection().in_atomic_block
+            else nullcontext()
+        )
+
         try:
-            resolved_values = self.resolve_service_formulas(service, dispatch_context)
-            data = self.dispatch_data(service, resolved_values, dispatch_context)
-            serialized_data = self.dispatch_transform(data)
+            with savepoint:
+                resolved_values = self.resolve_service_formulas(
+                    service, dispatch_context
+                )
+                data = self.dispatch_data(service, resolved_values, dispatch_context)
+                serialized_data = self.dispatch_transform(data)
         except Exception as e:
             if dispatch_context.use_sample_data and (
                 dispatch_context.update_sample_data_for is None
@@ -513,12 +529,31 @@ class ServiceType(
             ):
                 sample_data = {}
                 for field in fields(serialized_data):
+                    if not field.metadata.get("sample_data", True):
+                        continue
                     value = getattr(serialized_data, field.name)
                     sample_data[field.name] = value
 
                 service.sample_data = sample_data
                 service.save()
             return serialized_data
+
+    def resume_dispatch(
+        self,
+        service: ServiceSubClass,
+        state: Dict[str, Any],
+        dispatch_context: DispatchContext,
+    ) -> DispatchResult:
+        """
+        Finishes a dispatch that returned a `PendingDispatch`, once its time has come.
+
+        :param service: The service that was dispatched.
+        :param state: The state of that `PendingDispatch`.
+        :param dispatch_context: The context used for the dispatch.
+        :return: The final result of the dispatch.
+        """
+
+        raise NotImplementedError(f"The {self.type} service can't be resumed.")
 
     def remove_unused_field_names(
         self,
