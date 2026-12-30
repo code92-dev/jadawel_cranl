@@ -25,6 +25,7 @@ from arabase.mcp.protection.policy_state import (
     MCPProtectedFieldBinding,
     protected_output_fields,
 )
+from arabase.permissions.viewer_role import WORKSPACE_USER_PERMISSION_VIEWER
 from arabase.views.app.constants import (
     ADD,
     EDIT,
@@ -47,6 +48,7 @@ from jadawel.contrib.database.table.operations import (
     ListRowsDatabaseTableOperationType,
 )
 from jadawel.core.handler import CoreHandler
+from jadawel.core.models import WorkspaceUser
 from jadawel.core.types import PermissionCheck
 
 RIGHT_OPERATIONS = {
@@ -101,15 +103,23 @@ def protected_field_ids(workspace_id: int, table_ids: Iterable[int]) -> dict:
     A page is usually written by an assistant and can send what it is handed
     elsewhere, so it is treated like one, whichever endpoint wrote it. None for a
     table whose lineage cannot be proven: nothing of it is given out.
+
+    A viewer may keep fields from their own assistant, which takes them from no page:
+    they would change it for everyone. A field somebody else protects stays protected.
     """
 
+    viewers = WorkspaceUser.objects.filter(
+        workspace_id=workspace_id, permissions=WORKSPACE_USER_PERMISSION_VIEWER
+    )
     bindings = tuple(
         MCPProtectedFieldBinding(
             field_id=field_id, table_id=table_id, field_name=name, field_type=""
         )
         for field_id, table_id, name in MCPProtectedField.objects.filter(
             policy__endpoint__workspace_id=workspace_id
-        ).values_list("field_id", "field__table_id", "field__name")
+        )
+        .exclude(policy__endpoint__user_id__in=viewers.values("user_id"))
+        .values_list("field_id", "field__table_id", "field__name")
     )
     result = {}
     for table_id in table_ids:
