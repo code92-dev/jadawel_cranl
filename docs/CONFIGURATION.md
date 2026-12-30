@@ -32,6 +32,7 @@ variable and the two should always be set together.
 | `JADAWEL_SECURE_HSTS_PRELOAD` | Adds `preload` to HSTS. Do not enable until you intend to submit the domain. | off |
 | `JADAWEL_CONTACT_FORM_RATE` | DRF rate for the public contact endpoint, e.g. `5/hour`. An unparseable value is ignored with a warning rather than failing every request. | `5/hour` |
 | `JADAWEL_DASHBOARD_AUTH_RATE` | DRF rate for guessing a public dashboard's share password, keyed per link and caller. | `10/hour` |
+| `JADAWEL_SEND_RESET_PASSWORD_EMAIL_RATE_LIMIT` | Password reset emails sent to one address, e.g. `5/h` (`s`, `m` or `h`). Requests above it get the normal answer but no email. | `5/h` |
 | `JADAWEL_DASHBOARD_SHARE_TOKEN_HOURS` | How long the token issued after entering a share password stays valid. | `168` |
 | `JADAWEL_PAGE_VIEW_EXTERNAL_HOSTS` | Comma-separated CDN origins a Page view may load scripts, styles and fonts from, and only when that view has `allow_external_resources` turned on. Never widens `connect-src`, so a page still cannot send its rows anywhere. See `docs/PAGE_VIEW.md`. | jsDelivr, unpkg, cdnjs, Google Fonts |
 | `JADAWEL_SANAD_MONTHLY_TURN_LIMIT` | Messages Sanad answers per workspace per calendar month (UTC), for workspaces without their own limit. Read at call time; empty, `0` or not a number means no limit. See `docs/SANAD_AI_ASSISTANT.md#budget`. | unlimited |

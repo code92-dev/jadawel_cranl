@@ -31,7 +31,6 @@ from jadawel.api.two_factor_auth.tokens import Require2faToken
 from jadawel.api.user.schemas import authenticated_user_response_schema
 from jadawel.api.user.serializers import log_in_user
 from jadawel.api.utils import DiscriminatorCustomFieldsMappingSerializer
-from jadawel.core.models import User
 from jadawel.core.two_factor_auth.actions import (
     ConfigureTwoFactorAuthActionType,
     DisableTwoFactorAuthActionType,
@@ -210,16 +209,24 @@ class VerifyTOTPAuthView(APIView):
         Verifies TOTP two-factor authentication.
         """
 
+        # The user must come from the token, which proves the password was given. An
+        # email in the body could name an account the caller has no password for.
+        user = request.two_factor_user
+
         def verify():
-            TwoFactorAuthHandler().verify(TOTPAuthProviderType.type, **data)
+            TwoFactorAuthHandler().verify(
+                TOTPAuthProviderType.type,
+                email=user.email,
+                code=data.get("code"),
+                backup_code=data.get("backup_code"),
+            )
 
         rate_limit(
             rate=RateLimit.from_string("10/m"),
-            key=f"two_fa_verify:totp:{data.get('email', '')}",
+            key=f"two_fa_verify:totp:{user.id}",
             raise_exception=True,
         )(verify)()
 
-        user = User.objects.filter(email=data["email"]).first()
         return_data = log_in_user(request, user)
 
         return Response(

@@ -24,7 +24,6 @@ from jadawel.core.exceptions import (
     ApplicationDoesNotExist,
     ApplicationNotInWorkspace,
     ApplicationTypeDoesNotExist,
-    BaseURLHostnameNotAllowed,
     DuplicateApplicationMaxLocksExceededException,
     IsNotAdminError,
     LastAdminOfWorkspace,
@@ -537,29 +536,20 @@ def test_send_workspace_invitation_email(data_fixture, mailoutbox):
     workspace_invitation = data_fixture.create_workspace_invitation()
     handler = CoreHandler()
 
-    with pytest.raises(BaseURLHostnameNotAllowed):
-        handler.send_workspace_invitation_email(
-            invitation=workspace_invitation, base_url="http://test.nl/workspace-invite"
-        )
-
     signer = handler.get_workspace_invitation_signer()
     handler.send_workspace_invitation_email(
         invitation=workspace_invitation,
-        base_url="http://localhost:3000/workspace-invite",
     )
 
     assert len(mailoutbox) == 1
     email = mailoutbox[0]
 
-    assert (
-        email.subject == f"{workspace_invitation.invited_by.first_name} invited you "
-        f"to {workspace_invitation.workspace.name} - Jadawel"
-    )
+    assert email.subject == "You have been invited to collaborate on Jadawel"
     assert email.from_email == "no-reply@localhost"
     assert workspace_invitation.email in email.to
 
     html_body = email.alternatives[0][0]
-    search_url = "http://localhost:3000/workspace-invite/"
+    search_url = "http://localhost:3000/workspace-invitation/"
     start_url_index = html_body.index(search_url)
 
     assert start_url_index != -1
@@ -581,15 +571,10 @@ def test_send_workspace_invitation_email_in_different_language(
     handler = CoreHandler()
     handler.send_workspace_invitation_email(
         invitation=workspace_invitation,
-        base_url="http://localhost:3000/workspace-invite",
     )
 
     assert len(mailoutbox) == 1
-    assert (
-        mailoutbox[0].subject
-        == f"دعاك {workspace_invitation.invited_by.first_name} إلى "
-        f"{workspace_invitation.workspace.name} - جداول"
-    )
+    assert mailoutbox[0].subject == "لديك دعوة للتعاون في جداول"
 
 
 @pytest.mark.django_db
@@ -612,7 +597,6 @@ def test_create_workspace_invitation(mock_send_email, data_fixture):
             workspace=workspace,
             email="test@test.nl",
             permissions="ADMIN",
-            base_url="http://localhost:3000/invite",
         )
 
     with pytest.raises(UserInvalidWorkspacePermissionsError):
@@ -621,7 +605,6 @@ def test_create_workspace_invitation(mock_send_email, data_fixture):
             workspace=workspace,
             email="test@test.nl",
             permissions="ADMIN",
-            base_url="http://localhost:3000/invite",
         )
 
     with pytest.raises(WorkspaceUserAlreadyExists):
@@ -630,7 +613,6 @@ def test_create_workspace_invitation(mock_send_email, data_fixture):
             workspace=workspace,
             email=user_3.email,
             permissions="ADMIN",
-            base_url="http://localhost:3000/invite",
         )
 
     invitation = handler.create_workspace_invitation(
@@ -638,7 +620,6 @@ def test_create_workspace_invitation(mock_send_email, data_fixture):
         workspace=workspace,
         email="test@test.nl",
         permissions="ADMIN",
-        base_url="http://localhost:3000/invite",
     )
     assert invitation.invited_by_id == user.id
     assert invitation.workspace_id == workspace.id
@@ -648,7 +629,6 @@ def test_create_workspace_invitation(mock_send_email, data_fixture):
 
     mock_send_email.assert_called_once()
     assert mock_send_email.call_args[0][0].id == invitation.id
-    assert mock_send_email.call_args[0][1] == "http://localhost:3000/invite"
 
     # Because there already is an invitation for this email and workspace, it must be
     # updated instead of having duplicates.
@@ -657,7 +637,6 @@ def test_create_workspace_invitation(mock_send_email, data_fixture):
         workspace=workspace,
         email="test@test.nl",
         permissions="MEMBER",
-        base_url="http://localhost:3000/invite",
     )
     assert invitation.invited_by_id == user.id
     assert invitation.workspace_id == workspace.id
@@ -670,7 +649,6 @@ def test_create_workspace_invitation(mock_send_email, data_fixture):
         workspace=workspace,
         email="test2@test.nl",
         permissions="ADMIN",
-        base_url="http://localhost:3000/invite",
     )
     assert invitation.invited_by_id == user.id
     assert invitation.workspace_id == workspace.id
@@ -683,7 +661,6 @@ def test_create_workspace_invitation(mock_send_email, data_fixture):
         workspace=workspace,
         email="test3@test.nl",
         permissions="ADMIN",
-        base_url="http://localhost:3000/invite",
     )
     assert invitation.invited_by_id == user.id
     assert invitation.workspace_id == workspace.id
@@ -788,8 +765,9 @@ def test_accept_workspace_invitation(data_fixture):
     workspace_user = handler.accept_workspace_invitation(
         user=user_1, invitation=workspace_invitation
     )
+    # An existing member keeps their role.
     assert workspace_user.workspace_id == workspace.id
-    assert workspace_user.permissions == "ADMIN"
+    assert workspace_user.permissions == "MEMBER"
     assert WorkspaceInvitation.objects.all().count() == 0
     assert WorkspaceUser.objects.all().count() == 1
 
@@ -1505,3 +1483,42 @@ def test_create_initial_workspace(data_fixture):
         assert model_2_results[3].order == Decimal("4.00000000000000000000")
 
         plugin_mock.create_initial_workspace.assert_called_with(user, workspace)
+
+
+@pytest.mark.django_db
+def test_accept_workspace_invitation_keeps_role_of_existing_member(data_fixture):
+    user = data_fixture.create_user(email="test@test.nl")
+    workspace = data_fixture.create_workspace(user=user)
+    order = WorkspaceUser.objects.get(user=user, workspace=workspace).order
+    invitation = data_fixture.create_workspace_invitation(
+        email="test@test.nl", permissions="MEMBER", workspace=workspace
+    )
+
+    with patch("jadawel.core.handler.workspace_user_added.send") as user_added:
+        workspace_user = CoreHandler().accept_workspace_invitation(user, invitation)
+
+    assert workspace_user.permissions == "ADMIN"
+    assert workspace_user.order == order
+    assert not WorkspaceInvitation.objects.exists()
+    user_added.assert_not_called()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_workspace_invitation_email_does_not_carry_links_of_the_inviter(
+    data_fixture, mailoutbox
+):
+    invited_by = data_fixture.create_user(first_name="Bank evil.com " + "x" * 100)
+    workspace = data_fixture.create_workspace(name="Win now www.evil.com " + "y" * 100)
+    invitation = data_fixture.create_workspace_invitation(
+        invited_by=invited_by, workspace=workspace
+    )
+
+    CoreHandler().send_workspace_invitation_email(invitation)
+
+    email = mailoutbox[0]
+    assert email.subject == "You have been invited to collaborate on Jadawel"
+    for content in [email.body, email.alternatives[0][0]]:
+        assert "evil.com" not in content
+        assert "evil.\u200bcom" in content
+        assert "x" * 60 not in content
+        assert "y" * 60 not in content

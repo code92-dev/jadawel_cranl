@@ -968,3 +968,67 @@ def test_admin_impersonate_tokens_are_marked_and_stay_marked_after_refresh(
     # The user's own tokens carry no such claim.
     own = str(RefreshToken.for_user(user_to_impersonate).access_token)
     assert IMPERSONATED_BY_CLAIM not in AccessToken(own)
+
+
+@pytest.mark.django_db
+def test_admin_impersonate_deactivated_user(api_client, data_fixture):
+    _, token = data_fixture.create_user_and_token(is_staff=True)
+    user_to_impersonate = data_fixture.create_user(is_active=False)
+
+    response = api_client.post(
+        reverse("api:admin:users:impersonate"),
+        {"user": user_to_impersonate.id},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json()["user"][0].startswith("Invalid pk")
+
+
+@pytest.mark.django_db
+def test_admin_password_change_invalidates_the_users_existing_tokens(
+    api_client, data_fixture
+):
+    data_fixture.create_password_provider()
+    admin = data_fixture.create_user(is_staff=True)
+    user = data_fixture.create_user()
+
+    with freeze_time("2026-11-05 12:00:00"):
+        refresh_token = RefreshToken.for_user(user)
+        access_token = str(refresh_token.access_token)
+        refresh_token = str(refresh_token)
+
+    def list_workspaces():
+        return api_client.get(
+            reverse("api:workspaces:list"), HTTP_AUTHORIZATION=f"JWT {access_token}"
+        )
+
+    with freeze_time("2026-11-05 12:01:00"):
+        assert list_workspaces().status_code == HTTP_200_OK
+
+    with freeze_time("2026-11-05 12:02:00"):
+        admin_token = str(AccessToken.for_user(admin))
+        response = api_client.patch(
+            reverse("api:admin:users:edit", kwargs={"user_id": user.id}),
+            {"password": "a-brand-new-password"},
+            format="json",
+            HTTP_AUTHORIZATION=f"JWT {admin_token}",
+        )
+        assert response.status_code == HTTP_200_OK
+
+    with freeze_time("2026-11-05 12:03:00"):
+        assert list_workspaces().status_code == HTTP_401_UNAUTHORIZED
+
+        response = api_client.post(
+            reverse("api:user:token_refresh"),
+            {"refresh_token": refresh_token},
+            format="json",
+        )
+        assert response.status_code == HTTP_401_UNAUTHORIZED
+
+        response = api_client.post(
+            reverse("api:user:token_auth"),
+            {"email": user.email, "password": "a-brand-new-password"},
+            format="json",
+        )
+        assert response.status_code == HTTP_200_OK

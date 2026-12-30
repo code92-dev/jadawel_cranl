@@ -221,8 +221,8 @@ msgstr ""
 
 #: src/jadawel/core/emails.py:115
 #, python-format
-msgid "%(by)s invited you to %(workspace_name)s - جداول"
-msgstr "%(by)s invited you to %(workspace_name)s - Jadawel"
+msgid "You have been invited to collaborate on جداول"
+msgstr "You have been invited to collaborate on Jadawel"
 
 #: src/jadawel/core/emails.py:148
 msgid "You have 1 new notification - جداول"

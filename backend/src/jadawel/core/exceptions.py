@@ -187,6 +187,13 @@ class WorkspaceInvitationDoesNotExist(Exception):
     """
 
 
+class WorkspaceInvitationEmailNotVerified(Exception):
+    """
+    Raised when the user accepts an invitation without the token from the invitation
+    email, while their email address isn't verified.
+    """
+
+
 class WorkspaceInvitationEmailMismatch(Exception):
     """
     Raised when the workspace invitation email is not the expected email address.

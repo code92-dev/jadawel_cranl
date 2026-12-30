@@ -38,6 +38,7 @@ from .operations import (
     ListWorkspaceUsersWorkspaceOperationType,
     ReadInvitationWorkspaceOperationType,
     ReadWorkspaceOperationType,
+    RestoreWorkspaceOperationType,
     UpdateSettingsOperationType,
     UpdateWorkspaceInvitationType,
     UpdateWorkspaceOperationType,
@@ -49,6 +50,7 @@ from .registries import (
     PermissionManagerType,
 )
 from .subjects import AnonymousUserSubjectType, UserSubjectType
+from .trash.operations import EmptyWorkspaceTrashOperationType
 
 User = get_user_model()
 
@@ -326,6 +328,8 @@ class BasicPermissionManagerType(PermissionManagerType):
         ListWorkspaceUsersWorkspaceOperationType.type,
         UpdateWorkspaceOperationType.type,
         DeleteWorkspaceOperationType.type,
+        RestoreWorkspaceOperationType.type,
+        EmptyWorkspaceTrashOperationType.type,
         UpdateWorkspaceUserOperationType.type,
         DeleteWorkspaceUserOperationType.type,
     ]

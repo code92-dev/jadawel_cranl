@@ -22,8 +22,11 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from jadawel.api.user.registries import UserDataType, user_data_registry
 from jadawel.contrib.database.models import Database, Table
 from jadawel.core.handler import CoreHandler
-from jadawel.core.models import Workspace, WorkspaceUser
+from jadawel.core.models import Settings, Workspace, WorkspaceUser
+from jadawel.core.two_factor_auth.handler import TwoFactorAuthHandler
+from jadawel.core.user.actions import SendResetUserPasswordActionType
 from jadawel.core.user.handler import UserHandler
+from jadawel.throttling.types import RateLimit
 
 User = get_user_model()
 
@@ -543,7 +546,7 @@ def test_send_reset_password_email(data_fixture, client, mailoutbox):
 
     response = client.post(
         reverse("api:user:send_reset_password_email"),
-        {"email": "unknown@localhost.nl", "base_url": "http://localhost:3000"},
+        {"email": "unknown@localhost.nl"},
         format="json",
     )
     assert response.status_code == 204
@@ -551,17 +554,7 @@ def test_send_reset_password_email(data_fixture, client, mailoutbox):
 
     response = client.post(
         reverse("api:user:send_reset_password_email"),
-        {"email": "test@localhost.nl", "base_url": "http://test.nl"},
-        format="json",
-    )
-    response_json = response.json()
-    assert response.status_code == HTTP_400_BAD_REQUEST
-    assert response_json["error"] == "ERROR_HOSTNAME_IS_NOT_ALLOWED"
-    assert len(mailoutbox) == 0
-
-    response = client.post(
-        reverse("api:user:send_reset_password_email"),
-        {"email": "test@localhost.nl", "base_url": "http://localhost:3000"},
+        {"email": "test@localhost.nl"},
         format="json",
     )
     assert response.status_code == 204
@@ -569,7 +562,7 @@ def test_send_reset_password_email(data_fixture, client, mailoutbox):
 
     response = client.post(
         reverse("api:user:send_reset_password_email"),
-        {"email": " teST@locAlhost.nl ", "base_url": "http://localhost:3000"},
+        {"email": " teST@locAlhost.nl "},
         format="json",
     )
     assert response.status_code == 204
@@ -584,7 +577,7 @@ def test_send_reset_password_email(data_fixture, client, mailoutbox):
 
     response = client.post(
         reverse("api:user:send_reset_password_email"),
-        {"email": " teST@locAlhost.nl ", "base_url": "http://localhost:3000"},
+        {"email": " teST@locAlhost.nl "},
         format="json",
     )
 
@@ -600,7 +593,7 @@ def test_send_reset_password_email_password_auth_disabled(
 
     response = api_client.post(
         reverse("api:user:send_reset_password_email"),
-        {"email": "test@localhost.nl", "base_url": "http://localhost:3000"},
+        {"email": "test@localhost.nl"},
         format="json",
     )
 
@@ -621,7 +614,7 @@ def test_send_reset_password_email_password_auth_disabled_staff(
 
     response = api_client.post(
         reverse("api:user:send_reset_password_email"),
-        {"email": "test@localhost.nl", "base_url": "http://localhost:3000"},
+        {"email": "test@localhost.nl"},
         format="json",
     )
 
@@ -1285,7 +1278,6 @@ def test_send_change_email_confirmation(data_fixture, client, mailoutbox):
         {
             "new_email": "newemail@test.nl",
             "password": "wrongpassword",
-            "base_url": f"{settings.PUBLIC_WEB_FRONTEND_URL}/change-email",
         },
         format="json",
         HTTP_AUTHORIZATION=f"JWT {token}",
@@ -1300,7 +1292,6 @@ def test_send_change_email_confirmation(data_fixture, client, mailoutbox):
         {
             "new_email": "existing@test.nl",
             "password": valid_password,
-            "base_url": f"{settings.PUBLIC_WEB_FRONTEND_URL}/change-email",
         },
         format="json",
         HTTP_AUTHORIZATION=f"JWT {token}",
@@ -1314,7 +1305,6 @@ def test_send_change_email_confirmation(data_fixture, client, mailoutbox):
         {
             "new_email": "newemail@test.nl",
             "password": valid_password,
-            "base_url": f"{settings.PUBLIC_WEB_FRONTEND_URL}/change-email",
         },
         format="json",
         HTTP_AUTHORIZATION=f"JWT {token}",
@@ -1340,7 +1330,6 @@ def test_send_change_email_confirmation_password_auth_disabled(
         {
             "new_email": "newemail@test.nl",
             "password": valid_password,
-            "base_url": f"{settings.PUBLIC_WEB_FRONTEND_URL}/change-email",
         },
         format="json",
         HTTP_AUTHORIZATION=f"JWT {token}",
@@ -1368,7 +1357,6 @@ def test_send_change_email_confirmation_without_password(
         {
             "new_email": "newemail@test.nl",
             "password": "dummy_password",  # Provided but user has no password
-            "base_url": f"{settings.PUBLIC_WEB_FRONTEND_URL}/change-email",
         },
         format="json",
         HTTP_AUTHORIZATION=f"JWT {token}",
@@ -1395,7 +1383,6 @@ def test_change_email(data_fixture, client, mailoutbox):
         {
             "new_email": "newemail@test.nl",
             "password": valid_password,
-            "base_url": f"{settings.PUBLIC_WEB_FRONTEND_URL}/change-email",
         },
         format="json",
         HTTP_AUTHORIZATION=f"JWT {token}",
@@ -1629,3 +1616,160 @@ def test_create_user_captcha_only_for_configured_context(client, data_fixture):
     )
     assert response.status_code == HTTP_200_OK
     assert User.objects.filter(email="captcha_context@test.nl").exists()
+
+
+@pytest.mark.django_db
+def test_verify_email_address_does_not_log_in_two_factor_user(client, data_fixture):
+    data_fixture.create_password_provider()
+    user = data_fixture.create_user()
+    data_fixture.configure_totp(user)
+    token = UserHandler().create_email_verification_token(user)
+
+    response = client.post(
+        reverse("api:user:verify_email"), {"token": token}, format="json"
+    )
+
+    assert response.status_code == HTTP_200_OK
+    assert response.json() == {"email": user.email}
+    user.profile.refresh_from_db()
+    assert user.profile.email_verified is True
+
+
+@pytest.mark.django_db
+def test_verify_email_address_logs_in_when_two_factor_is_not_enabled_yet(
+    client, data_fixture
+):
+    data_fixture.create_password_provider()
+    user = data_fixture.create_user()
+    # Started the setup, but never confirmed it with a code.
+    TwoFactorAuthHandler().configure_provider("totp", user)
+    token = UserHandler().create_email_verification_token(user)
+
+    response = client.post(
+        reverse("api:user:verify_email"), {"token": token}, format="json"
+    )
+
+    assert response.status_code == HTTP_200_OK
+    assert "refresh_token" in response.json()
+
+
+@pytest.mark.django_db
+def test_verify_email_address_two_factor_user_password_auth_disabled(
+    client, data_fixture
+):
+    data_fixture.create_password_provider(enabled=False)
+    user = data_fixture.create_user()
+    data_fixture.configure_totp(user)
+    token = UserHandler().create_email_verification_token(user)
+
+    response = client.post(
+        reverse("api:user:verify_email"), {"token": token}, format="json"
+    )
+
+    assert response.status_code == HTTP_401_UNAUTHORIZED
+    assert response.json()["error"] == "ERROR_AUTH_PROVIDER_DISABLED"
+    user.profile.refresh_from_db()
+    assert user.profile.email_verified is False
+
+
+@pytest.mark.django_db(transaction=True)
+@override_settings(
+    JADAWEL_SEND_RESET_PASSWORD_EMAIL_RATE_LIMIT=RateLimit.from_string("2/h")
+)
+def test_send_reset_password_email_is_rate_limited_per_recipient(
+    client, data_fixture, mailoutbox
+):
+    data_fixture.create_password_provider()
+    user = data_fixture.create_user()
+    other_user = data_fixture.create_user()
+
+    def request_email(email):
+        response = client.post(
+            reverse("api:user:send_reset_password_email"),
+            {"email": email},
+            format="json",
+        )
+        # Dropped requests look the same, so they don't reveal the account.
+        assert response.status_code == HTTP_204_NO_CONTENT
+
+    with patch.object(
+        SendResetUserPasswordActionType, "register_action"
+    ) as register_action:
+        for _ in range(3):
+            request_email(user.email)
+
+    assert len(mailoutbox) == 2
+    # The dropped request isn't written to the audit log either.
+    assert register_action.call_count == 2
+
+    request_email(other_user.email)
+    assert len(mailoutbox) == 3
+
+
+@pytest.mark.django_db(transaction=True)
+def test_account_emails_ignore_the_base_url_of_the_request(
+    client, data_fixture, mailoutbox
+):
+    """
+    Only the host of `base_url` used to be checked, so an anonymous request could
+    have the reset token of somebody else sent over plain http, to another port, or
+    to any page of the same host.
+    """
+
+    data_fixture.create_password_provider()
+    user, token = data_fixture.create_user_and_token(password="password")
+
+    for base_url in ["http://localhost:1234/evil", "http://evil.test/", None]:
+        body = {"base_url": base_url} if base_url else {}
+        response = client.post(
+            reverse("api:user:send_reset_password_email"),
+            {"email": user.email, **body},
+            format="json",
+        )
+        assert response.status_code == HTTP_204_NO_CONTENT
+        assert "http://localhost:3000/reset-password/" in mailoutbox[-1].body
+        assert "evil" not in mailoutbox[-1].body
+
+        response = client.post(
+            reverse("api:user:send_change_email_confirmation"),
+            {"new_email": "new@test.nl", "password": "password", **body},
+            format="json",
+            HTTP_AUTHORIZATION=f"JWT {token}",
+        )
+        assert response.status_code == HTTP_204_NO_CONTENT
+        assert "http://localhost:3000/change-email/" in mailoutbox[-1].body
+        assert "evil" not in mailoutbox[-1].body
+
+    assert len(mailoutbox) == 6
+
+
+@pytest.mark.django_db
+@override_settings(CELERY_EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend")
+def test_sign_up_from_invitation_email_when_verification_is_enforced(
+    client, data_fixture
+):
+    data_fixture.create_password_provider()
+    data_fixture.update_settings(
+        email_verification=Settings.EmailVerificationOptions.ENFORCED
+    )
+    invitation = data_fixture.create_workspace_invitation(email="new@test.nl")
+    signer = CoreHandler().get_workspace_invitation_signer()
+
+    response = client.post(
+        reverse("api:user:index"),
+        {
+            "name": "New user",
+            "email": "new@test.nl",
+            "password": "thisIsAValidPassword",
+            "authenticate": True,
+            "workspace_invitation_token": signer.dumps(invitation.id),
+        },
+        format="json",
+    )
+
+    # The token from the email proves the address, so nothing is left to verify.
+    assert response.status_code == HTTP_200_OK, response.json()
+    assert "refresh_token" in response.json()
+    user = User.objects.get(email="new@test.nl")
+    assert user.profile.email_verified is True
+    assert user.workspaceuser_set.get().workspace_id == invitation.workspace_id

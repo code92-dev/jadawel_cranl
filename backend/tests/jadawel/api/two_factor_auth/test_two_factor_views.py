@@ -407,7 +407,7 @@ def test_disable_2fa_view(api_client, data_fixture):
 
 
 @pytest.mark.django_db
-def test_verify_totp_view_missing_email(api_client, data_fixture):
+def test_verify_totp_view_missing_code(api_client, data_fixture):
     user, token = data_fixture.create_user_and_token()
     data_fixture.configure_totp(user)
     response = api_client.post(
@@ -421,9 +421,7 @@ def test_verify_totp_view_missing_email(api_client, data_fixture):
     url = reverse("api:two_factor_auth:verify")
     response = api_client.post(
         url,
-        {
-            "code": "1234567",
-        },
+        {"email": user.email},
         format="json",
         HTTP_AUTHORIZATION=f"Bearer {two_fa_token}",
     )
@@ -609,3 +607,66 @@ def test_verify_totp_backup_code_view_invalid(api_client, data_fixture):
     response_json = response.json()
     assert response.status_code == HTTP_401_UNAUTHORIZED, response_json
     assert response_json["error"] == "ERROR_TWO_FACTOR_AUTH_VERIFICATION_FAILED"
+
+
+@pytest.mark.django_db
+def test_verify_totp_view_uses_the_user_of_the_token(api_client, data_fixture):
+    """
+    The code and the 2FA token must belong to the same account. Otherwise someone
+    with their own token could sign in as somebody else with only that person's
+    code, without ever knowing the password.
+    """
+
+    attacker = data_fixture.create_user()
+    victim = data_fixture.create_user()
+    url = reverse("api:two_factor_auth:verify")
+    with freeze_time("2020-02-01 00:00"):
+        attacker_provider = data_fixture.configure_totp(attacker)
+        victim_provider = data_fixture.configure_totp(victim)
+
+    with freeze_time("2020-02-01 00:01"):
+        response = api_client.post(
+            reverse("api:user:token_auth"),
+            {"email": attacker.email, "password": "password"},
+            format="json",
+        )
+        auth = {"HTTP_AUTHORIZATION": f"Bearer {response.json()['token']}"}
+
+        for body in [
+            {"code": pyotp.TOTP(victim_provider.secret).now()},
+            {"backup_code": victim_provider.backup_codes[0]},
+        ]:
+            response = api_client.post(
+                url, {"email": victim.email, **body}, format="json", **auth
+            )
+            assert response.status_code == HTTP_401_UNAUTHORIZED, response.json()
+
+        # The email in the body is ignored and may be left out.
+        response = api_client.post(
+            url,
+            {"code": pyotp.TOTP(attacker_provider.secret).now()},
+            format="json",
+            **auth,
+        )
+        assert response.status_code == HTTP_200_OK, response.json()
+        assert response.json()["user"]["id"] == attacker.id
+
+
+@pytest.mark.django_db
+def test_verify_totp_view_invalid_token(api_client, data_fixture):
+    user, access_token = data_fixture.create_user_and_token()
+    data_fixture.configure_totp(user)
+
+    # A normal access token isn't a 2FA token.
+    for headers in [{}, {"HTTP_AUTHORIZATION": f"Bearer {access_token}"}]:
+        response = api_client.post(
+            reverse("api:two_factor_auth:verify"),
+            {"code": "123456"},
+            format="json",
+            **headers,
+        )
+        assert response.status_code == HTTP_401_UNAUTHORIZED
+        # The login page recognises an expired 2FA token by this message.
+        assert (
+            response.json()["detail"] == "Authentication credentials were not provided."
+        )

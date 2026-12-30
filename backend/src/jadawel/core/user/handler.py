@@ -2,7 +2,6 @@ import hashlib
 import hmac as hmac_module
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional, Tuple
-from urllib.parse import urljoin, urlparse
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -23,7 +22,6 @@ from jadawel.core.auth_provider.handler import PasswordProviderHandler
 from jadawel.core.auth_provider.models import AuthProviderModel
 from jadawel.core.emails import EmailPendingVerificationEmail
 from jadawel.core.exceptions import (
-    BaseURLHostnameNotAllowed,
     WorkspaceInvitationEmailMismatch,
 )
 from jadawel.core.handler import CoreHandler
@@ -45,8 +43,9 @@ from jadawel.core.signals import (
     user_updated,
 )
 from jadawel.core.trash.handler import TrashHandler
-from jadawel.core.utils import generate_hash
+from jadawel.core.utils import generate_hash, get_embedded_share_url
 from jadawel.throttling.handler import rate_limit
+from jadawel.ws.tasks import broadcast_to_users
 
 from ..telemetry.utils import jadawel_trace_methods
 from .emails import (
@@ -251,11 +250,8 @@ class UserHandler(metaclass=jadawel_trace_methods(tracer)):
         # If we have an invitation to a workspace, then accept it.
         if workspace_invitation_token:
             workspace_user = core_handler.accept_workspace_invitation(
-                user, workspace_invitation
+                user, workspace_invitation, token=workspace_invitation_token
             )
-            profile = user.profile
-            profile.email_verified = True
-            profile.save()
 
         if (
             # If the user signs up and installs a template, then we must create a
@@ -455,40 +451,36 @@ class UserHandler(metaclass=jadawel_trace_methods(tracer)):
 
         return URLSafeTimedSerializer(settings.SECRET_KEY, "user-change-email")
 
-    def send_reset_password_email(self, user: AbstractUser, base_url: str):
+    def send_reset_password_email(self, user: AbstractUser) -> bool:
         """
-        Sends an email containing a password reset url to the user.
+        Sends an email containing a password reset url to the user, unless too many
+        were sent to the user recently.
 
         :param user: The user instance.
-        :param base_url: The base url of the frontend, where the user can reset his
-            password. The reset token is appended to the URL (base_url + '/TOKEN').
-            Only the PUBLIC_WEB_FRONTEND_HOSTNAME is allowed as domain name.
         :raises: ResetPasswordDisabledError: If the reset password is disabled.
+        :return: Whether the email was sent.
         """
 
         if not CoreHandler().get_settings().allow_reset_password:
             raise ResetPasswordDisabledError("Reset password is disabled")
 
-        parsed_base_url = urlparse(base_url)
-        if parsed_base_url.hostname not in (
-            settings.PUBLIC_WEB_FRONTEND_HOSTNAME,
-            settings.JADAWEL_EMBEDDED_SHARE_HOSTNAME,
-        ):
-            raise BaseURLHostnameNotAllowed(
-                f"The hostname {parsed_base_url.netloc} is not allowed."
-            )
-
         signer = self.get_reset_password_signer()
         signed_token = signer.dumps([user.id, self._get_password_state_hash(user)])
+        reset_url = get_embedded_share_url(f"reset-password/{signed_token}")
 
-        if not base_url.endswith("/"):
-            base_url += "/"
+        def send_reset_password_email():
+            with translation.override(user.profile.language):
+                email = ResetPasswordEmail(user, reset_url, to=[user.email])
+                email.send()
+            return True
 
-        reset_url = urljoin(base_url, signed_token)
-
-        with translation.override(user.profile.language):
-            email = ResetPasswordEmail(user, reset_url, to=[user.email])
-            email.send()
+        return bool(
+            rate_limit(
+                rate=settings.JADAWEL_SEND_RESET_PASSWORD_EMAIL_RATE_LIMIT,
+                key=user.username,
+                raise_exception=False,
+            )(send_reset_password_email)()
+        )
 
     def reset_password(self, token: str, password: str) -> AbstractUser:
         """
@@ -542,17 +534,10 @@ class UserHandler(metaclass=jadawel_trace_methods(tracer)):
             user.set_password(password)
             user.save()
 
-            # last_password_change is used to invalidate old JWT tokens.
-            user.profile.last_password_change = datetime.now(tz=timezone.utc)
             user.profile.email_verified = True
-            user.profile.save()
-
-        user_password_changed.send(
-            self, user=user, ignore_web_socket_id=getattr(user, "web_socket_id", None)
-        )
-
-        with translation.override(user.profile.language):
-            PasswordChangedEmail(user, to=[user.email]).send()
+            self.password_changed(
+                user, ignore_web_socket_id=getattr(user, "web_socket_id", None)
+            )
 
         return user
 
@@ -585,21 +570,38 @@ class UserHandler(metaclass=jadawel_trace_methods(tracer)):
         user.set_password(new_password)
         user.save()
 
+        self.password_changed(
+            user, ignore_web_socket_id=getattr(user, "web_socket_id", None)
+        )
+
+        return user
+
+    def password_changed(
+        self, user: AbstractUser, ignore_web_socket_id: Optional[str] = None
+    ) -> None:
+        """
+        Ends the existing sessions of a user whose new password has just been set
+        and saved, and tells them by email. Every path that changes a password must
+        call this, otherwise someone holding an old token keeps access.
+
+        :param user: The user whose password was changed.
+        :param ignore_web_socket_id: The real-time connection to keep open, if the
+            user changed their own password from that browser tab.
+        """
+
         # last_password_change is used to invalidate old JWT tokens.
         user.profile.last_password_change = datetime.now(tz=timezone.utc)
         user.profile.save()
 
         user_password_changed.send(
-            self, user=user, ignore_web_socket_id=getattr(user, "web_socket_id", None)
+            self, user=user, ignore_web_socket_id=ignore_web_socket_id
         )
 
         with translation.override(user.profile.language):
             PasswordChangedEmail(user, to=[user.email]).send()
 
-        return user
-
     def send_change_email_confirmation(
-        self, user: AbstractUser, new_email: str, password: str, base_url: str
+        self, user: AbstractUser, new_email: str, password: str
     ):
         """
         Sends an email containing an email change confirmation url to the new email
@@ -608,14 +610,8 @@ class UserHandler(metaclass=jadawel_trace_methods(tracer)):
         :param user: The user where to change the email for.
         :param new_email: The new email address to change to.
         :param password: The current password of the user for verification.
-        :param base_url: The base url of the frontend, where the user can confirm the
-            email change. The confirmation token is appended to the URL
-            (base_url + '/TOKEN'). Only the PUBLIC_WEB_FRONTEND_HOSTNAME is allowed
-            as domain name.
         :raises InvalidPassword: When the provided password is incorrect.
         :raises UserAlreadyExist: When a user with the new email already exists.
-        :raises BaseURLHostnameNotAllowed: When the provided base_url hostname is not
-            allowed.
         :raises AuthProviderDisabled: When the password provider is disabled and the
             user is not staff.
         :raises ChangeEmailNotAllowed: When the user does not have a password set.
@@ -638,22 +634,9 @@ class UserHandler(metaclass=jadawel_trace_methods(tracer)):
         if User.objects.filter(Q(email=new_email) | Q(username=new_email)).exists():
             raise UserAlreadyExist(f"A user with email {new_email} already exists.")
 
-        parsed_base_url = urlparse(base_url)
-        if parsed_base_url.hostname not in (
-            settings.PUBLIC_WEB_FRONTEND_HOSTNAME,
-            settings.JADAWEL_EMBEDDED_SHARE_HOSTNAME,
-        ):
-            raise BaseURLHostnameNotAllowed(
-                f"The hostname {parsed_base_url.netloc} is not allowed."
-            )
-
         signer = self.get_change_email_signer()
         signed_payload = signer.dumps({"user_id": user.id, "new_email": new_email})
-
-        if not base_url.endswith("/"):
-            base_url += "/"
-
-        confirmation_url = urljoin(base_url, signed_payload)
+        confirmation_url = get_embedded_share_url(f"change-email/{signed_payload}")
 
         with translation.override(user.profile.language):
             email = ChangeEmailConfirmationEmail(
@@ -994,6 +977,18 @@ class UserHandler(metaclass=jadawel_trace_methods(tracer)):
         user_profile = user.profile
         user_profile.email_verified = True
         user_profile.save()
+
+        # The link is often opened in another tab, so the tabs that are already open
+        # are told as well, to offer what requires a verified email address.
+        transaction.on_commit(
+            lambda: broadcast_to_users.delay(
+                [user.id],
+                {
+                    "type": "user_data_updated",
+                    "user_data": {"user": {"email_verified": True}},
+                },
+            )
+        )
         return user
 
     def send_email_pending_verification(self, user: User):
@@ -1009,14 +1004,7 @@ class UserHandler(metaclass=jadawel_trace_methods(tracer)):
             raise EmailAlreadyVerified()
 
         token = self.create_email_verification_token(user)
-
-        base_url = (
-            settings.JADAWEL_EMBEDDED_SHARE_URL or settings.PUBLIC_WEB_FRONTEND_URL
-        )
-        if not base_url.endswith("/"):
-            base_url += "/"
-
-        confirm_url = urljoin(base_url, f"verify-email-address/{token}")
+        confirm_url = get_embedded_share_url(f"verify-email-address/{token}")
 
         def send_email():
             with translation.override(user.profile.language):

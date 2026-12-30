@@ -14,7 +14,6 @@ from itsdangerous.exc import BadSignature, SignatureExpired
 from jadawel.contrib.database.fields.models import SelectOption
 from jadawel.contrib.database.models import Database, Table
 from jadawel.core.exceptions import (
-    BaseURLHostnameNotAllowed,
     WorkspaceInvitationDoesNotExist,
     WorkspaceInvitationEmailMismatch,
 )
@@ -281,11 +280,8 @@ def test_send_reset_password_email(data_fixture, mailoutbox):
     user = data_fixture.create_user(email="test@localhost")
     handler = UserHandler()
 
-    with pytest.raises(BaseURLHostnameNotAllowed):
-        handler.send_reset_password_email(user, "http://test.nl/reset-password")
-
     signer = handler.get_reset_password_signer()
-    handler.send_reset_password_email(user, "http://localhost:3000/reset-password")
+    handler.send_reset_password_email(user)
 
     assert len(mailoutbox) == 1
     email = mailoutbox[0]
@@ -312,7 +308,7 @@ def test_send_reset_password_email_in_different_language(data_fixture, mailoutbo
     user = data_fixture.create_user(email="test@localhost", language="ar")
     handler = UserHandler()
 
-    handler.send_reset_password_email(user, "http://localhost:3000/reset-password")
+    handler.send_reset_password_email(user)
 
     assert len(mailoutbox) == 1
     assert mailoutbox[0].subject == "إعادة تعيين كلمة المرور - جداول"
@@ -325,9 +321,7 @@ def test_send_reset_password_email_reset_password_disabled(data_fixture):
     CoreHandler().update_settings(user, allow_reset_password=False)
 
     with pytest.raises(ResetPasswordDisabledError):
-        UserHandler().send_reset_password_email(
-            user, "http://localhost:3000/reset-password"
-        )
+        UserHandler().send_reset_password_email(user)
 
 
 @pytest.mark.django_db
@@ -847,19 +841,12 @@ def test_send_change_email_confirmation(data_fixture, mailoutbox):
     user = data_fixture.create_user(email="test@localhost", password=valid_password)
     handler = UserHandler()
 
-    # Test with invalid hostname
-    with pytest.raises(BaseURLHostnameNotAllowed):
-        handler.send_change_email_confirmation(
-            user, "newemail@localhost", valid_password, "http://test.nl/change-email"
-        )
-
     # Test with incorrect password
     with pytest.raises(InvalidPassword):
         handler.send_change_email_confirmation(
             user,
             "newemail@localhost",
             "wrongpassword",
-            "http://localhost:3000/change-email",
         )
 
     # Test with existing email
@@ -869,14 +856,11 @@ def test_send_change_email_confirmation(data_fixture, mailoutbox):
             user,
             "existing@localhost",
             valid_password,
-            "http://localhost:3000/change-email",
         )
 
     # Test successful email change confirmation
     signer = handler.get_change_email_signer()
-    handler.send_change_email_confirmation(
-        user, "newemail@localhost", valid_password, "http://localhost:3000/change-email"
-    )
+    handler.send_change_email_confirmation(user, "newemail@localhost", valid_password)
 
     assert len(mailoutbox) == 1
     email = mailoutbox[0]
@@ -908,9 +892,7 @@ def test_send_change_email_confirmation_in_different_language(data_fixture, mail
     )
     handler = UserHandler()
 
-    handler.send_change_email_confirmation(
-        user, "newemail@localhost", valid_password, "http://localhost:3000/change-email"
-    )
+    handler.send_change_email_confirmation(user, "newemail@localhost", valid_password)
 
     assert len(mailoutbox) == 1
     assert mailoutbox[0].subject == "تأكيد تغيير عنوان البريد الإلكتروني - جداول"
@@ -929,7 +911,6 @@ def test_send_change_email_confirmation_auth_provider_disabled(data_fixture):
             user,
             "newemail@localhost",
             valid_password,
-            "http://localhost:3000/change-email",
         )
 
 
@@ -948,7 +929,6 @@ def test_send_change_email_confirmation_without_password(data_fixture):
             user,
             "newemail@localhost",
             "dummy_password",  # Provided but user has no password
-            "http://localhost:3000/change-email",
         )
 
 

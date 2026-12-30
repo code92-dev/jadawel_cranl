@@ -29,7 +29,6 @@ from jadawel.api.captcha.errors import ERROR_CAPTCHA_VERIFICATION_FAILED
 from jadawel.api.decorators import map_exceptions, validate_body
 from jadawel.api.errors import (
     BAD_TOKEN_SIGNATURE,
-    ERROR_HOSTNAME_IS_NOT_ALLOWED,
     ERROR_RESET_PASSWORD_TOKEN_USED,
     EXPIRED_TOKEN_SIGNATURE,
 )
@@ -54,13 +53,13 @@ from jadawel.core.auth_provider.handler import PasswordProviderHandler
 from jadawel.core.captcha.exceptions import CaptchaVerificationFailed
 from jadawel.core.captcha.handler import CaptchaHandler
 from jadawel.core.exceptions import (
-    BaseURLHostnameNotAllowed,
     LockConflict,
     WorkspaceInvitationDoesNotExist,
     WorkspaceInvitationEmailMismatch,
 )
 from jadawel.core.handler import CoreHandler
 from jadawel.core.models import Settings, Template, WorkspaceInvitation
+from jadawel.core.two_factor_auth.handler import TwoFactorAuthHandler
 from jadawel.core.user.actions import (
     ChangeEmailActionType,
     ChangeUserPasswordActionType,
@@ -135,6 +134,7 @@ from .serializers import (
     UserPreferencesSerializer,
     UserSerializer,
     VerifyEmailAddressSerializer,
+    check_user_can_log_in_with_password,
     log_in_user,
 )
 
@@ -345,10 +345,11 @@ class UserView(APIView):
 
         settings = CoreHandler().get_settings()
 
-        if (
-            data["authenticate"]
-            and settings.email_verification
-            != Settings.EmailVerificationOptions.ENFORCED
+        # Signing up with the token from an invitation email verifies the email
+        # address, so the user can be signed in even if verification is enforced.
+        if data["authenticate"] and (
+            settings.email_verification != Settings.EmailVerificationOptions.ENFORCED
+            or user.profile.email_verified
         ):
             response |= {
                 **generate_session_tokens_for_user(
@@ -379,9 +380,7 @@ class SendResetPasswordEmailView(APIView):
         ),
         responses={
             204: None,
-            400: get_error_schema(
-                ["ERROR_REQUEST_BODY_VALIDATION", "ERROR_HOSTNAME_IS_NOT_ALLOWED"]
-            ),
+            400: get_error_schema(["ERROR_REQUEST_BODY_VALIDATION"]),
         },
         auth=[],
     )
@@ -389,7 +388,6 @@ class SendResetPasswordEmailView(APIView):
     @validate_body(SendResetPasswordEmailBodyValidationSerializer)
     @map_exceptions(
         {
-            BaseURLHostnameNotAllowed: ERROR_HOSTNAME_IS_NOT_ALLOWED,
             ResetPasswordDisabledError: ERROR_DISABLED_RESET_PASSWORD,
             AuthProviderDisabled: ERROR_AUTH_PROVIDER_DISABLED,
         }
@@ -408,9 +406,7 @@ class SendResetPasswordEmailView(APIView):
                 raise AuthProviderDisabled()
 
             set_user_session_data_from_request(user, request)
-            action_type_registry.get(SendResetUserPasswordActionType.type).do(
-                user, data["base_url"]
-            )
+            action_type_registry.get(SendResetUserPasswordActionType.type).do(user)
         except UserNotFound:
             pass
 
@@ -525,7 +521,6 @@ class SendChangeEmailConfirmationView(APIView):
             400: get_error_schema(
                 [
                     "ERROR_REQUEST_BODY_VALIDATION",
-                    "ERROR_HOSTNAME_IS_NOT_ALLOWED",
                     "ERROR_INVALID_OLD_PASSWORD",
                     "ERROR_ALREADY_EXISTS",
                     "ERROR_CHANGE_EMAIL_NOT_ALLOWED",
@@ -537,7 +532,6 @@ class SendChangeEmailConfirmationView(APIView):
     @transaction.atomic
     @map_exceptions(
         {
-            BaseURLHostnameNotAllowed: ERROR_HOSTNAME_IS_NOT_ALLOWED,
             InvalidPassword: ERROR_INVALID_OLD_PASSWORD,
             UserAlreadyExist: ERROR_ALREADY_EXISTS,
             AuthProviderDisabled: ERROR_AUTH_PROVIDER_DISABLED,
@@ -551,7 +545,7 @@ class SendChangeEmailConfirmationView(APIView):
         """
 
         action_type_registry.get(SendChangeEmailConfirmationActionType.type).do(
-            request.user, data["new_email"], data["password"], data["base_url"]
+            request.user, data["new_email"], data["password"]
         )
 
         return Response(status=204)
@@ -740,6 +734,11 @@ class VerifyEmailAddressView(APIView):
         )
 
         if request.user.is_anonymous:
+            # Users with two-factor authentication must sign in through the regular
+            # login flow, so they are not signed in automatically here.
+            if TwoFactorAuthHandler().get_enabled_provider(user):
+                check_user_can_log_in_with_password(user)
+                return Response(status=200, data={"email": user.email})
             data = log_in_user(request, user)
             return Response(status=200, data=data)
         else:

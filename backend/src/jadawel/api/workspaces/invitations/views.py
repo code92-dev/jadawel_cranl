@@ -17,7 +17,6 @@ from jadawel.api.decorators import (
 from jadawel.api.errors import (
     BAD_TOKEN_SIGNATURE,
     ERROR_GROUP_DOES_NOT_EXIST,
-    ERROR_HOSTNAME_IS_NOT_ALLOWED,
     ERROR_USER_INVALID_GROUP_PERMISSIONS,
     ERROR_USER_NOT_IN_GROUP,
 )
@@ -26,6 +25,7 @@ from jadawel.api.schemas import get_error_schema
 from jadawel.api.workspaces.invitations.errors import (
     ERROR_GROUP_INVITATION_DOES_NOT_EXIST,
     ERROR_GROUP_INVITATION_EMAIL_MISMATCH,
+    ERROR_GROUP_INVITATION_EMAIL_NOT_VERIFIED,
 )
 from jadawel.api.workspaces.serializers import WorkspaceUserWorkspaceSerializer
 from jadawel.api.workspaces.users.errors import ERROR_GROUP_USER_ALREADY_EXISTS
@@ -38,12 +38,12 @@ from jadawel.core.actions import (
     UpdateWorkspaceInvitationActionType,
 )
 from jadawel.core.exceptions import (
-    BaseURLHostnameNotAllowed,
     UserInvalidWorkspacePermissionsError,
     UserNotInWorkspace,
     WorkspaceDoesNotExist,
     WorkspaceInvitationDoesNotExist,
     WorkspaceInvitationEmailMismatch,
+    WorkspaceInvitationEmailNotVerified,
     WorkspaceUserAlreadyExists,
 )
 from jadawel.core.handler import CoreHandler
@@ -54,6 +54,7 @@ from jadawel.core.operations import (
 )
 
 from .serializers import (
+    AcceptWorkspaceInvitationSerializer,
     CreateWorkspaceInvitationSerializer,
     GetWorkspaceInvitationsViewQuerySerializer,
     UpdateWorkspaceInvitationSerializer,
@@ -167,7 +168,6 @@ class WorkspaceInvitationsView(APIView, SortableViewMixin, SearchableViewMixin):
             UserNotInWorkspace: ERROR_USER_NOT_IN_GROUP,
             UserInvalidWorkspacePermissionsError: ERROR_USER_INVALID_GROUP_PERMISSIONS,
             WorkspaceUserAlreadyExists: ERROR_GROUP_USER_ALREADY_EXISTS,
-            BaseURLHostnameNotAllowed: ERROR_HOSTNAME_IS_NOT_ALLOWED,
         }
     )
     def post(self, request, data, workspace_id):
@@ -181,7 +181,6 @@ class WorkspaceInvitationsView(APIView, SortableViewMixin, SearchableViewMixin):
             workspace,
             data["email"],
             data["permissions"],
-            data["base_url"],
         )
 
         return Response(WorkspaceInvitationSerializer(workspace_invitation).data)
@@ -354,12 +353,19 @@ class AcceptWorkspaceInvitationView(APIView):
         operation_id="accept_workspace_invitation",
         description=(
             "Accepts a workspace invitation with the given id if the email address of the "
-            "user matches that of the invitation."
+            "user matches that of the invitation. The token from the invitation email "
+            "must be provided unless the email address of the user is verified."
         ),
-        request=None,
+        request=AcceptWorkspaceInvitationSerializer,
         responses={
             200: WorkspaceUserWorkspaceSerializer,
-            400: get_error_schema(["ERROR_GROUP_INVITATION_EMAIL_MISMATCH"]),
+            400: get_error_schema(
+                [
+                    "ERROR_GROUP_INVITATION_EMAIL_MISMATCH",
+                    "ERROR_GROUP_INVITATION_EMAIL_NOT_VERIFIED",
+                    "ERROR_REQUEST_BODY_VALIDATION",
+                ]
+            ),
             404: get_error_schema(["ERROR_GROUP_INVITATION_DOES_NOT_EXIST"]),
         },
     )
@@ -367,10 +373,14 @@ class AcceptWorkspaceInvitationView(APIView):
     @map_exceptions(
         {
             WorkspaceInvitationEmailMismatch: ERROR_GROUP_INVITATION_EMAIL_MISMATCH,
+            WorkspaceInvitationEmailNotVerified: (
+                ERROR_GROUP_INVITATION_EMAIL_NOT_VERIFIED
+            ),
             WorkspaceInvitationDoesNotExist: ERROR_GROUP_INVITATION_DOES_NOT_EXIST,
         }
     )
-    def post(self, request, workspace_invitation_id):
+    @validate_body(AcceptWorkspaceInvitationSerializer)
+    def post(self, request, data, workspace_invitation_id):
         """Accepts a workspace invitation."""
 
         try:
@@ -384,7 +394,7 @@ class AcceptWorkspaceInvitationView(APIView):
 
         workspace_user = action_type_registry.get(
             AcceptWorkspaceInvitationActionType.type
-        ).do(request.user, workspace_invitation)
+        ).do(request.user, workspace_invitation, token=data.get("token"))
         workspaceuser_workspace = (
             CoreHandler()
             .get_workspaceuser_workspace_queryset()
