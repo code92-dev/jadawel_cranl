@@ -28,6 +28,7 @@ from arabase.mcp.undo.session import (
     mark_mcp_call_not_undoable,
     run_in_mcp_undo_session,
 )
+from arabase.permissions.stored_edit_links import without_edit_links
 from jadawel.contrib.database.api.rows.serializers import serialize_rows_for_response
 from jadawel.contrib.database.api.views.utils import get_additional_hidden_field_ids
 from jadawel.contrib.database.fields.models import Field
@@ -217,11 +218,12 @@ def handle_mcp_tool_call(
     # A connection can stay open for hours. What was cached about the user's role in an
     # earlier call must not decide this one, as with any other request.
     with local_cache.context():
-        return run_in_mcp_undo_session(
+        result = run_in_mcp_undo_session(
             endpoint,
             tool,
             lambda: intercept_mcp_tool_call(endpoint, tool, args, execute),
         )
+        return without_edit_links(endpoint.user, result)
 
 
 def _reject_token_envelopes(value: Any) -> None:

@@ -140,6 +140,8 @@ MIDDLEWARE = [
     "jadawel.middleware.JadawelCustomHttp404Middleware",
     "jadawel.middleware.ClearContextMiddleware",
     "jadawel.middleware.ClearDBStateMiddleware",
+    # Jadawel fork: a viewer gets no link that changes a row. Keep it innermost.
+    "arabase.permissions.stored_edit_links.EditLinkMiddleware",
 ]
 
 if otel_is_enabled():

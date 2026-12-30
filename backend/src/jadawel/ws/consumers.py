@@ -7,6 +7,7 @@ from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
 from jadawel.core.cache import local_cache
+from jadawel.core.registries import plugin_registry
 from jadawel.ws.registries import PageType, PayloadRestriction, page_registry
 
 if TYPE_CHECKING:
@@ -485,6 +486,19 @@ class CoreConsumer(AsyncJsonWebsocketConsumer):
         ):
             await self.send_json({"type": "force_disconnect"})
             return await self.close()
+
+    async def send_json(self, content, close=False):
+        """
+        Fork: a plugin may take something out of any message, whatever it is about.
+        See PATCHES.md.
+        """
+
+        message = await self.encode_json(content)
+        for plugin in plugin_registry.registry.values():
+            callback = getattr(plugin, "filter_realtime_message", None)
+            if callback:
+                message = await callback(self.scope.get("user"), message)
+        await self.send(text_data=message, close=close)
 
     async def broadcast_to_users(self, event):
         """

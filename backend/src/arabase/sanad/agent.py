@@ -14,6 +14,7 @@ from typing import Any, Callable, Optional
 
 from django.db import transaction
 
+from arabase.permissions.stored_edit_links import without_edit_links
 from arabase.permissions.viewer_role import is_viewer_now
 from arabase.sanad.exceptions import (
     SanadModelNotAvailable,
@@ -219,6 +220,7 @@ def _to_pydantic_ai_tool(tool: SanadTool):
             # answering with the role the user had in an earlier turn.
             with local_cache.context(), transaction.atomic():
                 result = tool.call(ctx.deps.endpoint, arguments)
+                result = without_edit_links(ctx.deps.endpoint.user, result)
         except Exception as exc:  # noqa: BLE001 - reported back to the model
             logger.info("Sanad tool %s failed: %s", tool.name, exc.__class__.__name__)
             action.update(ok=False, error=safe_tool_error(exc))

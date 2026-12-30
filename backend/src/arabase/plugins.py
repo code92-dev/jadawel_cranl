@@ -1,5 +1,7 @@
 from django.urls import include, path
 
+from channels.db import database_sync_to_async
+
 from jadawel.core.registries import Plugin
 
 
@@ -53,6 +55,21 @@ class ArabasePlugin(Plugin):
         from arabase.table_access.hidden_fields import guest_ids_without_field
 
         return guest_ids_without_field(user_ids, table, field_id)
+
+    async def filter_realtime_message(self, user, message):
+        """Core hook: what a viewer may not get of a message that isn't about a table,
+        such as the changed step of an automation with the result of its last test."""
+
+        from arabase.permissions.stored_edit_links import (
+            may_hold_edit_links,
+            realtime_message_without_edit_links,
+        )
+
+        if user is None or not may_hold_edit_links(message):
+            return message
+        return await database_sync_to_async(realtime_message_without_edit_links)(
+            user, message
+        )
 
     def get_api_urls(self):
         return [

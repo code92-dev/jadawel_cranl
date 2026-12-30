@@ -6,6 +6,8 @@ page. All of them were set up while the person could still change things.
 
 from unittest.mock import patch
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 import pytest
@@ -19,7 +21,10 @@ from pydantic_ai.models.function import FunctionModel
 from arabase.sanad import runner
 from arabase.sanad.models import SanadMessage
 from arabase.views.app.handler import PageAppHandler
+from jadawel.contrib.database.fields.handler import FieldHandler
 from jadawel.contrib.database.fields.models import Field
+from jadawel.contrib.database.fields.utils.row_edit import build_row_edit_url
+from jadawel.contrib.database.mcp.services import get_table_schema
 from jadawel.contrib.database.search.handler import SearchHandler
 from jadawel.contrib.database.views.handler import ViewHandler
 from jadawel.core.cache import local_cache
@@ -58,7 +63,84 @@ def world(data_fixture, api_client):
     return world
 
 
+@pytest.fixture
+def copied_link(world):
+    """The edit link of a row in a cell where somebody pasted it."""
+
+    link = build_row_edit_url("cell", world.form, 1)
+    world.model.objects.filter(id=world.row.id).update(
+        **{world.city.db_column: f"See {link}"}
+    )
+    return link
+
+
+@pytest.mark.django_db
+def test_no_assistant_of_a_viewer_reads_an_edit_link(world, copied_link):
+    def read(user):
+        endpoint = world.fixture.create_mcp_endpoint(
+            user=user, workspace=world.workspace
+        )
+        answer = call(endpoint, "list_table_rows", table_id=world.table.id)
+        return answer.content[0].text
+
+    assert copied_link in read(world.member)
+    seen = read(world.viewer)
+    assert "edit_token" not in seen
+    assert '"City": "See "' in seen
+
+
+@pytest.mark.django_db(transaction=True)
+def test_sanad_reads_no_edit_link_for_a_viewer(
+    world, api_client, copied_link, sanad_inline
+):
+    def told(token):
+        given = []
+        steps = [("list_table_rows", {"table_id": world.table.id}), "Done"]
+        with patch(
+            "arabase.sanad.agent._result_refs", side_effect=lambda r: given.append(r)
+        ):
+            ask_sanad(world, api_client, token, steps)
+        return str(given)
+
+    assert copied_link in told(world.member_token)
+    seen = told(world.viewer_token)
+    assert "'City': 'See '" in seen
+    assert "edit_token" not in seen
+
+
 # -- MCP -----------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+def test_the_schema_of_many_tables_asks_once_for_the_hidden_fields(world):
+    tables = [world.table]
+    for _ in range(4):
+        table = world.fixture.create_database_table(database=world.database)
+        world.fixture.create_text_field(table=table, name="Name", primary=True)
+        tables.append(table)
+    links = [
+        FieldHandler().create_field(
+            world.admin, table, "form_view_edit_row", name="Edit link"
+        )
+        for table in tables[:2]
+    ]
+    link_ids = {link.id for link in links}
+
+    def ask(user, tables):
+        local_cache.clear()
+        with CaptureQueriesContext(connection) as captured:
+            schemas = get_table_schema(
+                user, world.workspace, [table.id for table in tables]
+            )
+        fields = {field["id"] for schema in schemas for field in schema["fields"]}
+        return len(captured), fields
+
+    # The first call fills the cache of the content types.
+    ask(world.viewer, tables)
+    (few, _), (many, seen) = ask(world.viewer, tables[:2]), ask(world.viewer, tables)
+    assert many == few
+    assert not seen & link_ids
+    assert link_ids <= ask(world.member, tables)[1]
 
 
 def with_client(endpoint, ask):
