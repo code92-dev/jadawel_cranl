@@ -194,8 +194,6 @@ def test_a_viewer_cannot_use_a_link_they_know(world):
 
 @pytest.mark.django_db
 def test_a_viewer_only_fills_in_a_form_that_is_shared_with_everyone(world):
-    # Without the field, which already makes a visitor of the viewer.
-    FieldHandler().delete_field(world.admin, world.link)
     submit = (DB + "views:form:submit", {"slug": world.form.slug})
     values = {world.name.db_column: "sent"}
 

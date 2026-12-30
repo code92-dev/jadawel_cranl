@@ -14,20 +14,31 @@ class ArabasePlugin(Plugin):
 
     type = "arabase"
 
-    def get_hidden_field_ids(self, user, table):
+    def get_hidden_field_ids(self, user, tables):
         """Core hook: hide fields that read outside a guest's granted tables, and the
         links with which a viewer could change a row.
 
         Called from `contrib/database/api/views/utils.py` for every field list
-        and row payload. Returns an empty set for every normal member.
+        and row payload. Returns an empty set per table for every normal member.
         """
 
         from arabase.permissions.edit_row_links import hidden_field_ids_for_viewer
         from arabase.table_access.hidden_fields import hidden_field_ids_for_guest
 
-        return hidden_field_ids_for_guest(user, table) | hidden_field_ids_for_viewer(
-            user, table
-        )
+        for_viewer = hidden_field_ids_for_viewer(user, tables)
+        return {
+            table.id: hidden_field_ids_for_guest(user, table) | for_viewer[table.id]
+            for table in tables
+        }
+
+    def is_visitor_of_table(self, user, table):
+        """Core hook: a guest gets no view by its address that isn't shared, because
+        what is served there still has the fields that are hidden from them. A viewer
+        does: the edit link is taken out of the answer."""
+
+        from arabase.table_access.hidden_fields import hidden_field_ids_for_guest
+
+        return bool(hidden_field_ids_for_guest(user, table))
 
     def may_write_by_form(self, user, table):
         """Core hook: a viewer changes nothing as a member of the workspace."""

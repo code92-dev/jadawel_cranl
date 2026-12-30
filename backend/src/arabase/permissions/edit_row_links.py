@@ -8,24 +8,28 @@ table guest, which is why both use the restriction of `table_access/realtime.py`
 """
 
 from dataclasses import dataclass
-from typing import Any, Optional, Set
+from typing import Any, Dict, Iterable, Optional, Set
 
 from arabase.permissions.viewer_role import is_viewer
 from arabase.table_access.realtime import FIELD_EVENTS, GuestTableRestriction, Payload
 
 
-def hidden_field_ids_for_viewer(user: Any, table: Any) -> Set[int]:
-    """The edit row fields of the table, or nothing for anyone but a viewer."""
+def hidden_field_ids_for_viewer(
+    user: Any, tables: Iterable[Any]
+) -> Dict[int, Set[int]]:
+    """The edit row fields per table, or nothing for anyone but a viewer."""
 
     from jadawel.contrib.database.fields.models import FormViewEditRowField
 
-    if not is_viewer(user, table.database.workspace_id):
-        return set()
-    return set(
-        FormViewEditRowField.objects.filter(table_id=table.id).values_list(
-            "id", flat=True
-        )
-    )
+    hidden: Dict[int, Set[int]] = {table.id: set() for table in tables}
+    table_ids = [
+        table.id for table in tables if is_viewer(user, table.database.workspace_id)
+    ]
+    if table_ids:
+        fields = FormViewEditRowField.objects.filter(table_id__in=table_ids)
+        for field_id, table_id in fields.values_list("id", "table_id"):
+            hidden[table_id].add(field_id)
+    return hidden
 
 
 @dataclass(frozen=True)
@@ -55,7 +59,7 @@ def get_viewer_restriction(user: Any, table: Any) -> Optional[ViewerTableRestric
     if not is_viewer(user, table.database.workspace_id):
         return None
 
-    hidden_field_ids = hidden_field_ids_for_viewer(user, table)
+    hidden_field_ids = hidden_field_ids_for_viewer(user, [table])[table.id]
     field_ids = Field.objects.filter(table_id=table.id).values_list("id", flat=True)
     return ViewerTableRestriction(
         table_id=table.id,
