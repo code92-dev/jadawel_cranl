@@ -401,10 +401,11 @@ class CurrentRecordDataProviderType(BuilderDataProviderType):
         if len(path) == 1 and path[0] == "__idx__":
             return path
 
-        if not data_source_id:
+        # The element can be linked to a data source that is in the trash.
+        data_source = DataSourceHandler().get_data_source_or_none(data_source_id)
+        if data_source is None:
             return path
 
-        data_source = DataSourceHandler().get_data_source(data_source_id)
         service_type = data_source.service.specific.get_type()
         # Here we add a fake row part to make it match the usual shape for this path
         _, *rest = service_type.import_path([0, *path], id_mapping)

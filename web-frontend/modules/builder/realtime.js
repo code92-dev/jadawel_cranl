@@ -1,4 +1,5 @@
 import { generateHash } from '@jadawel/modules/core/utils/hashing'
+import { ELEMENT_EVENTS } from '@jadawel/modules/builder/enums'
 
 /**
  * Returns the matching page and builder for a given page ID.
@@ -15,6 +16,23 @@ const getPageContext = (store, pageId) => {
   if (!page) return null
 
   return { page, builder, pages }
+}
+
+/**
+ * Lets the elements that show a data source know that it changed.
+ */
+const emitDataSourceEvent = (
+  store,
+  { builder, pages },
+  event,
+  dataSourceId
+) => {
+  store.dispatch('element/emitElementEvent', {
+    event,
+    elements: pages.filter(Boolean).flatMap((page) => page.elements),
+    dataSourceId,
+    builder,
+  })
 }
 
 export const registerRealtimeEvents = (realtime) => {
@@ -82,14 +100,33 @@ export const registerRealtimeEvents = (realtime) => {
     })
   })
 
+  realtime.registerEvent('elements_created', ({ store }, data) => {
+    const ctx = getPageContext(store, data.page_id)
+    if (!ctx) return
+
+    data.elements.forEach((element) => {
+      store.dispatch('element/forceCreate', { page: ctx.page, element })
+    })
+    ;(data.workflow_actions ?? []).forEach((workflowAction) => {
+      store.dispatch('builderWorkflowAction/forceCreate', {
+        page: ctx.page,
+        workflowAction,
+      })
+    })
+  })
+
   realtime.registerEvent('element_deleted', ({ store }, data) => {
     const ctx = getPageContext(store, data.page_id)
     if (!ctx) return
 
-    store.dispatch('element/forceDelete', {
-      builder: ctx.builder,
-      page: ctx.page,
-      elementId: data.element_id,
+    // The elements inside the deleted one come first.
+    const elementIds = data.element_ids ?? [data.element_id]
+    elementIds.forEach((elementId) => {
+      store.dispatch('element/forceDelete', {
+        builder: ctx.builder,
+        page: ctx.page,
+        elementId,
+      })
     })
   })
 
@@ -102,20 +139,20 @@ export const registerRealtimeEvents = (realtime) => {
       page: ctx.page,
       element,
       values: element,
+      viaRealtime: true,
     })
   })
 
   realtime.registerEvent('element_moved', ({ store }, data) => {
-    const ctx = getPageContext(store, data.page_id)
-    if (!ctx) return
+    const target = getPageContext(store, data.page_id)
+    const source = getPageContext(store, data.source_page_id)
+    if (!target && !source) return
 
-    store.dispatch('element/forceMove', {
-      builder: ctx.builder,
-      page: ctx.page,
-      elementId: data.element_id,
-      beforeElementId: data.before_id,
-      parentElementId: data.parent_element_id,
-      placeInContainer: data.place_in_container,
+    store.dispatch('element/applyMove', {
+      builder: (target ?? source).builder,
+      sourcePage: source?.page ?? null,
+      targetPage: target?.page ?? null,
+      elements: data.elements,
     })
   })
 
@@ -162,23 +199,32 @@ export const registerRealtimeEvents = (realtime) => {
       dataSource: data.data_source,
       beforeId: data.before_id,
     })
+    // A restored data source can still be used by elements.
+    emitDataSourceEvent(
+      store,
+      ctx,
+      ELEMENT_EVENTS.DATA_SOURCE_AFTER_UPDATE,
+      data.data_source.id
+    )
   })
 
   realtime.registerEvent('data_source_updated', ({ store }, data) => {
-    const ctx = getPageContext(store, data.data_source.page_id)
+    const selectedPage = store.getters['page/getSelected']
+    const ctx =
+      getPageContext(store, data.data_source.page_id) ??
+      getPageContext(store, selectedPage?.id)
     if (!ctx) return
 
-    const dataSource = store.getters['dataSource/getPagesDataSourceById'](
-      ctx.pages,
+    store.dispatch('dataSource/applyUpdate', {
+      pages: ctx.pages.filter(Boolean),
+      dataSource: data.data_source,
+    })
+    emitDataSourceEvent(
+      store,
+      ctx,
+      ELEMENT_EVENTS.DATA_SOURCE_AFTER_UPDATE,
       data.data_source.id
     )
-    if (!dataSource) return
-
-    store.dispatch('dataSource/forceUpdate', {
-      page: ctx.page,
-      dataSource,
-      values: data.data_source,
-    })
   })
 
   realtime.registerEvent('data_source_deleted', ({ store }, data) => {
@@ -189,6 +235,16 @@ export const registerRealtimeEvents = (realtime) => {
       page: ctx.page,
       dataSourceId: data.data_source_id,
     })
+    store.dispatch('dataSourceContent/clearDataSourceContent', {
+      page: ctx.page,
+      dataSourceId: data.data_source_id,
+    })
+    emitDataSourceEvent(
+      store,
+      ctx,
+      ELEMENT_EVENTS.DATA_SOURCE_REMOVED,
+      data.data_source_id
+    )
   })
 
   // Workflow action events
@@ -210,6 +266,7 @@ export const registerRealtimeEvents = (realtime) => {
       page: ctx.page,
       workflowAction: data.workflow_action,
       values: data.workflow_action,
+      viaRealtime: true,
     })
   })
 
@@ -220,6 +277,16 @@ export const registerRealtimeEvents = (realtime) => {
     store.dispatch('builderWorkflowAction/forceDelete', {
       page: ctx.page,
       workflowActionId: data.workflow_action_id,
+    })
+  })
+
+  realtime.registerEvent('workflow_actions_reordered', ({ store }, data) => {
+    const ctx = getPageContext(store, data.page_id)
+    if (!ctx) return
+
+    store.dispatch('builderWorkflowAction/forceOrder', {
+      page: ctx.page,
+      order: data.order,
     })
   })
 

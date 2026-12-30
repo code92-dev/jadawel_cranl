@@ -5,7 +5,12 @@ from django.core.validators import MinValueValidator
 from rest_framework import serializers
 
 from jadawel.contrib.builder.elements.element_types import NavigationElementManager
-from jadawel.contrib.builder.elements.models import CollectionField, LinkElement
+from jadawel.contrib.builder.elements.handler import ElementHandler
+from jadawel.contrib.builder.elements.models import (
+    CollectionField,
+    Element,
+    LinkElement,
+)
 from jadawel.contrib.builder.elements.registries import CollectionFieldType
 from jadawel.contrib.builder.workflow_actions.models import BuilderWorkflowAction
 from jadawel.core.constants import RatingStyleChoices
@@ -301,6 +306,13 @@ class ButtonCollectionFieldType(CollectionFieldType):
                 required=False,
             ),
         }
+
+    def after_remove(self, instance: CollectionField, element: Element):
+        ElementHandler().trash_workflow_actions(
+            BuilderWorkflowAction.objects.filter(
+                element_id=element.id, event__startswith=instance.uid
+            )
+        )
 
     def before_delete(self, instance: CollectionField):
         # We delete the related workflow actions

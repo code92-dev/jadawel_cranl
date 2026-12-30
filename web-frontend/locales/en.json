@@ -367,7 +367,8 @@
     "field": "field",
     "row": "row",
     "rows": "rows",
-    "view": "view"
+    "view": "view",
+    "integration": "integration"
   },
   "webhook": {
     "request": "Request",

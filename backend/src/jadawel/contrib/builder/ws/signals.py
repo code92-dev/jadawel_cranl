@@ -15,6 +15,7 @@ from .workflow_actions.signals import (
     workflow_action_created,
     workflow_action_deleted,
     workflow_action_updated,
+    workflow_actions_reordered,
 )
 
 __all__ = [
@@ -32,5 +33,6 @@ __all__ = [
     "theme_updated",
     "workflow_action_created",
     "workflow_action_updated",
+    "workflow_actions_reordered",
     "workflow_action_deleted",
 ]

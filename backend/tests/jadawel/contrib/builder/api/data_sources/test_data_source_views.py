@@ -789,8 +789,9 @@ def test_delete_data_source(api_client, data_fixture):
     )
     assert response.status_code == HTTP_204_NO_CONTENT
 
-    # Ensure the service also is deleted
-    assert Service.objects.count() == 0
+    # The service is kept until the trash is emptied.
+    assert DataSource.objects.count() == 0
+    assert DataSource.trash.get().service_id == data_source1.service_id
 
 
 @pytest.mark.django_db

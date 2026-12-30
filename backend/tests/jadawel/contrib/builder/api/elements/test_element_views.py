@@ -15,6 +15,7 @@ from jadawel.contrib.builder.elements.models import (
     HeaderElement,
     LinkElement,
 )
+from jadawel.core.trash.handler import TrashHandler
 
 
 @pytest.mark.django_db
@@ -833,6 +834,10 @@ def test_choice_options_deleted(api_client, data_fixture):
     )
 
     assert response.status_code == HTTP_204_NO_CONTENT
+    # They come back when the element is restored from the trash.
+    assert ChoiceElementOption.objects.count() == 1
+
+    TrashHandler.permanently_delete(choice_element)
     assert ChoiceElementOption.objects.count() == 0
 
 

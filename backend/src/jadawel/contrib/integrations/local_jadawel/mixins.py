@@ -380,6 +380,12 @@ class LocalJadawelTableServiceFilterableMixin:
             queryset = adhoc_filters.apply_to_queryset(model, queryset)
         return queryset
 
+    def get_undo_relations(self) -> Dict[str, List[str]]:
+        return {
+            **super().get_undo_relations(),
+            "service_filters": ["field_id", "type", "value", "value_is_formula"],
+        }
+
     def update_service_filters(
         self,
         service: Union[LocalJadawelGetRow, LocalJadawelListRows],
@@ -654,6 +660,12 @@ class LocalJadawelTableServiceSortableMixin:
             if view_sorts:
                 queryset = queryset.order_by(*view_sorts)
         return queryset
+
+    def get_undo_relations(self) -> Dict[str, List[str]]:
+        return {
+            **super().get_undo_relations(),
+            "service_sorts": ["field_id", "order_by"],
+        }
 
     def update_service_sortings(
         self,

@@ -39,6 +39,7 @@ from jadawel.contrib.builder.pages.types import (
     PageQueryParam,
     PageQueryParams,
 )
+from jadawel.contrib.builder.trash_order import order_objects_with_trash
 from jadawel.contrib.builder.types import PageDict
 from jadawel.contrib.builder.workflow_actions.handler import (
     BuilderWorkflowActionHandler,
@@ -174,7 +175,8 @@ class PageHandler:
 
     def delete_page(self, page: Page):
         """
-        Deletes the page provided.
+        Permanently deletes the page provided. The editor moves pages to the trash
+        instead, see `PageService.delete_page`.
 
         :param page: The page that must be deleted
         """
@@ -249,7 +251,12 @@ class PageHandler:
             base_qs = Page.objects_without_shared.filter(builder=builder)
 
         try:
-            full_order = Page.order_objects(base_qs, order)
+            full_order = order_objects_with_trash(
+                Page,
+                base_qs,
+                Page.objects_and_trash.filter(builder=builder, shared=False),
+                order,
+            )
         except IdDoesNotExist as error:
             raise PageNotInBuilder(error.not_existing_id)
 
@@ -386,6 +393,57 @@ class PageHandler:
         return find_unused_name(
             [page_path], existing_paths, max_length=255, suffix="/{0}"
         )
+
+    def without_links_to_missing_pages(
+        self, builder: Builder, values: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        """
+        Copies the saved values of an element or a workflow action without the links to
+        pages that were permanently deleted since. A page in the trash keeps its links.
+
+        :param builder: The builder that holds the pages.
+        :param values: The values, in which links can be nested at any depth.
+        :return: The values to apply.
+        """
+
+        page_ids = set(
+            Page.objects_and_trash.filter(builder=builder).values_list("id", flat=True)
+        )
+
+        def clean(value):
+            if isinstance(value, dict):
+                return {
+                    key: None
+                    if key == "navigate_to_page_id" and item not in page_ids
+                    else clean(item)
+                    for key, item in value.items()
+                }
+            if isinstance(value, list):
+                return [clean(item) for item in value]
+            return value
+
+        return clean(values)
+
+    def find_unused_page_path_for_restore(self, builder: Builder, path: str) -> str:
+        """
+        Returns the path of a trashed page, or the next free one if an equivalent path
+        was taken while the page was in the trash.
+
+        :param builder: The builder that the page belongs to.
+        :param path: The path the page had.
+        :return: A path that isn't used by another page.
+        """
+
+        taken = {
+            self.generalise_path(existing_path)
+            for existing_path in builder.page_set.values_list("path", flat=True)
+        }
+        base, candidate, index = path.rstrip("/"), path, 2
+        while self.generalise_path(candidate) in taken:
+            suffix = f"/{index}"
+            candidate = f"{base[: 255 - len(suffix)]}{suffix}"
+            index += 1
+        return candidate
 
     def is_page_path_valid(
         self, path: str, path_params: PagePathParams, raises: bool = False
@@ -657,6 +715,11 @@ class PageHandler:
                 cache=cache,
             )
             imported_pages.append([page_instance, serialized_page])
+
+        # Without any data source, the links to one that was left out because it is in the
+        # trash must still be dropped.
+        if "builder_data_sources" not in id_mapping:
+            id_mapping["builder_data_sources"] = {}
 
         for page_instance, serialized_page in imported_pages:
             self.import_data_sources(

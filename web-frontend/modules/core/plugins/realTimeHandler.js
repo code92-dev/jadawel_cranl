@@ -377,6 +377,58 @@ export class RealTimeHandler {
       }
     })
 
+    // An application that isn't loaded, or that doesn't have integrations, is skipped.
+    const getIntegrationsApplication = (store, applicationId) => {
+      const application = store.getters['application/get'](applicationId)
+      return application?.integrations ? application : null
+    }
+
+    this.registerEvent('integration_created', ({ store }, data) => {
+      const { integration, before_id: beforeId } = data
+      const application = getIntegrationsApplication(
+        store,
+        integration.application_id
+      )
+      if (!application) return
+      store.dispatch('integration/forceCreate', {
+        application,
+        integration,
+        beforeId,
+      })
+    })
+
+    this.registerEvent('integration_updated', ({ store }, { integration }) => {
+      const application = getIntegrationsApplication(
+        store,
+        integration.application_id
+      )
+      if (!application) return
+      store.dispatch('integration/forceUpdate', {
+        application,
+        integration,
+        values: integration,
+      })
+    })
+
+    this.registerEvent('integration_deleted', ({ store }, data) => {
+      const application = getIntegrationsApplication(store, data.application_id)
+      if (!application) return
+      store.dispatch('integration/forceDelete', {
+        application,
+        integrationId: data.integration_id,
+      })
+    })
+
+    this.registerEvent('integration_moved', ({ store }, data) => {
+      const application = getIntegrationsApplication(store, data.application_id)
+      if (!application) return
+      store.dispatch('integration/forceMove', {
+        application,
+        integrationId: data.integration_id,
+        beforeIntegrationId: data.before_id,
+      })
+    })
+
     this.registerEvent('applications_reordered', ({ store }, data) => {
       const workspace = store.getters['workspace/get'](data.workspace_id)
       if (workspace !== undefined) {

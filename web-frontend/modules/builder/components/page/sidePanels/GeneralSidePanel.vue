@@ -3,7 +3,7 @@
     <component
       :is="elementType.generalFormComponent"
       v-if="elementFormVisible"
-      :key="`element-form-${element.id}`"
+      :key="`element-form-${elementRevision}`"
       ref="panelForm"
       class="element-form"
       :default-values="defaultValues"
@@ -11,7 +11,7 @@
     />
     <CustomStyleForm
       v-else
-      :key="`style-form-${element.id}`"
+      :key="`style-form-${elementRevision}`"
       :custom-styles-context="customStylesContext"
       @hide="elementFormVisible = true"
       @values-changed="onThemeValuesChanged($event)"
@@ -46,6 +46,18 @@ export default {
         onStylesChanged: null,
       },
     }
+  },
+  watch: {
+    elementRevision() {
+      const { styleKey, onStylesChanged } = this.customStylesContext
+      if (onStylesChanged) {
+        // Only the form that opened it knows where these styles come from.
+        this.elementFormVisible = true
+      } else {
+        this.customStylesContext.defaultStyleValues =
+          this.element?.styles?.[styleKey] || {}
+      }
+    },
   },
   methods: {
     /**

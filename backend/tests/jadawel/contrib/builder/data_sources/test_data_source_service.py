@@ -1,5 +1,5 @@
 from decimal import Decimal
-from unittest.mock import MagicMock, PropertyMock, patch
+from unittest.mock import ANY, MagicMock, PropertyMock, patch
 
 from django.http import HttpRequest
 
@@ -243,7 +243,7 @@ def test_get_data_sources(data_fixture, stub_check_permissions):
 
 
 @pytest.mark.django_db
-@patch("jadawel.contrib.builder.data_sources.service.data_source_deleted")
+@patch("jadawel.contrib.builder.data_sources.trash_types.data_source_deleted")
 def test_delete_data_source(data_source_deleted_mock, data_fixture):
     user = data_fixture.create_user()
     data_source = data_fixture.create_builder_data_source(user=user)
@@ -253,7 +253,7 @@ def test_delete_data_source(data_source_deleted_mock, data_fixture):
     service.delete_data_source(user, data_source)
 
     data_source_deleted_mock.send.assert_called_once_with(
-        service, data_source_id=data_source_id, page=data_source.page, user=user
+        ANY, data_source_id=data_source_id, page=data_source.page, user=user
     )
 
 

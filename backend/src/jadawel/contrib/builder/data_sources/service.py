@@ -20,7 +20,6 @@ from jadawel.contrib.builder.data_sources.operations import (
 )
 from jadawel.contrib.builder.data_sources.signals import (
     data_source_created,
-    data_source_deleted,
     data_source_moved,
     data_source_orders_recalculated,
     data_source_updated,
@@ -35,6 +34,7 @@ from jadawel.core.exceptions import (
 from jadawel.core.handler import CoreHandler
 from jadawel.core.services.exceptions import InvalidServiceTypeDispatchSource
 from jadawel.core.services.registries import DispatchTypes, ServiceType
+from jadawel.core.trash.handler import TrashHandler
 from jadawel.core.types import PermissionCheck
 
 if TYPE_CHECKING:
@@ -271,7 +271,7 @@ class DataSourceService:
 
     def delete_data_source(self, user: AbstractUser, data_source: DataSourceForUpdate):
         """
-        Deletes an data_source.
+        Moves a data_source to the trash.
 
         :param user: The user trying to delete the data_source.
         :param data_source: The to-be-deleted data_source.
@@ -286,12 +286,7 @@ class DataSourceService:
             context=data_source,
         )
 
-        data_source_id = data_source.id
-        self.handler.delete_data_source(data_source)
-
-        data_source_deleted.send(
-            self, data_source_id=data_source_id, page=page, user=user
-        )
+        TrashHandler.trash(user, page.builder.workspace, page.builder, data_source)
 
     def dispatch_data_sources(
         self,

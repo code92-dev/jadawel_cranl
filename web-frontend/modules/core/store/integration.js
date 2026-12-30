@@ -10,12 +10,20 @@ const updateContext = {
 
 const mutations = {
   ADD_ITEM(state, { application, integration, beforeId = null }) {
-    if (beforeId === null) {
+    const existing = application.integrations.find(
+      ({ id }) => id === integration.id
+    )
+    if (existing) {
+      // Undoing and redoing can announce an integration that is already there.
+      Object.assign(existing, integration)
+      return
+    }
+    const insertionIndex = application.integrations.findIndex(
+      (e) => e.id === beforeId
+    )
+    if (insertionIndex === -1) {
       application.integrations.push(integration)
     } else {
-      const insertionIndex = application.integrations.findIndex(
-        (e) => e.id === beforeId
-      )
       application.integrations.splice(insertionIndex, 0, integration)
     }
   },
@@ -69,7 +77,10 @@ const actions = {
     const oldIndex = currentOrder.findIndex((id) => id === integrationId)
     const index = beforeIntegrationId
       ? currentOrder.findIndex((id) => id === beforeIntegrationId)
-      : getters.getIntegrations.length
+      : currentOrder.length
+    if (oldIndex === -1 || index === -1) {
+      return
+    }
 
     // If the integration is before the beforeIntegration we must decrease the target index by
     // one to compensate the removed integration.

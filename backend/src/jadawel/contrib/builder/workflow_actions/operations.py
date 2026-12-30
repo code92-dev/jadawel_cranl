@@ -35,3 +35,7 @@ class ReadBuilderWorkflowActionOperationType(BuilderWorkflowActionOperationType)
 
 class DispatchBuilderWorkflowActionOperationType(BuilderWorkflowActionOperationType):
     type = "builder.page.workflow_action.dispatch"
+
+
+class RestoreBuilderWorkflowActionOperationType(BuilderWorkflowActionOperationType):
+    type = "builder.page.workflow_action.restore"

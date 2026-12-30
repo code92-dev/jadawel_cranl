@@ -6,6 +6,7 @@ from django.db.models import QuerySet
 
 from jadawel.contrib.builder.pages.models import Page
 from jadawel.core.db import specific_iterator
+from jadawel.core.integrations.exceptions import IntegrationDoesNotExist
 from jadawel.core.integrations.handler import IntegrationHandler
 from jadawel.core.integrations.models import Integration
 from jadawel.core.registries import ImportExportConfig
@@ -45,9 +46,14 @@ class ServiceHandler:
                 service = service.get_type().get_queryset().get(id=service_id)
 
                 if service.integration_id:
-                    specific_integration = IntegrationHandler().get_integration(
-                        service.integration_id, specific=True
-                    )
+                    try:
+                        specific_integration = IntegrationHandler().get_integration(
+                            service.integration_id, specific=True
+                        )
+                    except IntegrationDoesNotExist:
+                        # It's in the trash. The service keeps the id for when it is
+                        # restored, but must not use it.
+                        specific_integration = None
                     service.__class__.integration.field.set_cached_value(
                         service, specific_integration
                     )
@@ -128,9 +134,10 @@ class ServiceHandler:
 
             for service in specific_services:
                 if service.integration_id:
-                    service.integration = specific_integration_map[
-                        service.integration_id
-                    ]
+                    # None if it's in the trash, without touching the id.
+                    service.__class__.integration.field.set_cached_value(
+                        service, specific_integration_map.get(service.integration_id)
+                    )
 
             return specific_services
         else:
@@ -225,6 +232,13 @@ class ServiceHandler:
         ):
             raise ServiceImproperlyConfiguredDispatchException(
                 "No integration selected"
+            )
+
+        if service.integration_id and (
+            service.integration is None or service.integration.trashed
+        ):
+            raise ServiceImproperlyConfiguredDispatchException(
+                "The integration used by this service is in the trash."
             )
 
         return service.get_type().dispatch(service, dispatch_context)

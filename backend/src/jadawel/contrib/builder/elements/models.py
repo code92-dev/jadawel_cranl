@@ -20,6 +20,7 @@ from jadawel.core.constants import (
 )
 from jadawel.core.formula.field import FormulaField, JSONFormulaField
 from jadawel.core.formula.serializers import collect_json_formula_field_properties
+from jadawel.core.managers import NoTrashManager
 from jadawel.core.mixins import (
     CreatedAndUpdatedOnMixin,
     FractionOrderableMixin,
@@ -105,6 +106,16 @@ def get_collection_field_config_formula_properties() -> List[str]:
     return collect_json_formula_field_properties(collection_field_type_registry)
 
 
+class ElementManager(NoTrashManager):
+    """
+    Default manager of the elements. Excludes the ones that are trashed and the ones of
+    a trashed page.
+    """
+
+    def get_queryset(self):
+        return super().get_queryset().filter(page__trashed=False)
+
+
 class Element(
     HierarchicalModelMixin,
     TrashableModelMixin,
@@ -128,6 +139,8 @@ class Element(
         ALLOW_ALL = "allow_all"
         ALLOW_ALL_EXCEPT = "allow_all_except"
         DISALLOW_ALL_EXCEPT = "disallow_all_except"
+
+    objects = ElementManager()
 
     page = models.ForeignKey("builder.Page", on_delete=models.CASCADE)
     order = models.DecimalField(
@@ -372,7 +385,8 @@ class Element(
         :return: The last order.
         """
 
-        queryset = Element.objects.filter(page=page)
+        # The trashed ones are included so that they are restored at their own place.
+        queryset = Element.objects_and_trash.filter(page=page)
 
         queryset = cls._scope_queryset_to_container(
             queryset, parent_element_id, place_in_container
@@ -396,7 +410,7 @@ class Element(
         :return: The order value.
         """
 
-        queryset = Element.objects.filter(page=before.page)
+        queryset = Element.objects_and_trash.filter(page=before.page)
 
         queryset = cls._scope_queryset_to_container(
             queryset, parent_element_id, place_in_container

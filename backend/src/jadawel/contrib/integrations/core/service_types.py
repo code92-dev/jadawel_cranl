@@ -242,6 +242,14 @@ class CoreHTTPRequestServiceType(CoreServiceType):
             ),
         }
 
+    def get_undo_relations(self) -> Dict[str, List[str]]:
+        return {
+            **super().get_undo_relations(),
+            "headers": ["key", "value"],
+            "query_params": ["key", "value"],
+            "form_data": ["key", "value"],
+        }
+
     def after_create(
         self,
         instance: CoreHTTPRequestService,

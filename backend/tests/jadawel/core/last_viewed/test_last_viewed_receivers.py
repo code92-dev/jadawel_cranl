@@ -57,9 +57,7 @@ def test_rows_removed_when_table_permanently_deleted(data_fixture):
 
 
 @pytest.mark.django_db
-def test_rows_removed_when_page_deleted(data_fixture):
-    """Jadawel fork: pages are not trashable, `page_deleted` forgets them."""
-
+def test_rows_removed_when_page_permanently_deleted(data_fixture):
     from jadawel.contrib.builder.pages.service import PageService
 
     user = data_fixture.create_user()
@@ -73,6 +71,10 @@ def test_rows_removed_when_page_deleted(data_fixture):
     )
 
     PageService().delete_page(user, page)
+    assert ("builder_page", page.id) in _item_keys()
+
+    page.refresh_from_db()
+    TrashHandler.permanently_delete(page)
 
     assert _item_keys() == {("builder_page", other_page.id)}
 

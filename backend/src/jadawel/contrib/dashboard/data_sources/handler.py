@@ -227,10 +227,12 @@ class DashboardDataSourceHandler:
 
             # Check if the new service type can reuse the previous integration
             integration = data_source.service.integration
-            integration_type = integration_type_registry.get_by_model(
-                integration.specific
-            ).type
-            if service_type.integration_type != integration_type:
+            if integration is None or integration.trashed:
+                integration = None
+            elif (
+                service_type.integration_type
+                != integration_type_registry.get_by_model(integration.specific).type
+            ):
                 integration = None
 
             service = self.service_handler.create_service(

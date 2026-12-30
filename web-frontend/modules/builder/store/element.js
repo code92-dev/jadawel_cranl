@@ -1,3 +1,4 @@
+import _ from 'lodash'
 import BigNumber from 'bignumber.js'
 
 import ElementService from '@jadawel/modules/builder/services/element'
@@ -13,6 +14,9 @@ const populateElement = (element, registry) => {
     hasNextPage: true,
     reset: 0,
     shouldBeFocused: false,
+    // Goes up when the element is changed from outside of the forms, by an undo or by
+    // somebody else, so that the forms can take over the new values.
+    realtimeVersion: 0,
     elementNamespacePath: null,
     // This uid ensure that when we refresh the elements from the server when we
     // authenticate that it didn't reuse some of the store values
@@ -63,6 +67,14 @@ const orderElements = (elements, parentElementId = null) => {
     .flat()
 }
 
+// The values that are not shown in the forms of the side panel.
+const POSITION_VALUES = [
+  'order',
+  'place_in_container',
+  'parent_element_id',
+  'page_id',
+]
+
 const updateCachedValues = (page) => {
   page.orderedElements = orderElements(page.elements)
   page.elementMap = Object.fromEntries(
@@ -95,21 +107,36 @@ const mutations = {
     }
     updateCachedValues(page)
   },
-  UPDATE_ITEM(state, { builder, page, element: elementToUpdate, values }) {
+  UPDATE_ITEM(
+    state,
+    { builder, page, element: elementToUpdate, values, viaRealtime = false }
+  ) {
     let updateCached = false
     page.elements.forEach((element) => {
       if (element.id === elementToUpdate.id) {
         if (
           (values.order !== undefined && values.order !== element.order) ||
           (values.place_in_container !== undefined &&
-            values.place_in_container !== element.place_in_container)
+            values.place_in_container !== element.place_in_container) ||
+          (values.parent_element_id !== undefined &&
+            values.parent_element_id !== element.parent_element_id)
         ) {
           updateCached = true
+        }
+        if (
+          viaRealtime &&
+          Object.keys(values).some(
+            (name) =>
+              !POSITION_VALUES.includes(name) &&
+              !_.isEqual(values[name], element[name])
+          )
+        ) {
+          element._.realtimeVersion++
         }
         Object.assign(element, values)
       }
     })
-    if (builder.selectedElement?.id === elementToUpdate.id) {
+    if (builder?.selectedElement?.id === elementToUpdate.id) {
       Object.assign(builder.selectedElement, values)
     }
     if (updateCached) {
@@ -149,21 +176,33 @@ const actions = {
   },
   forceCreate({ dispatch, commit }, { page, element }) {
     const { $registry } = this
+    const existing = page.elements.find(({ id }) => id === element.id)
+    if (existing) {
+      // Undoing and redoing can announce an element that is already there.
+      commit('UPDATE_ITEM', { page, element: existing, values: element })
+      dispatch('_setElementNamespacePath', { page, element: existing })
+      return
+    }
+
     commit('ADD_ITEM', { page, element })
     dispatch('_setElementNamespacePath', { page, element })
 
     const elementType = $registry.get('element', element.type)
     elementType.afterCreate(element, page)
   },
-  forceUpdate({ commit }, { builder, page, element, values }) {
+  forceUpdate(
+    { commit },
+    { builder, page, element, values, viaRealtime = false }
+  ) {
     const { $registry } = this
-    commit('UPDATE_ITEM', { builder, page, element, values })
+    commit('UPDATE_ITEM', { builder, page, element, values, viaRealtime })
     const elementType = $registry.get('element', element.type)
     elementType.afterUpdate(element, page)
   },
   forceDelete({ commit, getters }, { builder, page, elementId }) {
     const { $registry } = this
     const elementToDelete = getters.getElementById(page, elementId)
+    if (!elementToDelete) return
 
     if (getters.getSelected(builder)?.id === elementId) {
       commit('SELECT_ITEM', { builder, element: null })
@@ -172,6 +211,58 @@ const actions = {
 
     const elementType = $registry.get('element', elementToDelete.type)
     elementType.afterDelete(elementToDelete, page)
+  },
+  /**
+   * Puts elements where the server says they are now, after somebody else moved them
+   * or after a move was undone. `elements` holds the moved element first, followed by
+   * everything inside it. A page that isn't loaded is given as null.
+   */
+  applyMove(
+    { commit, dispatch, getters },
+    { builder, sourcePage, targetPage, elements }
+  ) {
+    const selectedId = getters.getSelected(builder)?.id
+    const samePage = sourcePage && sourcePage.id === targetPage?.id
+
+    if (!samePage && sourcePage) {
+      elements
+        .slice()
+        .reverse()
+        .forEach((element) =>
+          dispatch('forceDelete', {
+            builder,
+            page: sourcePage,
+            elementId: element.id,
+          })
+        )
+    }
+
+    if (!targetPage) return
+
+    elements.forEach((element) => {
+      const existing = getters.getElementById(targetPage, element.id)
+      if (existing) {
+        commit('UPDATE_ITEM', {
+          builder,
+          page: targetPage,
+          element,
+          values: element,
+          viaRealtime: true,
+        })
+      } else {
+        dispatch('forceCreate', { page: targetPage, element })
+      }
+    })
+
+    // The path of an element depends on what it is in, so it is only right once all
+    // of them are in place.
+    elements.forEach(({ id }) => {
+      const element = getters.getElementById(targetPage, id)
+      dispatch('_setElementNamespacePath', { page: targetPage, element })
+      if (!samePage && id === selectedId) {
+        commit('SELECT_ITEM', { builder, element })
+      }
+    })
   },
   forceMoveToPage(
     { commit, dispatch, getters },

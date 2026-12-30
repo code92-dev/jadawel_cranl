@@ -54,6 +54,19 @@ export function pathParametersInError(navigationObject, pages) {
 }
 
 /**
+ * Returns whether something that goes to a page has no page to go to, because none was
+ * chosen or because the page is in the trash.
+ *
+ * @param {Object} navigationObject - The `element`, `workflowAction`, field or menu item
+ *  which points to the page.
+ * @param {Array} pages - An array of "visible" pages in the application.
+ * @returns {Boolean} Whether the page is missing.
+ */
+export function navigationPageMissing(navigationObject, pages) {
+  return !pages.some(({ id }) => id === navigationObject.navigate_to_page_id)
+}
+
+/**
  * Given dispatch refinement records, this function is responsible for generating
  * the URLSearchParams that data source and workflow action dispatches will use.
  * @param range The range of records to retrieve.

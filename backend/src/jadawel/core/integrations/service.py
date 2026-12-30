@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from django.contrib.auth.models import AbstractUser
 
@@ -17,13 +17,13 @@ from jadawel.core.integrations.operations import (
 from jadawel.core.integrations.registries import IntegrationType
 from jadawel.core.integrations.signals import (
     integration_created,
-    integration_deleted,
     integration_moved,
     integration_orders_recalculated,
     integration_updated,
 )
 from jadawel.core.integrations.types import IntegrationForUpdate
 from jadawel.core.models import Application
+from jadawel.core.trash.handler import TrashHandler
 
 
 class IntegrationService:
@@ -166,9 +166,35 @@ class IntegrationService:
 
         return integration
 
+    def put_back_values(
+        self,
+        user: AbstractUser,
+        integration: IntegrationForUpdate,
+        values: Dict[str, Any],
+    ) -> Integration:
+        """
+        Sets values the integration had before, to undo or redo a change. Unlike an
+        update this leaves everything else as it is: an update also makes the user the
+        one a local integration reads its data as.
+        """
+
+        CoreHandler().check_permissions(
+            user,
+            UpdateIntegrationOperationType.type,
+            workspace=integration.application.workspace,
+            context=integration,
+        )
+
+        integration = self.handler.update_integration(
+            integration.get_type(), integration, **values
+        )
+        integration_updated.send(self, integration=integration, user=user)
+        return integration
+
     def delete_integration(self, user: AbstractUser, integration: IntegrationForUpdate):
         """
-        Deletes an integration.
+        Moves an integration to the trash. The services using it keep pointing at it,
+        so that they work again when it's restored.
 
         :param user: The user trying to delete the integration.
         :param integration: The to-be-deleted integration.
@@ -183,11 +209,7 @@ class IntegrationService:
             context=integration,
         )
 
-        self.handler.delete_integration(integration)
-
-        integration_deleted.send(
-            self, integration_id=integration.id, application=application, user=user
-        )
+        TrashHandler.trash(user, application.workspace, application, integration)
 
     def move_integration(
         self,

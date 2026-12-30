@@ -3,12 +3,23 @@ from django.db import models
 
 from jadawel.contrib.builder.mixins import BuilderInstanceWithFormulaMixin
 from jadawel.contrib.builder.pages.models import Page
+from jadawel.core.managers import NoTrashManager
 from jadawel.core.mixins import (
     FractionOrderableMixin,
     HierarchicalModelMixin,
     TrashableModelMixin,
 )
 from jadawel.core.models import Service
+
+
+class DataSourceManager(NoTrashManager):
+    """
+    Default manager of the data sources. Excludes the ones that are trashed and the
+    ones of a trashed page.
+    """
+
+    def get_queryset(self):
+        return super().get_queryset().filter(page__trashed=False)
 
 
 def get_default_data_source_content_type():
@@ -26,6 +37,8 @@ class DataSource(
     A data source is a link between a page and a service that provides data. It expose
     this data to the related page for formula interpretation.
     """
+
+    objects = DataSourceManager()
 
     name = models.CharField(
         blank=True,
@@ -49,7 +62,14 @@ class DataSource(
 
     class Meta:
         ordering = ("page_id", "order", "id")
-        unique_together = [["page", "name"]]
+        # A trashed data source doesn't reserve its name.
+        constraints = [
+            models.UniqueConstraint(
+                fields=["page", "name"],
+                condition=models.Q(trashed=False),
+                name="unique_untrashed_data_source_name",
+            ),
+        ]
         indexes = [
             models.Index(fields=["page_id", "order", "id"]),
         ]
@@ -66,7 +86,8 @@ class DataSource(
         :return: The last order.
         """
 
-        queryset = DataSource.objects.filter(page=page)
+        # The trashed ones are included so that they are restored at their own place.
+        queryset = DataSource.objects_and_trash.filter(page=page)
         return cls.get_highest_order_of_queryset(queryset)[0]
 
     @classmethod
@@ -82,7 +103,7 @@ class DataSource(
         :return: The order value.
         """
 
-        queryset = DataSource.objects.filter(page=before.page)
+        queryset = DataSource.objects_and_trash.filter(page=before.page)
         return cls.get_unique_orders_before_item(before, queryset)[0]
 
     def formula_generator(self, instance: "DataSource"):

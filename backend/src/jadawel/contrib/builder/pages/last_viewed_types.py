@@ -36,6 +36,8 @@ class BuilderPageLastViewedItemType(LastViewedItemType):
     def get_item_ids_of_permanently_deleted(
         self, trash_item_type: str, trash_item
     ) -> Iterable[int]:
-        # Jadawel fork: pages are not trashable here, a deleted page is gone at
-        # once and `page_deleted_forget_last_viewed` forgets it.
+        from jadawel.contrib.builder.pages.trash_types import PageTrashableItemType
+
+        if trash_item_type == PageTrashableItemType.type:
+            return [trash_item.id]
         return []

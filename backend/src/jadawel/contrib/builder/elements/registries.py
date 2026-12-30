@@ -186,6 +186,31 @@ class ElementType(
         :param instance: The to be deleted element instance.
         """
 
+    def export_undo_values(self, instance: ElementSubClass) -> Dict[str, Any]:
+        """
+        Returns what an update can change besides the fields of the model, like the
+        columns of a table. It must accept the round trip through JSON and
+        `prepare_undo_values`.
+
+        :param instance: The element instance.
+        :return: The values by the name they have in an update.
+        """
+
+        return {}
+
+    def prepare_undo_values(
+        self, instance: ElementSubClass, values: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        """
+        Turns the values of `export_undo_values` back into the values of an update.
+
+        :param instance: The element instance.
+        :param values: The values to change. The fields of the model are ready.
+        :return: The values for the update.
+        """
+
+        return values
+
     def import_context_addition(self, instance: ElementSubClass) -> Dict[str, Any]:
         """
         This hook allow to specify extra context data when importing objects related
@@ -570,6 +595,15 @@ class CollectionFieldType(
         )
 
         return serializer_class(model_instance_or_instances, context=context, **kwargs)
+
+    def after_remove(self, instance: CollectionField, element: Element):
+        """
+        This hook is called when a collection field is removed from its element, which
+        can be undone.
+
+        :param instance: The removed field.
+        :param element: The element it was removed from.
+        """
 
     def before_delete(self, instance: CollectionField):
         """

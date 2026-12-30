@@ -140,7 +140,8 @@ class ContainerElementTypeMixin:
         target_page_id = instance.page_id
         parent_ids = [instance.id]
 
-        for child in Element.objects.filter(parent_element_id__in=parent_ids).all():
+        # A trashed child must follow too, or it couldn't be restored in its container.
+        for child in Element.objects_and_trash.filter(parent_element_id__in=parent_ids):
             if child.page_id != target_page_id:
                 child.page_id = target_page_id
                 child.save()
@@ -224,6 +225,16 @@ class CollectionElementTypeMixin:
                 if "unique constraint" in e.args[0]:
                     raise CollectionElementPropertyOptionsNotUnique()
                 raise e
+
+    def export_undo_values(self, instance: ElementSubClass) -> Dict[str, Any]:
+        return {
+            **super().export_undo_values(instance),
+            "property_options": list(
+                instance.property_options.order_by("id").values(
+                    "schema_property", "filterable", "sortable", "searchable"
+                )
+            ),
+        }
 
     def after_move(self, element: ElementSubClass):
         """
@@ -415,7 +426,8 @@ class CollectionElementTypeMixin:
         **kwargs,
     ) -> Any:
         if prop_name == "data_source_id" and value:
-            return id_mapping["builder_data_sources"][value]
+            # The data source is missing from the export if it was in the trash.
+            return id_mapping["builder_data_sources"].get(value)
 
         return super().deserialize_property(
             prop_name,
@@ -496,10 +508,10 @@ class CollectionElementTypeMixin:
 
         service = None
         import_context = ElementHandler().get_import_context_addition(instance.id)
-        if import_context["data_source_id"]:
-            data_source = DataSourceHandler().get_data_source(
-                import_context["data_source_id"]
-            )
+        data_source = DataSourceHandler().get_data_source_or_none(
+            import_context["data_source_id"]
+        )
+        if data_source and data_source.service:
             service = data_source.service.specific
 
         # If we have a data source set, we'll find out what its service type is, and
@@ -558,10 +570,8 @@ class CollectionElementTypeMixin:
         # if we have a data_source_id in the context from a parent or from the
         # current instance
         data_source_id = instance.data_source_id or kwargs.get("data_source_id", None)
-        data_source = (
-            DataSourceHandler().get_data_source(data_source_id, with_cache=True)
-            if data_source_id
-            else None
+        data_source = DataSourceHandler().get_data_source_or_none(
+            data_source_id, with_cache=True
         )
 
         if (schema_property := instance.schema_property) and data_source:
@@ -687,9 +697,9 @@ class CollectionElementWithFieldsTypeMixin(CollectionElementTypeMixin):
                 if "uid" in field:
                     query |= Q(uid=field["uid"])
 
-            # Call before delete hook of removed fields
+            # Call the hook of the removed fields
             for field in instance.fields.exclude(query):
-                field.get_type().before_delete(field)
+                field.get_type().after_remove(field, instance)
 
             # Remove previous fields
             instance.fields.all().delete()
@@ -703,6 +713,21 @@ class CollectionElementWithFieldsTypeMixin(CollectionElementTypeMixin):
             instance.fields.add(*created_fields)
 
         super().after_update(instance, values, changes)
+
+    def export_undo_values(self, instance: CollectionElementSubClass) -> Dict[str, Any]:
+        return {
+            **super().export_undo_values(instance),
+            "fields": [
+                {
+                    "uid": str(field.uid),
+                    "name": field.name,
+                    "type": field.type,
+                    "config": field.config,
+                    "styles": field.styles,
+                }
+                for field in instance.fields.all()
+            ],
+        }
 
     def before_delete(self, instance: CollectionElementSubClass):
         # Call the before_delete hook of all fields
@@ -908,8 +933,34 @@ class MultiPageElementTypeMixin:
                     id__in=[p.id for p in values["pages"]]
                 ),
             )
+            # The editor doesn't know about the trashed pages, which must come back with
+            # the element when they are restored.
+            links = instance.pages.through.objects.filter(
+                **{instance.pages.source_field_name: instance}
+            )
+            trashed_pages = list(
+                Page.objects_and_trash.filter(
+                    trashed=True, id__in=links.values("page_id")
+                )
+            )
             instance.pages.clear()
-            instance.pages.add(*pages)
+            instance.pages.add(*pages, *trashed_pages)
+
+    def export_undo_values(self, instance: Any) -> Dict[str, Any]:
+        return {
+            **super().export_undo_values(instance),
+            "pages": sorted(instance.pages.values_list("id", flat=True)),
+        }
+
+    def prepare_undo_values(
+        self, instance: Any, values: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        from jadawel.contrib.builder.pages.models import Page
+
+        values = super().prepare_undo_values(instance, values)
+        if "pages" in values:
+            values["pages"] = list(Page.objects.filter(id__in=values["pages"]))
+        return values
 
     def serialize_property(
         self,
@@ -959,7 +1010,12 @@ class MultiPageElementTypeMixin:
             **kwargs,
         )
 
-        pages = [id_mapping["builder_pages"][page_id] for page_id in pages]
+        # A page is missing from the export if it was in the trash.
+        pages = [
+            id_mapping["builder_pages"][page_id]
+            for page_id in pages
+            if id_mapping["builder_pages"].get(page_id)
+        ]
 
         if pages:
             instance.pages.add(*pages)

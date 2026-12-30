@@ -555,6 +555,7 @@ class CoreConfig(AppConfig):
             ListIntegrationsApplicationOperationType,
             OrderIntegrationsOperationType,
             ReadIntegrationOperationType,
+            RestoreIntegrationOperationType,
             UpdateIntegrationOperationType,
         )
 
@@ -564,6 +565,23 @@ class CoreConfig(AppConfig):
         operation_type_registry.register(ListIntegrationsApplicationOperationType())
         operation_type_registry.register(ReadIntegrationOperationType())
         operation_type_registry.register(OrderIntegrationsOperationType())
+        operation_type_registry.register(RestoreIntegrationOperationType())
+
+        from jadawel.core.action.registries import action_type_registry
+        from jadawel.core.integrations.actions import (
+            CreateIntegrationActionType,
+            DeleteIntegrationActionType,
+            MoveIntegrationActionType,
+            UpdateIntegrationActionType,
+        )
+        from jadawel.core.integrations.trash_types import IntegrationTrashableItemType
+        from jadawel.core.trash.registries import trash_item_type_registry
+
+        trash_item_type_registry.register(IntegrationTrashableItemType())
+        action_type_registry.register(CreateIntegrationActionType())
+        action_type_registry.register(UpdateIntegrationActionType())
+        action_type_registry.register(DeleteIntegrationActionType())
+        action_type_registry.register(MoveIntegrationActionType())
 
         from jadawel.core.user_sources.object_scopes import UserSourceObjectScopeType
 
@@ -612,6 +630,7 @@ class CoreConfig(AppConfig):
 
         import jadawel.core.import_export.tasks  # noqa: F403, F401
         import jadawel.core.integrations.receivers  # noqa: F403, F401
+        import jadawel.core.integrations.ws.signals  # noqa: F403, F401
 
         # pgvector extension setup. Because the extension is optional, we must
         # dynamically check if it's available and adjust the models accordingly.

@@ -66,11 +66,9 @@ def test_get_item_ids_of_permanently_deleted(data_fixture):
     page = data_fixture.create_builder_page()
     item_type = BuilderPageLastViewedItemType()
 
-    # Jadawel fork: pages are not trashable, a deleted page is forgotten through
-    # `page_deleted` instead, see `test_rows_removed_when_page_deleted`.
-    assert (
-        list(item_type.get_item_ids_of_permanently_deleted("builder_page", page)) == []
-    )
+    assert list(
+        item_type.get_item_ids_of_permanently_deleted("builder_page", page)
+    ) == [page.id]
     assert (
         list(item_type.get_item_ids_of_permanently_deleted("application", page.builder))
         == []

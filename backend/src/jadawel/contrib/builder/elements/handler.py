@@ -16,6 +16,8 @@ from zipfile import ZipFile
 from django.core.files.storage import Storage
 from django.db.models import QuerySet
 
+from rest_framework.exceptions import ValidationError
+
 from jadawel.contrib.builder.elements.exceptions import (
     ElementDoesNotExist,
     ElementNotInSamePage,
@@ -374,7 +376,8 @@ class ElementHandler:
 
     def delete_element(self, element: Element):
         """
-        Deletes an element.
+        Permanently deletes an element. The editor moves elements to the trash instead,
+        see `ElementService.delete_element`.
 
         :param element: The to-be-deleted element.
         """
@@ -382,6 +385,86 @@ class ElementHandler:
         element.get_type().before_delete(element)
 
         element.delete()
+
+    def get_descendant_ids(
+        self, element: Element, include_trash: bool = False
+    ) -> List[int]:
+        """
+        Returns the ids of everything inside the element, level by level.
+
+        :param element: The element that can have children.
+        :param include_trash: Whether to include the trashed descendants.
+        :return: The ids of the descendants, parents before their children.
+        """
+
+        queryset = Element.objects_and_trash if include_trash else Element.objects
+        descendant_ids = []
+        parent_ids = [element.id]
+        while parent_ids:
+            parent_ids = list(
+                queryset.filter(parent_element_id__in=parent_ids)
+                .order_by("order", "id")
+                .values_list("id", flat=True)
+            )
+            descendant_ids.extend(parent_ids)
+        return descendant_ids
+
+    def clear_page_elements_cache(self, page: Page):
+        """
+        Forgets the elements that `get_elements` keeps on the page instance.
+        """
+
+        page._page_elements = None
+        page._page_elements_specific = None
+
+    def ensure_place_in_container_exists(self, element: Element):
+        """
+        Moves a restored element to a place that still exists if its container lost the
+        column it was in.
+        """
+
+        parent_element = element.parent_element
+        if parent_element is None:
+            return
+
+        parent_element = parent_element.specific
+        parent_type = parent_element.get_type()
+        try:
+            parent_type.validate_place_in_container(
+                element.place_in_container, parent_element
+            )
+        except ValidationError:
+            place = parent_type.get_new_place_in_container(parent_element, [])
+            element.place_in_container = None if place is None else str(place)
+            element.order = Element.get_last_order(
+                element.page, parent_element.id, element.place_in_container
+            )
+            element.save(update_fields=["place_in_container", "order"])
+
+    def trash_workflow_actions(self, queryset: QuerySet[BuilderWorkflowAction]):
+        """
+        Moves the workflow actions to the trash because what starts them was removed
+        from their element. Only undoing that change brings them back.
+
+        :param queryset: The workflow actions to trash.
+        """
+
+        from jadawel.contrib.builder.workflow_actions.trash_types import (
+            RemoveBuilderWorkflowActionEventTrashOperationType,
+        )
+        from jadawel.core.trash.handler import TrashHandler
+
+        for workflow_action in queryset.select_related("page__builder__workspace"):
+            builder = workflow_action.page.builder
+            TrashHandler.trash(
+                None,
+                builder.workspace,
+                builder,
+                workflow_action,
+                trash_operation_type=(
+                    RemoveBuilderWorkflowActionEventTrashOperationType.type
+                ),
+            )
 
     def update_element(self, element: ElementForUpdate, **kwargs) -> Element:
         """
@@ -550,7 +633,10 @@ class ElementHandler:
         Recalculates the order to whole numbers of all elements of the given page.
         """
 
-        Element.recalculate_full_orders(queryset=Element.objects.filter(page=page))
+        # The trashed elements are included to keep their place between the others.
+        Element.recalculate_full_orders(
+            queryset=Element.objects_and_trash.filter(page=page)
+        )
 
     def get_element_workflow_actions(
         self, element: Element

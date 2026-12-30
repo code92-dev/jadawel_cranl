@@ -1098,5 +1098,11 @@
   "pageActionTypes": {
     "preview": "معاينة",
     "publish": "نشر"
+  },
+  "trashType": {
+    "builder_page": "صفحة",
+    "builder_element": "عنصر",
+    "builder_data_source": "مصدر بيانات",
+    "builder_workflow_action": "إجراء"
   }
 }

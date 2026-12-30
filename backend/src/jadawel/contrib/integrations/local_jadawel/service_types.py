@@ -42,6 +42,7 @@ from jadawel.contrib.database.fields.field_types import (
     MultipleCollaboratorsFieldType,
 )
 from jadawel.contrib.database.fields.handler import FieldHandler
+from jadawel.contrib.database.fields.models import Field
 from jadawel.contrib.database.fields.operations import WriteFieldValuesOperationType
 from jadawel.contrib.database.fields.registries import (
     field_aggregation_registry,
@@ -294,6 +295,11 @@ class LocalJadawelTableServiceType(LocalJadawelServiceType):
         Build the queryset for this table, checking for the appropriate permissions.
         """
 
+        if service.integration is None or service.integration.trashed:
+            raise ServiceImproperlyConfiguredDispatchException(
+                "The integration used by this service is in the trash."
+            )
+
         integration = service.integration.specific
 
         CoreHandler().check_permissions(
@@ -460,6 +466,32 @@ class LocalJadawelTableServiceType(LocalJadawelServiceType):
             cache=cache,
             **kwargs,
         )
+
+    def prepare_undo_relations(
+        self, service: ServiceSubClass, relations: Dict[str, List[Dict[str, Any]]]
+    ) -> Dict[str, List[Dict[str, Any]]]:
+        """
+        The fields can be gone by now, and the table can be another one. A filter on a
+        field in the trash is kept, it works again when the field is restored.
+        """
+
+        trashed = dict(
+            Field.objects_and_trash.filter(table_id=service.table_id).values_list(
+                "id", "trashed"
+            )
+        )
+
+        def can_be_put_back(name, row):
+            if "field_id" not in row:
+                return True
+            if name == "field_mappings":
+                return trashed.get(row["field_id"]) is False
+            return row["field_id"] in trashed
+
+        return {
+            name: [row for row in rows if can_be_put_back(name, row)]
+            for name, rows in relations.items()
+        }
 
     def prepare_values(
         self,
@@ -1815,6 +1847,12 @@ class LocalJadawelUpsertRowServiceType(
         LocalJadawelTableServiceSpecificRowMixin.SerializedDict,
     ):
         field_mappings: List[Dict]
+
+    def get_undo_relations(self) -> Dict[str, List[str]]:
+        return {
+            **super().get_undo_relations(),
+            "field_mappings": ["field_id", "value", "enabled"],
+        }
 
     def after_update(
         self,

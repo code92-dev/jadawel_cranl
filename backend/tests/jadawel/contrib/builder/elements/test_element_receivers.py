@@ -3,10 +3,10 @@ import pytest
 from jadawel.contrib.builder.elements.collection_field_types import (
     LinkCollectionFieldType,
 )
-from jadawel.contrib.builder.pages.models import Page
-from jadawel.contrib.builder.pages.signals import page_deleted
+from jadawel.contrib.builder.pages.trash_types import PageTrashableItemType
 from jadawel.core.formula.field import JADAWEL_FORMULA_VERSION_INITIAL
 from jadawel.core.formula.types import JADAWEL_FORMULA_MODE_SIMPLE
+from jadawel.core.trash.signals import permanently_deleted
 
 
 @pytest.mark.django_db
@@ -33,7 +33,12 @@ def test_page_deletion_updates_link_collection_navigate_to_page_id(data_fixture)
         ],
     )
     field = table_element.fields.get(type=LinkCollectionFieldType.type)
-    page_deleted.send(Page, builder=builder, page_id=destination_page.id, user=user)
+    permanently_deleted.send(
+        PageTrashableItemType.type,
+        trash_item_id=destination_page.id,
+        trash_item=destination_page,
+        parent_id=None,
+    )
     field.refresh_from_db()
     assert field.config == {
         "target": "self",

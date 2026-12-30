@@ -238,7 +238,7 @@ class IntegrationHandler:
         """
 
         Integration.recalculate_full_orders(
-            queryset=Integration.objects.filter(application=application)
+            queryset=Integration.objects_and_trash.filter(application=application)
         )
 
     def export_integration(
@@ -275,8 +275,15 @@ class IntegrationHandler:
         if not integration_id:
             return None
 
+        try:
+            # Not `get`: duplicating uses a mapping that creates its values on access.
+            integration_mapping = id_mapping["integrations"]
+        except KeyError:
+            # Nothing is mapped if every integration of the application is trashed.
+            return None
+
         return Integration.objects.filter(
-            id=id_mapping["integrations"].get(integration_id)
+            id=integration_mapping.get(integration_id)
         ).first()
 
     def import_integration(

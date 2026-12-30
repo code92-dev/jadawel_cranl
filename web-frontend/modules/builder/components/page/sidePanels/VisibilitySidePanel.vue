@@ -1,5 +1,6 @@
 <template>
   <VisibilityForm
+    :key="elementRevision"
     ref="panelForm"
     :default-values="defaultValues"
     @values-changed="onChange($event)"

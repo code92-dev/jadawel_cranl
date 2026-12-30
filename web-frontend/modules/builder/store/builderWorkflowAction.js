@@ -9,10 +9,13 @@ const updateContext = {
   valuesToUpdate: {},
 }
 
-export function populateWorkflowAction(workflowAction) {
+export function populateWorkflowAction(workflowAction, realtimeVersion = 0) {
   return {
     ...workflowAction,
     _: {
+      // Goes up when the action is changed from outside of its form, by an undo or by
+      // somebody else, so that the form can take over the new values.
+      realtimeVersion,
       loading: false,
       dispatching: false,
       dispatchedById: null,
@@ -24,6 +27,14 @@ const state = () => ({})
 
 const mutations = {
   ADD_ITEM(state, { page, workflowAction }) {
+    const existing = page.workflowActions.find(
+      ({ id }) => id === workflowAction.id
+    )
+    if (existing) {
+      // Undoing and redoing can announce an action that is already there.
+      Object.assign(existing, workflowAction)
+      return
+    }
     page.workflowActions.push(populateWorkflowAction(workflowAction))
   },
   SET_ITEMS(state, { page, workflowActions }) {
@@ -41,7 +52,13 @@ const mutations = {
   },
   UPDATE_ITEM(
     state,
-    { page, workflowAction: workflowActionToUpdate, values, overwrite = false }
+    {
+      page,
+      workflowAction: workflowActionToUpdate,
+      values,
+      overwrite = false,
+      viaRealtime = false,
+    }
   ) {
     const index = page.workflowActions.findIndex(
       (wa) => wa.id === workflowActionToUpdate.id
@@ -52,6 +69,16 @@ const mutations = {
       return
     }
 
+    const current = page.workflowActions[index]
+    const realtimeVersion =
+      (current._?.realtimeVersion ?? 0) +
+      (viaRealtime &&
+      Object.keys(values).some(
+        (name) => name !== 'order' && !_.isEqual(values[name], current[name])
+      )
+        ? 1
+        : 0)
+
     const {
       id,
       page_id: pageId,
@@ -61,17 +88,23 @@ const mutations = {
     } = page.workflowActions[index]
 
     if (overwrite) {
-      const newValue = populateWorkflowAction({
-        id,
-        page_id: pageId,
-        element_id: elementId,
-        event,
-        order,
-        ...values,
-      })
+      const newValue = populateWorkflowAction(
+        {
+          id,
+          page_id: pageId,
+          element_id: elementId,
+          event,
+          order,
+          ...values,
+        },
+        realtimeVersion
+      )
       page.workflowActions.splice(index, 1, newValue)
     } else {
-      Object.assign(page.workflowActions[index], values)
+      Object.assign(current, values)
+      if (current._) {
+        current._.realtimeVersion = realtimeVersion
+      }
     }
   },
   SET_ITEM(state, { page, workflowAction: workflowActionToSet, values }) {
@@ -83,8 +116,12 @@ const mutations = {
   },
   ORDER_ITEMS(state, { page, order }) {
     page.workflowActions.forEach((workflowAction) => {
+      // The order is about one event of one element, the other actions of the page
+      // stay where they are.
       const index = order.findIndex((value) => value === workflowAction.id)
-      workflowAction.order = index === -1 ? 0 : index + 1
+      if (index !== -1) {
+        workflowAction.order = index + 1
+      }
     })
   },
   SET_LOADING(state, { workflowAction, value }) {
@@ -103,8 +140,17 @@ const actions = {
   forceDelete({ commit }, { page, workflowActionId }) {
     commit('DELETE_ITEM', { page, workflowActionId })
   },
-  forceUpdate({ commit }, { page, workflowAction, values, overwrite }) {
-    commit('UPDATE_ITEM', { page, workflowAction, values, overwrite })
+  forceUpdate(
+    { commit },
+    { page, workflowAction, values, overwrite, viaRealtime = false }
+  ) {
+    commit('UPDATE_ITEM', {
+      page,
+      workflowAction,
+      values,
+      overwrite,
+      viaRealtime,
+    })
   },
   forceSet({ commit }, { page, workflowAction, values }) {
     commit('SET_ITEM', { page, workflowAction, values })

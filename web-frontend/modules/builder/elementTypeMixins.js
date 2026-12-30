@@ -397,8 +397,9 @@ export const CollectionElementTypeMixin = (Base) =>
      * When a data source is modified or destroyed, we need to ensure that
      * our collection elements respond accordingly.
      *
-     * If the data source has been removed, we want to remove it from the
-     * collection element, and then clear its contents from the store.
+     * If the data source has been removed, we want to clear the contents of the
+     * collection element from the store. The element keeps pointing at the data
+     * source, which is in the trash and can come back.
      *
      * If the data source has been updated, we want to trigger a content reset.
      *
@@ -407,21 +408,9 @@ export const CollectionElementTypeMixin = (Base) =>
      *  it's been updated.
      * @param params - Context data which the element type can use.
      */
-    async onElementEvent(event, { builder, element, dataSourceId }) {
-      const page = this.app.$store.getters['page/getById'](
-        builder,
-        element.page_id
-      )
+    async onElementEvent(event, { element, dataSourceId }) {
       if (event === ELEMENT_EVENTS.DATA_SOURCE_REMOVED) {
         if (element.data_source_id === dataSourceId) {
-          // Remove the data_source_id
-          await this.app.$store.dispatch('element/forceUpdate', {
-            builder,
-            page,
-            element,
-            values: { data_source_id: null },
-          })
-          // Empty the element content
           await this.app.$store.dispatch('elementContent/clearElementContent', {
             element,
           })

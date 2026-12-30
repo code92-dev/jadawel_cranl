@@ -4,6 +4,7 @@ from django.contrib.auth.models import AbstractUser
 
 from jadawel.contrib.builder.models import Builder
 from jadawel.contrib.builder.operations import OrderPagesBuilderOperationType
+from jadawel.contrib.builder.pages.exceptions import SharedPageIsReadOnly
 from jadawel.contrib.builder.pages.handler import PageHandler
 from jadawel.contrib.builder.pages.models import Page
 from jadawel.contrib.builder.pages.operations import (
@@ -15,12 +16,12 @@ from jadawel.contrib.builder.pages.operations import (
 )
 from jadawel.contrib.builder.pages.signals import (
     page_created,
-    page_deleted,
     page_updated,
     pages_reordered,
 )
 from jadawel.contrib.builder.pages.types import PagePathParams, PageQueryParams
 from jadawel.core.handler import CoreHandler
+from jadawel.core.trash.handler import TrashHandler
 from jadawel.core.utils import ChildProgressBuilder, extract_allowed
 
 
@@ -85,7 +86,7 @@ class PageService:
 
     def delete_page(self, user: AbstractUser, page: Page):
         """
-        Deletes the page provided
+        Moves the page provided to the trash
 
         :param user: The user trying to delete the page
         :param page: The page that must be deleted
@@ -98,11 +99,10 @@ class PageService:
             context=page,
         )
 
-        page_id = page.id
+        if page.shared:
+            raise SharedPageIsReadOnly()
 
-        self.handler.delete_page(page)
-
-        page_deleted.send(self, builder=page.builder, page_id=page_id, user=user)
+        TrashHandler.trash(user, page.builder.workspace, page.builder, page)
 
     def update_page(self, user: AbstractUser, page: Page, **kwargs) -> Page:
         """

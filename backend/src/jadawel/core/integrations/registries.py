@@ -1,5 +1,6 @@
 from abc import ABC
-from typing import Any, Dict, List, Optional, Type, TypeVar
+from itertools import chain
+from typing import Any, Dict, List, Optional, Set, Type, TypeVar
 
 from django.contrib.auth.models import AbstractUser
 
@@ -95,6 +96,15 @@ class IntegrationType(
                     raise IntegrationCredentialRequired(secret, target)
 
         return self.prepare_values(values, user)
+
+    def get_action_log_excluded_fields(self) -> Set[str]:
+        """
+        Returns the fields whose values must not be stored in the action log: the
+        sensitive ones, the secrets, and what decides where a secret is sent.
+        """
+
+        targets = chain.from_iterable(self.secret_field_dependencies.values())
+        return {*self.sensitive_fields, *self.secret_fields, *targets}
 
     def serialize_property(
         self,
