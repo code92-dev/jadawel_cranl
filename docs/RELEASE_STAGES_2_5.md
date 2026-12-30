@@ -70,3 +70,28 @@ Do this if sign-in, tables, shared pages or live updates fail and a Reload does 
 
 Leave the database and its migrations alone. Apps connected through the new sign-in stop
 working until the new image is back; pages with an approval show without their data.
+
+## Rehearsal on 2026-12-30 and 31
+
+A complete image was built from the joined code and run with the root `Dockerfile`, 2 GB
+of memory, Postgres 16 and Redis 7, on one database with sample data: 2.3.29, the new
+image, 2.3.29, the new image. The only later change to the app is one Arabic label. No
+rows were lost in any switch.
+
+| | New image, first start | Back to 2.3.29 | New image again |
+| --- | --- | --- | --- |
+| Ready | 29 s, with the migrations | 12 s | 11 s |
+| Checks | 21 of 21 | all, see below | 21 of 21 |
+| Highest memory | 1.51 GB | 1.52 GB | 1.97 GB under load, nothing killed |
+
+Before going back, a page and an element of the application builder were in the trash and
+one automation run was waiting. Both commands removed exactly these, and the clean-up of
+2.3.29 ran without an error. The workflow with the wait step failed on 2.3.29, as
+[DEPLOY_CRANL.md](DEPLOY_CRANL.md) says; the other automations ran.
+
+Not in the rehearsal: S3, email delivery, HTTPS, CranL's edge and its health check, and a
+real AI app signing in. Those lines of the live check matter most.
+
+The migration tests marked `once_per_day_in_ci` are not part of the automatic checks. They
+need `JADAWEL_TESTS_SETUP_DB_FIXTURE=off`. Several tests of old upstream migrations fail,
+on 2.3.29 as well: they migrate backwards past the rename to Jadawel.
