@@ -79,7 +79,11 @@ class CsvQuerysetSerializer(QuerysetSerializer):
         )
 
         if csv_include_header:
-            csv_dict_writer.writerow(self.headers)
+            # The field names are user defined as well, so they could also contain a
+            # spreadsheet formula.
+            csv_dict_writer.writerow(
+                {key: escape_csv_cell(value) for key, value in self.headers.items()}
+            )
 
         def write_row(row, _):
             data = {}

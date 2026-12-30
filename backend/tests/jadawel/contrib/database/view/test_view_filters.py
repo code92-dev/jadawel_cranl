@@ -4083,7 +4083,7 @@ def test_link_row_has_filter_type(data_fixture):
     view_filter.value = "not_number"
     view_filter.save()
     ids = [r.id for r in handler.apply_filters(grid_view, model.objects.all()).all()]
-    assert len(ids) == 5
+    assert len(ids) == 0
 
     view_filter.value = "999999999"
     view_filter.save()
@@ -4223,7 +4223,7 @@ def test_link_row_reference_same_table_has_filter_type(data_fixture):
     view_filter.value = "not_number"
     view_filter.save()
     ids = [r.id for r in handler.apply_filters(grid_view, model.objects.all()).all()]
-    assert len(ids) == 5
+    assert len(ids) == 0
 
     view_filter.value = "9999999"
     view_filter.save()
@@ -5999,7 +5999,7 @@ def test_multiple_collaborators_has_filter_type(data_fixture):
         ids = [
             r.id for r in handler.apply_filters(grid_view, model.objects.all()).all()
         ]
-        assert len(ids) == 4
+        assert len(ids) == 0
 
         view_filter.value = "-1"
         view_filter.save()
@@ -6719,6 +6719,96 @@ def test_user_is_not_filter_type(data_fixture):
     assert len(ids) == 2
     assert row_2.id in ids
     assert row_3.id in ids
+
+
+@pytest.mark.field_last_modified_by
+@pytest.mark.django_db
+@pytest.mark.parametrize("invalid_value", ["not_number", "+{id}", "{id}%", "{id}_0"])
+def test_user_is_filter_types_invalid_value(data_fixture, invalid_value):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    grid_view = data_fixture.create_grid_view(table=table)
+    field = data_fixture.create_last_modified_by_field(table=table)
+    model = table.get_model()
+    row = model.objects.create(last_modified_by=user)
+    model.objects.create(last_modified_by=None)
+
+    def matching_ids():
+        queryset = ViewHandler().apply_filters(grid_view, model.objects.all())
+        return [r.id for r in queryset]
+
+    view_filter = data_fixture.create_view_filter(
+        view=grid_view, field=field, type="user_is", value=str(user.id)
+    )
+    assert matching_ids() == [row.id]
+
+    # A value that can't be a user must not expose every row.
+    view_filter.value = invalid_value.format(id=user.id)
+    view_filter.save()
+    assert matching_ids() == []
+
+    # An empty value means that the filter is not configured yet.
+    for empty_value in ["", "  "]:
+        view_filter.value = empty_value
+        view_filter.save()
+        assert len(matching_ids()) == 2
+
+    view_filter.type = "user_is_not"
+    view_filter.value = invalid_value.format(id=user.id)
+    view_filter.save()
+    assert len(matching_ids()) == 2
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("invalid_value", ["not_number", "+{id}", "{id}%", "{id}_0"])
+@pytest.mark.parametrize("use_formula", [False, True])
+def test_single_select_equal_filter_types_invalid_value(
+    data_fixture, invalid_value, use_formula
+):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    grid_view = data_fixture.create_grid_view(table=table)
+    field = data_fixture.create_single_select_field(table=table, name="select")
+    option = data_fixture.create_select_option(field=field, value="A")
+    filter_field = (
+        data_fixture.create_formula_field(table=table, formula="field('select')")
+        if use_formula
+        else field
+    )
+    row, _ = (
+        RowHandler()
+        .create_rows(user, table, [{f"field_{field.id}": option.id}, {}])
+        .created_rows
+    )
+    model = table.get_model()
+
+    def matching_ids():
+        queryset = ViewHandler().apply_filters(grid_view, model.objects.all())
+        return [r.id for r in queryset]
+
+    view_filter = data_fixture.create_view_filter(
+        view=grid_view,
+        field=filter_field,
+        type="single_select_equal",
+        value=str(option.id),
+    )
+    assert matching_ids() == [row.id]
+
+    # A value that can't be an option must not expose every row.
+    view_filter.value = invalid_value.format(id=option.id)
+    view_filter.save()
+    assert matching_ids() == []
+
+    # An empty value means that the filter is not configured yet.
+    for empty_value in ["", "  "]:
+        view_filter.value = empty_value
+        view_filter.save()
+        assert len(matching_ids()) == 2
+
+    view_filter.type = "single_select_not_equal"
+    view_filter.value = invalid_value.format(id=option.id)
+    view_filter.save()
+    assert len(matching_ids()) == 2
 
 
 @pytest.mark.field_last_modified_by

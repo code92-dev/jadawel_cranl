@@ -1,12 +1,17 @@
 import re
+import time
 from datetime import timedelta
 
 import pytest
 
 from jadawel.core.duration import (
+    DURATION_REGEXPS,
     format_value_with_duration_format,
     is_valid_duration_format,
+    parse_duration_string,
+    parse_duration_value,
     parse_value_with_duration_format,
+    postgres_interval_to_seconds,
     tokenize_duration_format,
 )
 
@@ -428,3 +433,75 @@ class TestFormatValueWithDurationFormat:
     def test_parsed_format_returns_correct_duration(self, duration, format_str):
         formatted = format_value_with_duration_format(duration, format_str)
         assert parse_value_with_duration_format(formatted, format_str) == duration
+
+
+class TestParseDurationValue:
+    @pytest.mark.parametrize(
+        "value",
+        ["1x5", "1:1x5", "1:1:1x5", "1d 1x5", "1 1x5s", "1d 1:1:1x5", "1d 1:1x5"],
+    )
+    def test_fraction_separator_must_be_a_dot(self, value):
+        assert not any(regex.match(value) for regex in DURATION_REGEXPS)
+
+    @pytest.mark.parametrize(
+        "value,expected",
+        [
+            ("90", 90),
+            ("1.5", 1.5),
+            ("-1:30", -90),
+            ("1:23:45.5", 5025.5),
+            ("1d 2h 3m 4.5s", 93784.5),
+            ("1d 1:30.5", 86490.5),
+            ("1 year 2 mons 3 days 04:05:06", 36993906),
+        ],
+    )
+    def test_legitimate_values_still_parse(self, value, expected):
+        assert parse_duration_value(value, "h:mm:ss.s") == expected
+
+    @pytest.mark.parametrize(
+        "value",
+        ["1" * 1000 + ":1:1." + "1" * 1000, "1" * 2000 + "x", " " * 2000 + "1"],
+        ids=["colons", "digits", "spaces"],
+    )
+    def test_rejects_oversized_values_before_parsing(self, value, mocker):
+        regex = mocker.Mock(**{"match.return_value": None})
+        mocker.patch.dict(
+            "jadawel.core.duration.DURATION_REGEXPS", {regex: {}}, clear=True
+        )
+        fallback = mocker.patch("jadawel.core.duration.postgres_interval_to_seconds")
+
+        with pytest.raises(ValueError, match="too long"):
+            parse_duration_value(value, "h:mm:ss.s")
+
+        regex.match.assert_not_called()
+        fallback.assert_not_called()
+        assert parse_duration_string(value) is None
+
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [
+        ("-1 days 02:00:00", -79200),
+        ("1 year 1 mon 1 day", 34214400),
+        ("-01:00:00", -3600),
+        ("nothing", None),
+    ],
+)
+def test_postgres_interval_to_seconds(value, expected):
+    assert postgres_interval_to_seconds(value) == expected
+
+
+def test_postgres_interval_parsing_cost_grows_linearly():
+    def fastest_run(value):
+        runs = []
+        for _ in range(5):
+            start = time.perf_counter()
+            postgres_interval_to_seconds(value)
+            runs.append(time.perf_counter() - start)
+        return min(runs)
+
+    short = fastest_run("1" * 500 + "x")
+    long = fastest_run("1" * 2000 + "x")
+
+    # 4 times the input is about 4 times slower when linear, 16 when quadratic.
+    assert long < short * 8

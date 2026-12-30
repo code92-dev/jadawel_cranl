@@ -2,7 +2,7 @@ from copy import deepcopy
 from typing import List, Optional
 
 from django.contrib.auth.models import AbstractUser
-from django.core.cache import cache
+from django.db import connection, transaction
 from django.db.models import Prefetch, QuerySet
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _
@@ -305,6 +305,23 @@ class DataSyncHandler:
     def get_table_sync_lock_key(self, data_sync_id):
         return f"data_sync_{data_sync_id}_syncing_table"
 
+    def _acquire_table_sync_lock(self, data_sync_id: int) -> bool:
+        """
+        Tries to get the lock that only one sync of the data sync can have, without
+        waiting for it. PostgreSQL holds it until the end of the transaction, however
+        long the sync takes, and also releases it when the worker is killed.
+
+        :param data_sync_id: The id of the data sync to lock.
+        :return: Whether the lock is acquired.
+        """
+
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT pg_try_advisory_xact_lock(hashtextextended(%s, 0))",
+                [self.get_table_sync_lock_key(data_sync_id)],
+            )
+            return cursor.fetchone()[0]
+
     def sync_data_sync_table(
         self,
         user: AbstractUser,
@@ -333,19 +350,13 @@ class DataSyncHandler:
         )
 
         try:
-            lock_key = self.get_table_sync_lock_key(data_sync.id)
-            lock_acquired = cache.add(lock_key, "locked", timeout=2)
-
-            if not lock_acquired:
-                raise SyncDataSyncTableAlreadyRunning(
-                    f"Sync data sync table of data sync {data_sync.id} is already"
-                    f"running"
-                )
-
-            try:
+            with transaction.atomic():
+                if not self._acquire_table_sync_lock(data_sync.id):
+                    raise SyncDataSyncTableAlreadyRunning(
+                        f"Sync data sync table of data sync {data_sync.id} is already "
+                        f"running"
+                    )
                 self._do_sync_table(user, data_sync, progress_builder)
-            finally:
-                cache.delete(lock_key)
         # If calling `get_all_rows` fails with a `SyncError`, then it's an expected
         # error, and it shouldn't fail hard. We do want to store the error in the
         # database to expose via the API.
@@ -420,9 +431,10 @@ class DataSyncHandler:
         existing_rows_in_table = {
             tuple(row[key_to_field_id[key]] for key in unique_primary_keys): row
             for row in existing_rows_queryset
-            # Unique primaries can't be empty. If they are, then they're left dangling
-            # because the primary was removed. They will be deleted later.
-            if all(row[key_to_field_id[key]] for key in unique_primary_keys)
+            # Unique primaries can't be null. If they are, then they're left dangling
+            # because the primary was removed. They will be deleted later. Values like
+            # `0`, `False` or an empty text are valid.
+            if all(row[key_to_field_id[key]] is not None for key in unique_primary_keys)
         }
         progress.increment(by=1)  # makes the total `10`
 
@@ -471,7 +483,7 @@ class DataSyncHandler:
         # Loop over the dangling rows and delete those because they can't be identified
         # anymore.
         for row in existing_rows_queryset:
-            if any(not row[key_to_field_id[key]] for key in unique_primary_keys):
+            if any(row[key_to_field_id[key]] is None for key in unique_primary_keys):
                 row_ids_to_delete.append(row["id"])
         progress.increment(by=1)  # makes the total `70`
 

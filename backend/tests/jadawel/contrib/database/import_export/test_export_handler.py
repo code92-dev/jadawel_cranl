@@ -1124,3 +1124,17 @@ def test_csv_is_escaped(get_storage_mock, data_fixture):
     bom = "\ufeff"
     expected = bom + "id,text_field\r\n1,'=1+2\r\n"
     assert contents == expected
+
+
+@pytest.mark.django_db
+@patch("jadawel.core.storage.get_default_storage")
+def test_csv_header_is_escaped(get_storage_mock, data_fixture):
+    storage_mock = MagicMock()
+    get_storage_mock.return_value = storage_mock
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    data_fixture.create_text_field(table=table, name="=1+2", order=0)
+    data_fixture.create_text_field(table=table, name="السعر", order=1)
+    grid_view = data_fixture.create_grid_view(table=table)
+    _, contents = run_export_job_with_mock_storage(table, grid_view, storage_mock, user)
+    assert contents == "\ufeffid,'=1+2,السعر\r\n"
