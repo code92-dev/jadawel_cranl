@@ -67,6 +67,7 @@ from jadawel.core.models import (
 )
 from jadawel.core.operations import (
     CreateApplicationsWorkspaceOperationType,
+    DuplicateApplicationOperationType,
     ExportWorkspaceOperationType,
     ListApplicationsWorkspaceOperationType,
 )
@@ -121,6 +122,13 @@ class DuplicateApplicationJobType(JobType):
         self, values: Dict[str, Any], user: AbstractUser
     ) -> Dict[str, Any]:
         application = CoreService().get_application(user, values["application_id"])
+        # Fork: refused at once, instead of by a job that fails. See PATCHES.md.
+        CoreHandler().check_permissions(
+            user,
+            DuplicateApplicationOperationType.type,
+            workspace=application.workspace,
+            context=application,
+        )
 
         return {
             "original_application": application,

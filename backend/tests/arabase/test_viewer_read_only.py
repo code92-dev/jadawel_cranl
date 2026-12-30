@@ -5,11 +5,18 @@ and then made by a member, so a request that is refused for another reason (a bo
 isn't valid any more) fails as well. The other ways in follow below it.
 """
 
+from types import SimpleNamespace
+from unittest.mock import patch
+
 from django.contrib.auth.models import AnonymousUser
 from django.shortcuts import reverse
 
 import pytest
-from rest_framework.status import HTTP_200_OK, HTTP_401_UNAUTHORIZED
+from rest_framework.status import (
+    HTTP_200_OK,
+    HTTP_202_ACCEPTED,
+    HTTP_401_UNAUTHORIZED,
+)
 
 from arabase.permissions.viewer_role import (
     VIEWER_ALLOWED_OPERATIONS,
@@ -18,6 +25,11 @@ from arabase.permissions.viewer_role import (
 )
 from arabase.table_access.models import TableAccessLevel, TableGrant
 from jadawel.api.sessions import set_untrusted_client_session_id
+from jadawel.contrib.database.field_rules.actions import (
+    CreateFieldRuleActionType,
+    DeleteFieldRuleActionType,
+    UpdateFieldRuleActionType,
+)
 from jadawel.contrib.database.rows.actions import (
     CreateRowActionType,
     DeleteRowActionType,
@@ -39,6 +51,7 @@ from jadawel.core.handler import CoreHandler
 from jadawel.core.job_types import ImportApplicationsJobType
 from jadawel.core.mcp.registries import mcp_tool_registry
 from jadawel.core.models import (
+    DuplicateApplicationJob,
     ImportApplicationsJob,
     ImportExportResource,
     WorkspaceUser,
@@ -618,10 +631,22 @@ def test_a_viewer_reads_what_a_member_reads(world, name):
 
 @pytest.mark.django_db
 def test_a_viewer_does_not_duplicate_an_application(world):
-    """The request only starts a job, which is where the right is checked."""
-
     with pytest.raises(UserInvalidWorkspacePermissionsError):
         CoreHandler().duplicate_application(world.viewer, world.database)
+
+    # The request only starts a job, so it asks as well.
+    request = (
+        "post",
+        "api:applications:async_duplicate",
+        {"application_id": world.database.id},
+    )
+    refused = world.request(world.viewer_token, *request)
+    assert refused.status_code == HTTP_401_UNAUTHORIZED, refused.content
+    assert refused.json()["error"] == "PERMISSION_DENIED"
+    assert not DuplicateApplicationJob.objects.exists()
+    with patch("jadawel.core.jobs.handler.run_async_job"):
+        started = world.request(world.member_token, *request)
+    assert started.status_code == HTTP_202_ACCEPTED, started.content
 
 
 @pytest.mark.django_db
@@ -802,6 +827,19 @@ def test_a_viewer_does_not_undo_what_they_did_as_a_member(world):
     world.grid.refresh_from_db()
     world.dashboard.refresh_from_db()
     assert world.grid.name == world.dashboard.name == "Renamed"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("step", ["undo", "redo"])
+@pytest.mark.parametrize(
+    "action_type",
+    [CreateFieldRuleActionType, UpdateFieldRuleActionType, DeleteFieldRuleActionType],
+)
+def test_a_viewer_does_not_undo_or_redo_a_field_rule(world, action_type, step):
+    params = SimpleNamespace(table_id=world.table.id)
+
+    with pytest.raises(UserInvalidWorkspacePermissionsError):
+        getattr(action_type, step)(world.viewer, params, None)
 
 
 @pytest.mark.django_db
