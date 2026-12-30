@@ -1,4 +1,6 @@
 import {
+  ensureUrlProtocol,
+  getUrlScheme,
   isRelativeUrl,
   parseHostnamesFromUrls,
 } from '@jadawel/modules/core/utils/url'
@@ -29,6 +31,50 @@ describe('test url utils', () => {
       expect(isRelativeUrl(url)).toBe(false)
     })
   })
+  describe('getUrlScheme', () => {
+    test.each([
+      ['https://example.com', 'https:'],
+      ['HTTP://example.com', 'http:'],
+      ['mailto:a@b.com', 'mailto:'],
+      ['JavaScript:alert(1)', 'javascript:'],
+      [' javascript:alert(1)', 'javascript:'],
+      ['\u0001javascript:alert(1)', 'javascript:'],
+      ['java\tscript:alert(1)', 'javascript:'],
+      ['git+ssh://example.com', 'git+ssh:'],
+      ['example.com', null],
+      ['/relative/path?next=a:b', null],
+      ['#anchor', null],
+      ['', null],
+      [null, null],
+    ])('getUrlScheme(%j)', (input, expected) => {
+      expect(getUrlScheme(input)).toBe(expected)
+    })
+  })
+
+  describe('ensureUrlProtocol', () => {
+    test.each([
+      ['example.com', 'https://example.com'],
+      ['http://example.com', 'http://example.com'],
+      ['ftp://example.com/file.txt', 'ftp://example.com/file.txt'],
+      ['sftp://example.com/file.txt', 'sftp://example.com/file.txt'],
+      ['mailto:a@b.com', 'mailto:a@b.com'],
+      ['//cdn.example.com/lib.js', 'https://cdn.example.com/lib.js'],
+    ])('keeps %j usable', (input, expected) => {
+      expect(ensureUrlProtocol(input)).toBe(expected)
+    })
+
+    test.each([
+      'javascript:alert(1)',
+      'javascript://%0aalert(1)',
+      ' javascript://%0aalert(1)',
+      'java\tscript://%0aalert(1)',
+      'data:text/html,<script>alert(1)</script>',
+      'vbscript://x',
+    ])('neutralizes %j', (input) => {
+      expect(getUrlScheme(ensureUrlProtocol(input))).toBe('https:')
+    })
+  })
+
   describe('test is valid url', () => {
     const invalidURLs = [
       '/test',

@@ -26,12 +26,40 @@ export function addQueryParamsToRedirectUrl(url, params) {
   return parsedUrl.toString()
 }
 
+const SAFE_URL_PROTOCOLS = [
+  'http:',
+  'https:',
+  'ftp:',
+  'ftps:',
+  'ftpes:',
+  'sftp:',
+  'mailto:',
+  'tel:',
+  'sms:',
+]
+
+/**
+ * Returns the scheme of a URL in lower case, such as `https:`, or null when it has
+ * none. Browsers ignore leading control characters and spaces, and any tab or
+ * newline, so `java\tscript:` is read as `javascript:`.
+ */
+export function getUrlScheme(value) {
+  // eslint-disable-next-line no-control-regex
+  const stripped = String(value ?? '').replace(/[\x00-\x20]/g, '')
+  const match = stripped.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):/)
+  return match ? `${match[1].toLowerCase()}:` : null
+}
+
 export function ensureUrlProtocol(value) {
-  const protocolRegex = /^[a-zA-Z]+:\/\//
-  if (!protocolRegex.test(value)) {
-    return `https://${value}`
+  if (SAFE_URL_PROTOCOLS.includes(getUrlScheme(value))) {
+    return value
   }
-  return value
+  // Protocol-relative URLs only need the scheme, not another `//`.
+  if (String(value).startsWith('//')) {
+    return `https:${value}`
+  }
+  // Anything else gets https, so that `javascript://` can't run as a link.
+  return `https://${value}`
 }
 
 /**

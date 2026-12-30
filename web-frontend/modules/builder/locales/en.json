@@ -341,6 +341,7 @@
     "urlHelp": "Note: please make sure that you have control over, or trust the url entered.",
     "embedLabel": "Embed",
     "embedPlaceholder": "Raw HTML content to be embedded",
+    "embedHelp": "For security, some embeds only work fully in the published application, not in the editor or the preview.",
     "heightLabel": "Height (px)",
     "heightPlaceholder": "Height in pixels"
   },

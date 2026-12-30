@@ -35,6 +35,7 @@
 <script>
 import element from '@jadawel/modules/builder/mixins/element'
 import { generateHash } from '@jadawel/modules/core/utils/hashing'
+import { escapeHtml } from '@jadawel/modules/core/utils/string'
 import { ensureString } from '@jadawel/modules/core/utils/validator'
 import { TEXT_FORMAT_TYPES } from '@jadawel/modules/builder/enums'
 import { prefixInternalResolvedUrl } from '@jadawel/modules/builder/utils/urlResolution'
@@ -117,15 +118,15 @@ export default {
         fence: (tokens, idx, options, env, renderer) => {
           tokens[idx].attrJoin('class', 'ab-code')
 
-          return `${renderer.renderToken(tokens, idx, options)}<pre>${
+          return `${renderer.renderToken(tokens, idx, options)}<pre>${escapeHtml(
             tokens[idx].content
-          }</pre></code>`
+          )}</pre></code>`
         },
         code_inline: (tokens, idx, options, env, renderer) => {
           tokens[idx].attrJoin('class', 'ab-code ab-code--inline')
-          return `${renderer.renderToken(tokens, idx, options)}${
+          return `${renderer.renderToken(tokens, idx, options)}${escapeHtml(
             tokens[idx].content
-          }</code>`
+          )}</code>`
         },
         hr: (tokens, idx, options, env, renderer) => {
           tokens[idx].attrJoin('class', 'ab-hr')

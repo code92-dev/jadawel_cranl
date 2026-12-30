@@ -115,4 +115,58 @@ describe('resolveElementUrl tests', () => {
     )
     expect(result).toEqual('/builder/123/preview/products/')
   })
+
+  describe('custom URL protocols', () => {
+    // A formula holding exactly this text, control characters included.
+    const resolve = (url, element = {}, mode = 'public') =>
+      resolveElementUrl(
+        {
+          navigation_type: 'custom',
+          navigate_to_url: { formula: `"${url}"` },
+          ...element,
+        },
+        { id: 1, pages: [] },
+        [],
+        resolveFormula,
+        mode
+      )
+
+    test.each([
+      'javascript:alert(1)',
+      ' javascript:alert(1)',
+      '\n\t javascript:alert(1)',
+      '\u0000javascript:alert(1)',
+      '\u0001javascript:alert(1)',
+      'java\tscript:alert(1)',
+      'java\r\nscript:alert(1)',
+      'javascript\t:alert(1)',
+      'JaVaScRiPt:alert(1)',
+      'data:text/html,x',
+      'vbscript:x',
+      'view-source:https://example.com',
+    ])('blocks %j', (url) => {
+      const withQuery = {
+        query_parameters: [{ name: 'a', value: { formula: "'b'" } }],
+      }
+      expect(resolve(url)).toBe('')
+      expect(resolve(url, {}, 'preview')).toBe('')
+      expect(resolve(url, withQuery)).toBe('')
+    })
+
+    test.each([
+      'https://example.com/a b',
+      'HTTPS://example.com',
+      'mailto:a@example.com',
+      'tel:+966500000000',
+      '/page?next=a:b',
+      '#section',
+      'example.com/page',
+    ])('keeps %j', (url) => {
+      expect(resolve(url)).toBe(url)
+    })
+
+    test('prefixes an internal URL with leading whitespace in preview', () => {
+      expect(resolve(' /about', {}, 'preview')).toBe('/builder/1/preview/about')
+    })
+  })
 })
