@@ -1027,6 +1027,7 @@ class AutomationWorkflowHandler(metaclass=jadawel_trace_methods(tracer)):
             status=HistoryStatusChoices.ERROR,
             message=error,
             completed_on=now,
+            resume_state=None,
         )
 
     def _ensure_published_for_run(

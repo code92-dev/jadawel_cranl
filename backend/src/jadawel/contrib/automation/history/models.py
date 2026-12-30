@@ -140,13 +140,14 @@ class AutomationNodeHistory(AutomationHistory):
         null=True,
         blank=True,
         db_default=None,
-        help_text="When a waiting node goes on.",
+        help_text="When a waiting node goes on, or a failed one is tried again.",
     )
     resume_state = models.JSONField(
         null=True,
         blank=True,
         db_default=None,
-        help_text="What is needed to go on with a waiting node.",
+        help_text="What is needed to go on with a node that waits or that is tried "
+        "again. Empty once a task went on with it.",
     )
 
     class Meta(AutomationHistory.Meta):
@@ -154,7 +155,7 @@ class AutomationNodeHistory(AutomationHistory):
             models.Index(fields=["workflow_history", "node"]),
             models.Index(
                 fields=["resume_at"],
-                condition=models.Q(status=HistoryStatusChoices.WAITING),
+                condition=models.Q(resume_state__isnull=False),
                 name="wa_node_hist_waiting_idx",
             ),
         ]

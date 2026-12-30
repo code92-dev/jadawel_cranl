@@ -11,6 +11,9 @@ from jadawel.config.celery import clear_local
 from jadawel.contrib.automation.api.workflows.serializers import (
     AutomationNodeHistorySerializer,
 )
+from jadawel.contrib.automation.history.exceptions import (
+    AutomationWorkflowHistoryNotRunning,
+)
 from jadawel.contrib.automation.history.models import (
     AutomationNodeHistory,
     AutomationWorkflowHistory,
@@ -94,7 +97,7 @@ def requeue():
 
     clear_local()
     with patch(f"{HANDLER_PATH}.transaction.on_commit") as mock_on_commit:
-        AutomationNodeHandler().requeue_overdue_waiting_nodes()
+        AutomationNodeHandler().requeue_overdue_nodes()
     clear_local()
     return [call.args[0].__self__ for call in mock_on_commit.call_args_list]
 
@@ -508,3 +511,48 @@ def test_duplicate_a_wait(data_fixture):
 
     assert duplicate.get_type().type == "wait"
     assert duplicate.service.specific.seconds["formula"] == "90"
+
+
+@pytest.mark.django_db
+def test_a_failed_run_that_still_waits_can_be_stopped(data_fixture):
+    data = create_waiting_loop(data_fixture)
+    node_history = suspend(data)
+    history = data["workflow_history"]
+    # An earlier step of the same item failed, but its next items still run.
+    type(history).objects.filter(id=history.id).update(
+        status="error", message="It failed"
+    )
+    user = data_fixture.create_user(workspace=data["workflow"].automation.workspace)
+
+    history = AutomationHistoryService().request_cancellation(user, history.id)
+
+    # It keeps its error.
+    assert (history.status, history.message) == ("error", "It failed")
+    assert history.halted
+    node_history.refresh_from_db()
+    assert (node_history.status, node_history.resume_state) == ("cancelled", None)
+    # Neither the rest of this item nor the next one runs.
+    clear_local()
+    rest = AutomationNodeHandler().dispatch_node(
+        data["iterator_child_1_node"].id, history.id, {data["iterator_node"].id: 1}
+    )
+    assert rest is None
+    assert loop_rows(data) == [1, 0, 0]
+
+    with pytest.raises(AutomationWorkflowHistoryNotRunning):
+        AutomationHistoryService().request_cancellation(user, history.id)
+
+
+@pytest.mark.django_db
+def test_a_refused_wait_in_a_loop_stops_the_next_items(data_fixture):
+    data = create_waiting_loop(data_fixture)
+    history = data["workflow_history"]
+    history.started_on = timezone.now() - timedelta(hours=23, minutes=59, seconds=30)
+    history.save()
+
+    history = run(data)
+
+    assert (history.status, history.halted) == ("error", True)
+    assert "time limit" in history.message
+    # The second item never started.
+    assert loop_rows(data) == [1, 0, 0]

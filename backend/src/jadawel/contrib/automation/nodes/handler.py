@@ -7,7 +7,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.storage import Storage
 from django.db import transaction
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
@@ -32,6 +32,7 @@ from jadawel.contrib.automation.history.models import (
 from jadawel.contrib.automation.models import AutomationWorkflow
 from jadawel.contrib.automation.nodes.constants import (
     AUTOMATION_NODE_RETRY_COUNTDOWNS,
+    AUTOMATION_RETRIED_NODE_OVERDUE_SECONDS,
     AUTOMATION_WAITING_NODE_MAX_COUNTDOWN_SECONDS,
     AUTOMATION_WAITING_NODE_OVERDUE_SECONDS,
     AUTOMATION_WAITING_NODE_REQUEUE_INTERVAL_SECONDS,
@@ -54,6 +55,7 @@ from jadawel.contrib.automation.nodes.tasks import (
 )
 from jadawel.contrib.automation.nodes.types import (
     AutomationNodeDict,
+    NodeDispatchDropped,
     NodeDispatchRetry,
     NodeResumeDropped,
     NodeResumeLater,
@@ -482,6 +484,7 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
         attempt: int,
         error: str,
         can_retry: bool,
+        current_iterations: Optional[Dict[int, int]],
         result: Optional[Dict] = None,
     ) -> NodeDispatchRetry | None:
         """
@@ -493,6 +496,7 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
         :param attempt: Which attempt this was, starting at 1.
         :param error: What went wrong.
         :param can_retry: Whether another attempt could succeed.
+        :param current_iterations: The iterations the node was dispatched in.
         :param result: What the node returned, if anything.
         :return: The next attempt to schedule, or None if the run failed.
         """
@@ -511,6 +515,9 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
                 f"{countdown} seconds."
             )
             node_history.status = HistoryStatusChoices.RETRIED
+            # Only used if the task of the next attempt gets lost.
+            node_history.resume_at = timezone.now() + timedelta(seconds=countdown)
+            node_history.resume_state = {"current_iterations": current_iterations}
             node_history.save()
             AutomationHistoryHandler().create_node_result(
                 node_history=node_history,
@@ -585,7 +592,7 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
         history_id: int,
         current_iterations: Optional[Dict[int, int]] = None,
         attempt: int = 1,
-    ) -> Signature | NodeDispatchRetry | None:
+    ) -> Signature | NodeDispatchRetry | NodeDispatchDropped | None:
         """
         Dispatch a single node and return a canvas for the next nodes.
 
@@ -596,7 +603,8 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
         :param attempt: Which attempt of this node this is, starting at 1.
         :return result: A signature is returned if there is a next node to
             dispatch, a NodeDispatchRetry if this attempt failed and the node must be
-            dispatched again, otherwise returns None.
+            dispatched again, a NodeDispatchDropped if another task made this attempt,
+            otherwise returns None.
         """
 
         history_handler = AutomationHistoryHandler()
@@ -617,10 +625,9 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
             # this run or by the timeout sweep.
             return None
 
-        if (
-            workflow_history.cancellation_requested_on is not None
-            and workflow_history.status == HistoryStatusChoices.STARTED
-        ):
+        if workflow_history.cancellation_requested_on is not None:
+            # Doesn't change a run that failed after the request, but that one has to
+            # stop as well.
             history_handler.finalize_workflow_history_cancellation(workflow_history)
             return None
 
@@ -670,6 +677,11 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
         iteration_path = dispatch_context.get_iteration_path(node)
         node_type: Type[AutomationNodeActionNodeType] = node.get_type()
 
+        if attempt > 1 and not history_handler.take_retry(
+            workflow_history, node, iteration_path, attempt
+        ):
+            return NodeDispatchDropped()
+
         node_history = history_handler.create_node_history(
             workflow_history=workflow_history,
             node=node,
@@ -695,6 +707,7 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
                         attempt,
                         "The retry condition is met.",
                         can_retry=True,
+                        current_iterations=current_iterations,
                         result=result_data,
                     )
         except ServiceImproperlyConfiguredDispatchException as e:
@@ -706,6 +719,7 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
                 attempt,
                 error,
                 can_retry=isinstance(e, RuntimeDispatchException),
+                current_iterations=current_iterations,
                 result=result_data,
             )
             self._handle_simulation_notify(simulate_until_node, node)
@@ -723,6 +737,7 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
                 attempt,
                 error,
                 can_retry=isinstance(e, RuntimeDispatchException),
+                current_iterations=current_iterations,
             )
             self._handle_simulation_notify(simulate_until_node, node)
             return retry
@@ -891,12 +906,15 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
 
         workflow_history = node_history.workflow_history
         if pending.resume_at >= self._get_run_deadline(workflow_history):
-            self._handle_workflow_error(
-                node_history,
-                node_history.iteration_path,
+            error = (
                 "The wait would end after the time limit of the run, which is "
-                f"{settings.AUTOMATION_WORKFLOW_TIMEOUT_HOURS} hours.",
+                f"{settings.AUTOMATION_WORKFLOW_TIMEOUT_HOURS} hours."
             )
+            self._handle_workflow_error(
+                node_history, node_history.iteration_path, error
+            )
+            # The next items of a loop have even less time left, so they don't start.
+            AutomationHistoryHandler().halt_workflow_history(workflow_history, error)
             return None
 
         node_history.status = HistoryStatusChoices.WAITING
@@ -953,7 +971,7 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
     ) -> Signature | NodeResumeLater | NodeResumeDropped | None:
         """
         Goes on with a node that was waiting. A task can be delivered more than once and
-        `requeue_overdue_waiting_nodes` makes extra ones, so the node is taken with a
+        `requeue_overdue_nodes` makes extra ones, so the node is taken with a
         conditional update: only one task goes on with it.
 
         :param node_history_id: The history entry of the node.
@@ -1006,6 +1024,9 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
         if not taken:
             return NodeResumeDropped()
 
+        resume_state = node_history.resume_state
+        node_history.resume_state = None
+
         if error is not None:
             node_history.status = HistoryStatusChoices.CANCELLED
             node_history.message = error
@@ -1017,7 +1038,6 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
             return None
 
         node = self.get_node(node_history.node_id)
-        resume_state = node_history.resume_state
         current_iterations = resume_state["current_iterations"]
         dispatch_context = AutomationDispatchContext(
             node.workflow,
@@ -1038,7 +1058,6 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
             )
             return None
 
-        node_history.resume_state = None
         canvas = self._complete_node_dispatch(
             node, node_history, dispatch_context, dispatch_result, current_iterations
         )
@@ -1047,11 +1066,12 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
         )
         return canvas
 
-    def requeue_overdue_waiting_nodes(self) -> int:
+    @transaction.atomic
+    def requeue_overdue_nodes(self) -> int:
         """
-        Makes a new task for the waiting nodes whose task never came back, e.g. because
-        the broker was restarted without its data. The rest of the run was in that task
-        too, so it's computed again from the graph.
+        Makes a new task for the nodes that wait, or that have to be tried again, whose
+        task never came back, e.g. because the broker was restarted without its data.
+        The rest of the run was in that task too, so it's computed again from the graph.
 
         :return: The number of nodes that got a new task.
         """
@@ -1061,11 +1081,27 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
             seconds=AUTOMATION_WAITING_NODE_REQUEUE_INTERVAL_SECONDS
         )
 
-        overdue = AutomationNodeHistory.objects.filter(
+        waiting = Q(
             status=HistoryStatusChoices.WAITING,
             resume_at__lt=now
             - timedelta(seconds=AUTOMATION_WAITING_NODE_OVERDUE_SECONDS),
-        ).select_related("workflow_history")
+        )
+        # A run that ended has no retries anymore.
+        retried = Q(
+            status=HistoryStatusChoices.RETRIED,
+            resume_at__lt=now
+            - timedelta(seconds=AUTOMATION_RETRIED_NODE_OVERDUE_SECONDS),
+            workflow_history__halted=False,
+        ) & ~Q(workflow_history__status=HistoryStatusChoices.CANCELLED)
+
+        # A locked one isn't lost: a task is going on with it right now.
+        overdue = (
+            AutomationNodeHistory.objects.filter(
+                waiting | retried, resume_state__isnull=False
+            )
+            .select_related("workflow_history")
+            .select_for_update(of=("self",), skip_locked=True)
+        )
 
         count = 0
         for node_history in overdue:
@@ -1074,17 +1110,16 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
                 continue
 
             workflow_history = node_history.workflow_history
+            current_iterations = node_history.resume_state["current_iterations"]
             try:
                 rest = self._get_rest_of_run(
                     self.get_node(node_history.node_id),
                     workflow_history,
-                    node_history.resume_state["current_iterations"],
+                    current_iterations,
                 )
             except Exception as e:
-                logger.exception(
-                    f"The waiting node history {node_history.id} can't go on: {e}"
-                )
-                error = "The run was interrupted while it was waiting."
+                logger.exception(f"The node history {node_history.id} can't go on: {e}")
+                error = "The run was interrupted and can't go on."
                 AutomationHistoryHandler().close_waiting_nodes(
                     workflow_history, HistoryStatusChoices.ERROR, error
                 )
@@ -1093,22 +1128,23 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
                 )
                 continue
 
-            updated = AutomationNodeHistory.objects.filter(
-                id=node_history.id, status=HistoryStatusChoices.WAITING
-            ).update(
-                resume_state={
-                    **node_history.resume_state,
-                    "requeued_at": now.isoformat(),
-                }
-            )
-            if not updated:
-                continue
+            node_history.resume_state["requeued_at"] = now.isoformat()
+            node_history.save(update_fields=["resume_state"])
 
             logger.warning(
-                f"The waiting node history {node_history.id} is overdue, its task is "
-                "scheduled again."
+                f"The node history {node_history.id} is overdue, its task is scheduled "
+                "again."
             )
-            canvas = chain(resume_waiting_node_celery_task.si(node_history.id), *rest)
+            if node_history.status == HistoryStatusChoices.WAITING:
+                task = resume_waiting_node_celery_task.si(node_history.id)
+            else:
+                task = dispatch_node_celery_task.si(
+                    node_history.node_id,
+                    workflow_history.id,
+                    current_iterations,
+                    attempt=node_history.attempt + 1,
+                )
+            canvas = chain(task, *rest)
             transaction.on_commit(canvas.delay)
             count += 1
 

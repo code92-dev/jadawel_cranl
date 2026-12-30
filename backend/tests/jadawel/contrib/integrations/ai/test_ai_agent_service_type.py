@@ -8,9 +8,13 @@ from jadawel.contrib.automation.nodes.registries import automation_node_type_reg
 from jadawel.contrib.automation.workflows.handler import AutomationWorkflowHandler
 from jadawel.contrib.integrations.ai.integration_types import AIIntegrationType
 from jadawel.contrib.integrations.ai.service_types import AIAgentServiceType
-from jadawel.core.generative_ai.exceptions import GenerativeAIPromptError
+from jadawel.core.generative_ai.exceptions import (
+    GenerativeAIPromptError,
+    TemporaryGenerativeAIPromptError,
+)
 from jadawel.core.integrations.service import IntegrationService
 from jadawel.core.services.exceptions import (
+    RuntimeDispatchException,
     ServiceImproperlyConfiguredDispatchException,
     UnexpectedDispatchException,
 )
@@ -19,7 +23,9 @@ from jadawel.test_utils.helpers import AnyInt
 from jadawel.test_utils.pytest_conftest import FakeDispatchContext
 
 
-def mock_ai_prompt(return_value="AI response", should_fail=False):
+def mock_ai_prompt(
+    return_value="AI response", should_fail=False, error_class=GenerativeAIPromptError
+):
     """
     Context manager to mock AI model prompt calls.
     """
@@ -34,7 +40,7 @@ def mock_ai_prompt(return_value="AI response", should_fail=False):
         content=None,
     ):
         if should_fail:
-            raise GenerativeAIPromptError("AI API error")
+            raise error_class("AI API error")
         return return_value
 
     return patch(
@@ -457,6 +463,14 @@ def test_ai_agent_service_dispatch_ai_error(data_fixture, settings):
             service_type.dispatch(service, dispatch_context)
 
     assert "AI prompt execution failed" in str(exc_info.value)
+    # Only what can go away by itself is tried again.
+    assert not isinstance(exc_info.value, RuntimeDispatchException)
+
+    with pytest.raises(RuntimeDispatchException, match="AI prompt execution failed"):
+        with mock_ai_prompt(
+            should_fail=True, error_class=TemporaryGenerativeAIPromptError
+        ):
+            service_type.dispatch(service, dispatch_context)
 
 
 @pytest.mark.django_db

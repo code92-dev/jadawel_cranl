@@ -27,3 +27,15 @@ adapted. The parent of this branch merges these rows into `PATCHES.md`.
 | `backend/src/jadawel/contrib/automation/workflows/{handler,tasks,signals}.py`, `workflows/ws/signals.py` | The timeout sweep closes waiting nodes; waiting runs don't count as running for the rate limit and aren't cleaned up; a deleted run is ignored; the event `automation_workflow_dispatch_updated` | Same, and the history panel stays current |
 | `backend/src/jadawel/config/settings/base.py`, `docker-compose.yml`, `docker-compose.no-caddy.yml`, `web-frontend/env-remap.mjs`, `web-frontend/modules/core/module.js` | `JADAWEL_AUTOMATION_WAIT_MAX_SECONDS` | The longest wait |
 | `web-frontend/modules/integrations/{plugin.js,core/serviceTypes.js,core/components/services/CoreWaitServiceForm.vue,locales/{en,ar}.json}`, `web-frontend/modules/automation/{plugin,nodeTypes,realtime}.js`, `components/workflow/sidePanels/NodeHistory.vue`, `locales/{en,ar}.json` | The step in the editor, and until when it waits in the history | Same |
+
+## Fixes after the review of retry and wait
+
+| file | change | reason |
+| ---- | ------ | ------ |
+| `backend/src/jadawel/core/management/commands/locked_migrate.py` | An atomic migration waits at most 3 seconds for a lock; then all of `migrate` is tried again every 5 seconds, for at most 10 minutes | A migration that waits for a long transaction of the old version blocked everything else that used the table |
+| migrations `automation/0034_wait_node`, `0035_wait_node_waiting_index` | The run is changed before its nodes; the index is dropped first if it exists, and also covers retries | No deadlock with a running step; an interrupted index can be made again |
+| `backend/src/jadawel/contrib/automation/history/{handler,models}.py`, `workflows/handler.py` | A failed run with a waiting node can be stopped; `take_retry()`; `resume_state` is also kept for a retry | Stopping loops that wait after a failure; a retry is made only once |
+| `backend/src/jadawel/contrib/automation/nodes/{handler,tasks,types,constants}.py` | `requeue_overdue_nodes` (was `requeue_overdue_waiting_nodes`) also makes lost retries; a wait refused for the time limit halts the run | A retry survives an emptied Redis; later items of a loop don't start in vain |
+| `backend/src/jadawel/core/generative_ai/{exceptions,registries}.py`, `contrib/integrations/ai/service_types.py` | `TemporaryGenerativeAIPromptError` for timeouts, connection errors, 408, 429 and 5xx | Only those are retried, not a wrong key or an unusable answer |
+| `backend/src/jadawel/core/services/exceptions.py`, `contrib/integrations/core/service_types.py` | `RemoteUnreachableDispatchException` for a refused SMTP connection and an unknown host | These are retried too |
+| `web-frontend/modules/automation/components/workflow/sidePanels/WorkflowHistory.vue` | The stop link is shown for every run that can be stopped | Same as the first history row |

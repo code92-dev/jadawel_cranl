@@ -1,5 +1,6 @@
 import {
   buildHistoryTree,
+  canBeStopped,
   hasError,
   lastTry,
 } from '@jadawel/modules/arabase/automation/historyTree'
@@ -53,5 +54,20 @@ describe('buildHistoryTree', () => {
 
   test('an empty history has no entries', () => {
     expect(buildHistoryTree(undefined)).toEqual([])
+  })
+})
+
+describe('canBeStopped', () => {
+  test.each([
+    ['started', [], true],
+    ['error', ['error', 'waiting'], true],
+    ['error', ['error', 'success'], false],
+    ['success', undefined, false],
+  ])('a run that is %s with steps %s: %s', (status, steps, expected) => {
+    const run = {
+      status,
+      node_histories: steps?.map((status) => history(1, { status })),
+    }
+    expect(canBeStopped(run)).toBe(expected)
   })
 })

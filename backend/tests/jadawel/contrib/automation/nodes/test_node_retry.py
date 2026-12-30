@@ -18,7 +18,10 @@ from jadawel.contrib.automation.nodes.constants import (
 from jadawel.contrib.automation.nodes.handler import AutomationNodeHandler
 from jadawel.contrib.automation.nodes.registries import automation_node_type_registry
 from jadawel.contrib.automation.nodes.tasks import dispatch_node_celery_task
-from jadawel.contrib.automation.nodes.types import NodeDispatchRetry
+from jadawel.contrib.automation.nodes.types import (
+    NodeDispatchDropped,
+    NodeDispatchRetry,
+)
 from jadawel.contrib.automation.workflows.handler import AutomationWorkflowHandler
 from jadawel.core.services.exceptions import (
     RemoteBusyDispatchException,
@@ -30,7 +33,17 @@ from jadawel.core.services.types import DispatchResult
 from tests.jadawel.contrib.automation.nodes.test_node_dispatch_async import (
     create_workflow,
 )
-from tests.jadawel.contrib.automation.run_utils import run_workflow
+from tests.jadawel.contrib.automation.nodes.test_wait_node import (
+    create_waiting_loop,
+    end_wait,
+    loop_rows,
+    requeue,
+)
+from tests.jadawel.contrib.automation.run_utils import (
+    ChainDropped,
+    run_signature,
+    run_workflow,
+)
 
 HTTP_DISPATCH = (
     "jadawel.contrib.automation.nodes.node_types.CoreHttpRequestNodeType.dispatch"
@@ -111,13 +124,15 @@ def test_run_fails_when_all_the_retries_failed(mock_dispatch, data_fixture):
 def test_a_retry_waits_and_says_so_in_the_history(mock_dispatch, data_fixture):
     mock_dispatch.side_effect = BUSY
     data = create_retrying_workflow(data_fixture)
+    ids = data["http_node"].id, data["workflow_history"].id
+    AutomationNodeHandler().dispatch_node(*ids)
 
-    result = AutomationNodeHandler().dispatch_node(
-        data["http_node"].id, data["workflow_history"].id, attempt=2
-    )
+    result = AutomationNodeHandler().dispatch_node(*ids, attempt=2)
 
     assert result == NodeDispatchRetry(next_attempt=3, countdown=5)
-    node_history = AutomationNodeHistory.objects.get(node_id=data["http_node"].id)
+    node_history = AutomationNodeHistory.objects.get(
+        node_id=data["http_node"].id, attempt=2
+    )
     assert node_history.status == HistoryStatusChoices.RETRIED
     assert node_history.completed_on is not None
     assert "Connection reset" in node_history.message
@@ -326,3 +341,90 @@ def test_error_policy_is_published(data_fixture):
         content_type__model="corehttprequestactionnode"
     )
     assert (http_node.on_failure, http_node.max_retries) == ("retry", 3)
+
+
+def lose_task(retry):
+    raise ChainDropped()
+
+
+@pytest.mark.django_db
+@patch(HTTP_DISPATCH)
+def test_a_retry_the_broker_lost_is_made_after_all(mock_dispatch, data_fixture):
+    mock_dispatch.side_effect = [BUSY, BUSY, answer(200)]
+    data = create_retrying_workflow(data_fixture)
+    history = data["workflow_history"]
+    run_workflow(data["workflow"], history, on_retry=lose_task)
+    assert history.status == HistoryStatusChoices.STARTED
+    lost = AutomationNodeHistory.objects.get(node_id=data["http_node"].id)
+
+    # A busy queue can delay it for a few minutes.
+    end_wait(lost.id, late=200)
+    assert requeue() == []
+
+    end_wait(lost.id, late=400)
+    [canvas] = requeue()
+    assert requeue() == []
+    run_signature(canvas)
+
+    history.refresh_from_db()
+    assert (history.status, history.message) == (HistoryStatusChoices.SUCCESS, "")
+    assert tries(data) == [(1, "retried"), (2, "retried"), (3, "success")]
+    assert data["action_table"].get_model().objects.count() == 1
+    # There is nothing left to go on with.
+    AutomationNodeHistory.objects.update(resume_at="2020-01-01T00:00:00Z")
+    assert requeue() == []
+
+    # The original task was only late after all.
+    clear_local()
+    late = AutomationNodeHandler().dispatch_node(
+        data["http_node"].id, history.id, attempt=2
+    )
+    assert late == NodeDispatchDropped()
+    assert mock_dispatch.call_count == 3
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("lost_item", [0, 1])
+@patch(HTTP_DISPATCH)
+def test_a_loop_goes_on_when_the_broker_lost_a_retry(
+    mock_dispatch, data_fixture, lost_item
+):
+    answers = [answer(200), answer(200)]
+    answers.insert(lost_item, BUSY)
+    mock_dispatch.side_effect = answers
+    data = create_waiting_loop(data_fixture)
+    data_fixture.create_automation_node(
+        type="http_request",
+        workflow=data["workflow"],
+        reference_node=data["iterator_child_1_node"],
+        position="south",
+        output="",
+        on_failure="retry",
+        max_retries=1,
+    )
+    history = data["workflow_history"]
+    run_workflow(data["workflow"], history, on_retry=lose_task)
+    assert history.status == HistoryStatusChoices.STARTED
+
+    lost = AutomationNodeHistory.objects.get(status="retried")
+    end_wait(lost.id, late=400)
+    [canvas] = requeue()
+    run_signature(canvas)
+
+    history.refresh_from_db()
+    assert (history.status, history.message) == (HistoryStatusChoices.SUCCESS, "")
+    assert loop_rows(data) == [2, 2, 1]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("changes", [{"halted": True}, {"status": "cancelled"}])
+@patch(HTTP_DISPATCH, side_effect=BUSY)
+def test_a_run_that_ended_has_no_retries(_mock, data_fixture, changes):
+    data = create_retrying_workflow(data_fixture)
+    history = data["workflow_history"]
+    run_workflow(data["workflow"], history, on_retry=lose_task)
+    lost = AutomationNodeHistory.objects.get(node_id=data["http_node"].id)
+    end_wait(lost.id, late=400)
+    type(history).objects.filter(id=history.id).update(**changes)
+
+    assert requeue() == []

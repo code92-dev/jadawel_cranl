@@ -24,7 +24,10 @@ def dispatch_node_celery_task(
     attempt: int = 1,
 ) -> Signature | None:
     from jadawel.contrib.automation.nodes.handler import AutomationNodeHandler
-    from jadawel.contrib.automation.nodes.types import NodeDispatchRetry
+    from jadawel.contrib.automation.nodes.types import (
+        NodeDispatchDropped,
+        NodeDispatchRetry,
+    )
 
     # The atomic context should only wrap the dispatch_node() call. If
     # it also wraps `self.replace()`, which internally raises `Ignore`,
@@ -48,6 +51,10 @@ def dispatch_node_celery_task(
             countdown=result.countdown,
             kwargs={**(self.request.kwargs or {}), "attempt": result.next_attempt},
         )
+
+    if isinstance(result, NodeDispatchDropped):
+        # Also drops the rest of the chain, which returning would start.
+        raise Ignore()
 
     # When result is a Signature (chord, group, etc), it represents the next
     # node that needs to be dispatched as an async task.
@@ -102,19 +109,19 @@ def resume_waiting_node_celery_task(self, node_history_id: int) -> Signature | N
 
 
 @app.task(
-    name="jadawel.contrib.automation.nodes.tasks.requeue_overdue_waiting_nodes",
+    name="jadawel.contrib.automation.nodes.tasks.requeue_overdue_nodes",
     queue="automation_workflow",
 )
-def requeue_overdue_waiting_nodes():
+def requeue_overdue_nodes():
     """
-    Makes sure that a waiting run goes on when the broker lost its task.
+    Makes sure that a run that waits or retries goes on when the broker lost its task.
     """
 
     from jadawel.contrib.automation.nodes.handler import AutomationNodeHandler
 
-    AutomationNodeHandler().requeue_overdue_waiting_nodes()
+    AutomationNodeHandler().requeue_overdue_nodes()
 
 
 @app.on_after_finalize.connect
 def setup_waiting_node_tasks(sender, **kwargs):
-    sender.add_periodic_task(timedelta(minutes=1), requeue_overdue_waiting_nodes.s())
+    sender.add_periodic_task(timedelta(minutes=1), requeue_overdue_nodes.s())

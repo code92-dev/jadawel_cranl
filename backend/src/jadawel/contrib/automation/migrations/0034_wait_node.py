@@ -10,6 +10,16 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        # The run before its nodes, which is the order the runner locks them in.
+        migrations.AddField(
+            model_name="automationworkflowhistory",
+            name="halted",
+            field=models.BooleanField(
+                db_default=False,
+                default=False,
+                help_text="True when no node of this run may be dispatched anymore, e.g. because it exceeded one of its limits. A run that failed isn't always halted: the next iterations of a loop still run.",
+            ),
+        ),
         migrations.CreateModel(
             name="CoreWaitActionNode",
             fields=[
@@ -45,7 +55,7 @@ class Migration(migrations.Migration):
             field=models.DateTimeField(
                 blank=True,
                 db_default=None,
-                help_text="When a waiting node goes on.",
+                help_text="When a waiting node goes on, or a failed one is tried again.",
                 null=True,
             ),
         ),
@@ -55,17 +65,8 @@ class Migration(migrations.Migration):
             field=models.JSONField(
                 blank=True,
                 db_default=None,
-                help_text="What is needed to go on with a waiting node.",
+                help_text="What is needed to go on with a node that waits or that is tried again. Empty once a task went on with it.",
                 null=True,
-            ),
-        ),
-        migrations.AddField(
-            model_name="automationworkflowhistory",
-            name="halted",
-            field=models.BooleanField(
-                db_default=False,
-                default=False,
-                help_text="True when no node of this run may be dispatched anymore, e.g. because it exceeded one of its limits. A run that failed isn't always halted: the next iterations of a loop still run.",
             ),
         ),
         migrations.AlterField(
