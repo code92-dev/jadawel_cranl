@@ -10,6 +10,10 @@ from jadawel.contrib.automation.history.models import (
     AutomationWorkflowHistory,
 )
 from jadawel.contrib.automation.nodes.handler import AutomationNodeHandler
+from tests.jadawel.contrib.automation.nodes.test_goto_node import (
+    add_goto_node,
+    create_goto_workflow,
+)
 from tests.jadawel.contrib.automation.nodes.test_node_retry import (
     BUSY,
     HTTP_DISPATCH,
@@ -33,6 +37,10 @@ def run_command(*args):
 def test_ends_waiting_and_retrying_runs(_mock, data_fixture):
     waiting = create_waiting_workflow(data_fixture, publish=True)
     suspend(waiting)
+    add_goto_node(
+        data_fixture, waiting["workflow"], waiting["wait_node"], waiting["wait_node"]
+    )
+    going_back = create_goto_workflow(data_fixture)["workflow"]
     retrying = create_retrying_workflow(data_fixture)
     AutomationNodeHandler().dispatch_node(
         retrying["http_node"].id, retrying["workflow_history"].id
@@ -43,9 +51,11 @@ def test_ends_waiting_and_retrying_runs(_mock, data_fixture):
 
     assert "Would end:\n  1 waiting runs\n  1 runs that try a step again" in output
     assert f"workflow {waiting['workflow'].id} of automation" in output
-    assert "editor, published" in output
-    assert "1 workflows with a wait step" in output
-    assert AutomationWorkflowHistory.objects.filter(status="started").count() == 3
+    assert "editor, published (wait, goto)" in output
+    assert f"workflow {going_back.id} of automation" in output
+    assert "editor (goto)" in output
+    assert "2 workflows with a step an older image may not know" in output
+    assert AutomationWorkflowHistory.objects.filter(status="started").count() == 4
 
     output = run_command("--yes")
 

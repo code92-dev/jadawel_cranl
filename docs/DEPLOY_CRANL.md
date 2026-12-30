@@ -237,12 +237,13 @@ cd /jadawel/backend/src/jadawel
 /jadawel/venv/bin/python manage.py end_waiting_runs --yes  # ends the runs
 ```
 
-The command also lists every workflow with a wait step. The older image cannot open
-these workflows or their history, and it cannot delete a wait step or anything that has
-one. That stops more than the workflow itself:
+The command also lists every workflow with a step an older image may not know: "wait",
+"go back to a step", "start another workflow", "add rows" and "update rows". Such an image
+cannot open these workflows or their history, and it cannot delete such a step or anything
+that has one. That stops more than the workflow itself:
 
 - **The trash.** Its clean-up takes the oldest entry first and stops at an error. So once
-  a wait step in the trash is due, after three days, nothing in the trash of the whole
+  such a step in the trash is due, after three days, nothing in the trash of the whole
   site is permanently deleted anymore, tables and rows included. The same goes for a
   trashed workflow, automation or workspace that has one.
 - **Earlier published versions.** Publishing the workflow again fails, and so does the
@@ -250,7 +251,7 @@ one. That stops more than the workflow itself:
 
 So do this, in this order, while the container still runs the new image:
 
-1. Run `end_waiting_runs` without options and look at the list. Remove the wait step from
+1. Run `end_waiting_runs` without options and look at the list. Remove the step from
    the workflows in `editor`, and publish those with `published` again. Delete a
    `snapshot` that is listed.
 2. Remove the steps nobody uses anymore, from the trash, earlier versions and test runs:
@@ -267,6 +268,10 @@ The command never touches a workflow that is being edited, or its current publis
 version, also when that is paused or disabled. What it removes is gone for good, together
 with the entries of that step in the history. A workflow in the trash can still be restored,
 without the step, and has to be published again.
+The tables and workflows these steps point to are no problem: the database clears the
+reference itself when the older image deletes one. If the older image already knows some of
+the steps, those are listed and removed too, although they could stay.
+
 Leave the migrations in place: the older image works with the extra columns.
 
 ## MCP sign-in

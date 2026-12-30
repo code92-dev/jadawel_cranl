@@ -19,7 +19,13 @@ from jadawel.core.models import Snapshot, TrashEntry
 from jadawel.core.trash.handler import TrashHandler
 
 # The types of steps that were added, the oldest first.
-ADDED_STEPS = ["wait"]
+ADDED_STEPS = [
+    "wait",
+    "goto",
+    "start_workflow",
+    "local_jadawel_create_rows",
+    "local_jadawel_update_rows",
+]
 
 TRASH = "trash"
 EDITOR = "editor"
