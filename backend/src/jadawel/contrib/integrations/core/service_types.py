@@ -1561,15 +1561,22 @@ class CorePeriodicServiceType(TriggerServiceTypeMixin, CoreServiceType):
             next_run = max(
                 dispatched_service.next_run_at or now, now - timedelta(days=1)
             )
-            while next_run <= now:
-                next_run = calculate_next_periodic_run(
-                    interval=dispatched_service.interval,
-                    minute=dispatched_service.minute,
-                    hour=dispatched_service.hour,
-                    day_of_week=dispatched_service.day_of_week,
-                    day_of_month=dispatched_service.day_of_month,
-                    from_time=next_run,
-                )
+            try:
+                while next_run <= now:
+                    next_run = calculate_next_periodic_run(
+                        interval=dispatched_service.interval,
+                        minute=dispatched_service.minute,
+                        hour=dispatched_service.hour,
+                        day_of_week=dispatched_service.day_of_week,
+                        day_of_month=dispatched_service.day_of_month,
+                        from_time=next_run,
+                    )
+            except Exception:
+                # An imported service can hold an hour like 99. It never runs, so it's
+                # tried again tomorrow instead of every minute.
+                dispatched_service.next_run_at = now + timedelta(days=1)
+                periodic_services_dispatched.append(dispatched_service)
+                raise
 
             dispatched_service.next_run_at = next_run
             dispatched_service.last_periodic_run = now
