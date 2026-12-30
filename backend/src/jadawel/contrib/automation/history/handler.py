@@ -1,15 +1,31 @@
 import time
 from datetime import datetime
-from typing import Dict, List, Optional, Union
+from typing import Dict, Iterable, List, Optional, Union
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import IntegrityError, transaction
-from django.db.models import Exists, F, Prefetch, Q, QuerySet
+from django.db.models import (
+    Count,
+    Exists,
+    F,
+    Func,
+    IntegerField,
+    OuterRef,
+    Prefetch,
+    Q,
+    QuerySet,
+    Subquery,
+    Window,
+    prefetch_related_objects,
+)
+from django.db.models.fields.json import KeyTransform
+from django.db.models.functions import Coalesce, RowNumber
 from django.utils import timezone
 
 from jadawel.contrib.automation.history.constants import HistoryStatusChoices
 from jadawel.contrib.automation.history.exceptions import (
+    AutomationNodeHistoryDoesNotExist,
     AutomationWorkflowHistoryCancellationAlreadyRequested,
     AutomationWorkflowHistoryDoesNotExist,
     AutomationWorkflowHistoryNodeResultDoesNotExist,
@@ -31,11 +47,21 @@ class AutomationHistoryHandler:
     RESPONSE_POLL_MAX_INTERVAL_SECONDS = 1.0
     RESPONSE_POLL_BACKOFF_MULTIPLIER = 2
 
+    # What the page of a run shows of a result before it's opened: the branch that was
+    # taken, and whether the run went back to an earlier step.
+    RESULT_SUMMARY = ("edge", "went_back")
+
+    # How many steps of each run, and how many bytes of their results together, are in
+    # the list of runs for a client that doesn't ask for them separately.
+    MAX_LISTED_NODE_HISTORIES = 100
+    MAX_LISTED_RESULTS_SIZE = 1024 * 1024
+
     def get_workflow_histories(
         self, workflow: AutomationWorkflow, base_queryset: Optional[QuerySet] = None
     ) -> QuerySet[AutomationWorkflowHistory]:
         """
         Returns all the AutomationWorkflowHistory related to the provided workflow.
+        Their steps aren't loaded, see `load_node_histories`.
 
         Excludes any simulation histories that haven't yet been deleted.
         """
@@ -46,16 +72,140 @@ class AutomationHistoryHandler:
         return base_queryset.filter(
             original_workflow=workflow,
             simulate_until_node__isnull=True,
-        ).prefetch_related(
-            Prefetch(
-                "node_histories",
-                queryset=AutomationNodeHistory.objects.select_related(
-                    "node", "node__workflow"
-                )
-                .prefetch_related("node_results")
-                .order_by("started_on", "id"),
+        )
+
+    def annotate_node_histories(
+        self, workflow_histories: QuerySet[AutomationWorkflowHistory]
+    ) -> QuerySet[AutomationWorkflowHistory]:
+        """
+        Adds what is shown of the steps of a run before it's opened: how many there are,
+        and whether one is waiting.
+        """
+
+        node_histories = AutomationNodeHistory.objects.filter(
+            workflow_history=OuterRef("id")
+        )
+        return workflow_histories.annotate(
+            node_history_count=Coalesce(
+                Subquery(
+                    node_histories.order_by()
+                    .values("workflow_history")
+                    .annotate(count=Count("id"))
+                    .values("count")
+                ),
+                0,
+            ),
+            is_waiting=Exists(
+                node_histories.filter(status=HistoryStatusChoices.WAITING)
             ),
         )
+
+    def get_node_histories(
+        self, base_queryset: Optional[QuerySet] = None
+    ) -> QuerySet[AutomationNodeHistory]:
+        """
+        Returns the steps of runs in the order they started. Their results aren't loaded,
+        because each can be large, see `summarize_results`.
+        """
+
+        if base_queryset is None:
+            base_queryset = AutomationNodeHistory.objects.all()
+
+        results = (
+            AutomationNodeResult.objects.defer("result")
+            .annotate(
+                **{key: KeyTransform(key, "result") for key in self.RESULT_SUMMARY},
+                # Of the compressed value, but known without reading that.
+                size=Func(
+                    "result", function="pg_column_size", output_field=IntegerField()
+                ),
+            )
+            .order_by("id")
+        )
+        return (
+            base_queryset.select_related("node", "node__workflow")
+            .prefetch_related(Prefetch("node_results", queryset=results))
+            .order_by("started_on", "id")
+        )
+
+    def summarize_results(self, node_histories: Iterable[AutomationNodeHistory]):
+        """
+        Gives the results of these steps, which `get_node_histories` returned, only the
+        keys that are shown without opening them.
+        """
+
+        for node_history in node_histories:
+            for node_result in node_history.node_results.all():
+                node_result.result = {
+                    key: value
+                    for key in self.RESULT_SUMMARY
+                    if (value := getattr(node_result, key)) is not None
+                }
+
+    def load_node_histories(
+        self, workflow_histories: List[AutomationWorkflowHistory]
+    ) -> None:
+        """
+        Loads the steps of these runs with their results, for a client that expects them
+        in the run itself. Neither a run with very many steps nor large results may fill
+        the memory, so only the first steps are loaded, and results as long as there is
+        room for them.
+        """
+
+        prefetch_related_objects(
+            workflow_histories,
+            Prefetch(
+                "node_histories",
+                queryset=self.get_node_histories()
+                .annotate(
+                    number=Window(
+                        RowNumber(),
+                        partition_by="workflow_history",
+                        order_by=["started_on", "id"],
+                    )
+                )
+                .filter(number__lte=self.MAX_LISTED_NODE_HISTORIES),
+            ),
+        )
+        node_histories = [
+            node_history
+            for workflow_history in workflow_histories
+            for node_history in workflow_history.node_histories.all()
+        ]
+        self.summarize_results(node_histories)
+
+        room, loaded = self.MAX_LISTED_RESULTS_SIZE, {}
+        for node_history in node_histories:
+            for node_result in node_history.node_results.all():
+                if node_result.size <= room:
+                    room -= node_result.size
+                    loaded[node_result.id] = node_result
+                else:
+                    node_result.result["_omitted"] = (
+                        "This result is too large to be listed with the run. Reload the "
+                        "page to see it."
+                    )
+        for result_id, result in AutomationNodeResult.objects.filter(
+            id__in=loaded
+        ).values_list("id", "result"):
+            loaded[result_id].result = result
+
+    def get_node_history(
+        self, node_history_id: int, base_queryset: Optional[QuerySet] = None
+    ) -> AutomationNodeHistory:
+        """
+        :raises AutomationNodeHistoryDoesNotExist: If the step of a run doesn't exist.
+        """
+
+        if base_queryset is None:
+            base_queryset = AutomationNodeHistory.objects.all()
+
+        try:
+            return base_queryset.select_related("workflow_history").get(
+                id=node_history_id
+            )
+        except AutomationNodeHistory.DoesNotExist:
+            raise AutomationNodeHistoryDoesNotExist(node_history_id)
 
     def get_workflow_history(
         self, history_id: int, base_queryset: Optional[QuerySet] = None

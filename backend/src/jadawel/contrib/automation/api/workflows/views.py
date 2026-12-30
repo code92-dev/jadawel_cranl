@@ -13,7 +13,11 @@ from rest_framework.status import HTTP_202_ACCEPTED
 from rest_framework.views import APIView
 
 from jadawel.api.applications.errors import ERROR_APPLICATION_DOES_NOT_EXIST
-from jadawel.api.decorators import map_exceptions, validate_body
+from jadawel.api.decorators import (
+    map_exceptions,
+    validate_body,
+    validate_query_parameters,
+)
 from jadawel.api.jobs.errors import ERROR_MAX_JOB_COUNT_EXCEEDED
 from jadawel.api.jobs.serializers import JobSerializer
 from jadawel.api.schemas import CLIENT_SESSION_ID_SCHEMA_PARAMETER, get_error_schema
@@ -25,7 +29,9 @@ from jadawel.contrib.automation.api.workflows.errors import (
 )
 from jadawel.contrib.automation.api.workflows.serializers import (
     AutomationWorkflowHistoryPagination,
+    AutomationWorkflowHistoryQueryParamsSerializer,
     AutomationWorkflowHistorySerializer,
+    AutomationWorkflowHistorySummarySerializer,
     AutomationWorkflowSerializer,
     CreateAutomationWorkflowSerializer,
     OrderAutomationWorkflowsSerializer,
@@ -227,11 +233,25 @@ class AutomationWorkflowHistoryView(APIView):
                 type=OpenApiTypes.INT,
                 description="The id of the workflow.",
             ),
+            OpenApiParameter(
+                name="node_histories",
+                location=OpenApiParameter.QUERY,
+                type=OpenApiTypes.BOOL,
+                description=(
+                    "Set to `false` to leave out the steps of the runs, and to get how "
+                    "many there are (`node_history_count`) and whether one is waiting "
+                    "(`is_waiting`) instead."
+                ),
+            ),
             CLIENT_SESSION_ID_SCHEMA_PARAMETER,
         ],
         tags=[AUTOMATION_WORKFLOWS_TAG],
         operation_id="get_automation_workflow_history",
-        description="Retrieve the history for a workflow.",
+        description=(
+            "Retrieve the history for a workflow. Every run has at most its first 100 "
+            "steps, and a result that is too large is left out. Use the endpoint of the "
+            "steps of a run to get all of them."
+        ),
         responses={
             200: get_example_pagination_serializer_class(
                 AutomationWorkflowHistorySerializer,
@@ -257,10 +277,10 @@ class AutomationWorkflowHistoryView(APIView):
             AutomationWorkflowDoesNotExist: ERROR_AUTOMATION_WORKFLOW_DOES_NOT_EXIST,
         }
     )
-    def get(self, request, workflow_id: int):
-        queryset = AutomationHistoryService().get_workflow_histories(
-            request.user, workflow_id
-        )
+    @validate_query_parameters(AutomationWorkflowHistoryQueryParamsSerializer)
+    def get(self, request, workflow_id: int, query_params: Dict):
+        service = AutomationHistoryService()
+        queryset = service.get_workflow_histories(request.user, workflow_id)
 
         counts = queryset.aggregate(
             success_count=Count("id", filter=Q(status=HistoryStatusChoices.SUCCESS)),
@@ -271,11 +291,19 @@ class AutomationWorkflowHistoryView(APIView):
             limit_page_size=settings.AUTOMATION_HISTORY_PAGE_SIZE_LIMIT
         )
 
-        page = paginator.paginate_queryset(queryset, request, self)
-        serializer = AutomationWorkflowHistorySerializer(
-            page,
-            many=True,
-        )
+        if query_params["node_histories"]:
+            page = paginator.paginate_queryset(queryset, request, self)
+            service.handler.load_node_histories(page)
+            serializer = AutomationWorkflowHistorySerializer(page, many=True)
+        else:
+            page = paginator.paginate_queryset(
+                service.handler.annotate_node_histories(
+                    queryset.defer("event_payload")
+                ),
+                request,
+                self,
+            )
+            serializer = AutomationWorkflowHistorySummarySerializer(page, many=True)
 
         return paginator.get_paginated_response(
             serializer.data,

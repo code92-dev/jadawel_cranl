@@ -59,15 +59,11 @@ describe('buildHistoryTree', () => {
 
 describe('canBeStopped', () => {
   test.each([
-    ['started', [], true],
-    ['error', ['error', 'waiting'], true],
-    ['error', ['error', 'success'], false],
+    ['started', false, true],
+    ['error', true, true],
+    ['error', false, false],
     ['success', undefined, false],
-  ])('a run that is %s with steps %s: %s', (status, steps, expected) => {
-    const run = {
-      status,
-      node_histories: steps?.map((status) => history(1, { status })),
-    }
-    expect(canBeStopped(run)).toBe(expected)
+  ])('a run that is %s and waiting: %s, %s', (status, isWaiting, expected) => {
+    expect(canBeStopped({ status, is_waiting: isWaiting })).toBe(expected)
   })
 })

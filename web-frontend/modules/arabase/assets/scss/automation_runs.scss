@@ -42,6 +42,30 @@
   color: $palette-neutral-1200;
 }
 
+.run-steps__more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  margin-block-start: 12px;
+  margin-inline-start: 24px;
+  font-size: 11px;
+  line-height: 16px;
+  color: $palette-neutral-900;
+}
+
+.run-steps__link {
+  color: $palette-neutral-1200;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.run-steps__loading {
+  display: flex;
+  margin-block: 12px;
+  margin-inline-start: 24px;
+}
+
 .node-history-note {
   margin-block-start: 4px;
   margin-inline-start: 24px;

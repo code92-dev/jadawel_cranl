@@ -170,6 +170,8 @@
         ref="nodeResultContextToggle"
         type="secondary"
         full-width
+        :loading="loadingResult"
+        :disabled="loadingResult"
         icon="iconoir-code-brackets node-history__show-result-button-icon"
         @click="showNodeResultModal"
       >
@@ -191,6 +193,8 @@ import { ref } from 'vue'
 
 import moment from '@jadawel/modules/core/moment'
 import { getUserTimeZone } from '@jadawel/modules/core/utils/date'
+import { notifyIf } from '@jadawel/modules/core/utils/error'
+import AutomationHistoryService from '@jadawel/modules/automation/services/history'
 import SampleDataModal from '@jadawel/modules/automation/components/sidebar/SampleDataModal'
 import NodeHistoryTries from '@jadawel/modules/arabase/automation/components/NodeHistoryTries'
 import {
@@ -231,6 +235,7 @@ const nodeIconClass = computed(() => {
 
 const nodeTypeLabel = computed(() => {
   const baseLabel = nodeHistory.value.node_label || nodeType.value.name
+  // Only has what is shown here, the rest is loaded when it's opened.
   const result = nodeHistory.value.result
   if (result.edge) {
     // Show which branch was taken.
@@ -242,7 +247,7 @@ const nodeTypeLabel = computed(() => {
 const nodeResultData = computed(() => {
   // Since the SampleDataModal is only shown for final nodes (not nodes with
   // children), the history will only ever have just one result.
-  const result = nodeHistory.value.result
+  const result = loadedResult.value
 
   if (result?._error) {
     return result._error
@@ -294,7 +299,21 @@ const openNodeResultButtonContext = () => {
   }
 }
 
-const showNodeResultModal = () => {
-  nodeResultModal.value.show()
+const loadedResult = ref({})
+const loadingResult = ref(false)
+
+const showNodeResultModal = async () => {
+  loadingResult.value = true
+  try {
+    const { data } = await AutomationHistoryService(
+      app.$client
+    ).getNodeHistoryResult(nodeHistory.value.id)
+    loadedResult.value = data.result
+    nodeResultModal.value?.show()
+  } catch (error) {
+    notifyIf(error, 'automationWorkflow')
+  } finally {
+    loadingResult.value = false
+  }
 }
 </script>

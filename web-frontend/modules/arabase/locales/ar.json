@@ -1591,6 +1591,10 @@
     "tryNumber": "المحاولة {n}",
     "statusWaiting": "في الانتظار",
     "waitingUntil": "تنتظر حتى {time}",
-    "wentBack": "رجع التشغيل إلى خطوة سابقة"
+    "wentBack": "رجع التشغيل إلى خطوة سابقة",
+    "stepsShown": "الخطوات المعروضة: أول {shown} من أصل {total}.",
+    "showMoreSteps": "عرض المزيد",
+    "stepsFailed": "تعذّر تحميل خطوات هذا التشغيل.",
+    "tryAgain": "إعادة المحاولة"
   }
 }
