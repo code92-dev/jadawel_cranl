@@ -90,6 +90,7 @@ Limits of the automation steps:
 |---|---|---|
 | `JADAWEL_AUTOMATION_MAX_JUMPS_PER_RUN` | How often the "Go back to a step" steps of a single run can go back, all together. After that the run is stopped with an error, so a condition that never becomes false can't keep the worker busy. Read by both the backend and the web-frontend. | `200` |
 | `JADAWEL_AUTOMATION_MAX_CHAIN_LENGTH` | How many runs can start each other in a chain, by starting another workflow or by changing a row that a workflow listens to. The next one is not started, and its history says why. Read by both the backend and the web-frontend. | `10` |
+| `JADAWEL_AUTOMATION_MAX_ROWS_PER_STEP` | How many rows an "Add many rows" or "Update many rows" step can save at once. With more, nothing is saved and the history says why. A higher number takes more memory and holds a worker for longer: 200 rows take about 2 seconds. Read by both the backend and the web-frontend. | `200` |
 
 ### Inbound email (the "When an email arrives" trigger)
 

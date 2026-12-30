@@ -23,6 +23,10 @@ class IntegrationsConfig(AppConfig):
         integration_type_registry.register(AIIntegrationType())
         integration_type_registry.register(SlackBotIntegrationType())
 
+        from jadawel.contrib.integrations.local_jadawel.many_rows import (
+            LocalJadawelCreateRowsServiceType,
+            LocalJadawelUpdateRowsServiceType,
+        )
         from jadawel.contrib.integrations.local_jadawel.service_types import (
             LocalJadawelAggregateRowsUserServiceType,
             LocalJadawelDeleteRowServiceType,
@@ -38,6 +42,8 @@ class IntegrationsConfig(AppConfig):
         service_type_registry.register(LocalJadawelListRowsUserServiceType())
         service_type_registry.register(LocalJadawelAggregateRowsUserServiceType())
         service_type_registry.register(LocalJadawelUpsertRowServiceType())
+        service_type_registry.register(LocalJadawelCreateRowsServiceType())
+        service_type_registry.register(LocalJadawelUpdateRowsServiceType())
         service_type_registry.register(LocalJadawelDeleteRowServiceType())
         service_type_registry.register(LocalJadawelRowsCreatedServiceType())
         service_type_registry.register(LocalJadawelRowsUpdatedServiceType())

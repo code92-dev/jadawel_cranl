@@ -28,6 +28,8 @@
     "localJadawelRowsDeletedLabel": "يتم حذف الصفوف في {tableName}",
     "localJadawelCreateRowLabel": "إنشاء صف في {tableName}",
     "localJadawelUpdateRowLabel": "تحديث صف في {tableName}",
+    "localJadawelCreateRowsLabel": "إضافة عدة صفوف إلى {tableName}",
+    "localJadawelUpdateRowsLabel": "تحديث عدة صفوف في {tableName}",
     "localJadawelDeleteRowLabel": "حذف صف في {tableName}",
     "localJadawelGetRowLabel": "قراءة صف في {tableName}",
     "localJadawelListRowsLabel": "قائمة الصفوف في {tableName}",

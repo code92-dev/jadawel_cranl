@@ -7,6 +7,7 @@ import {
 import { LocalJadawelIntegrationType } from '@jadawel/modules/integrations/localJadawel/integrationTypes'
 import LocalJadawelUpsertRowServiceForm from '@jadawel/modules/integrations/localJadawel/components/services/LocalJadawelUpsertRowServiceForm'
 import LocalJadawelUpdateRowServiceForm from '@jadawel/modules/integrations/localJadawel/components/services/LocalJadawelUpdateRowServiceForm'
+import LocalJadawelManyRowsServiceForm from '@jadawel/modules/integrations/localJadawel/components/services/LocalJadawelManyRowsServiceForm'
 import LocalJadawelDeleteRowServiceForm from '@jadawel/modules/integrations/localJadawel/components/services/LocalJadawelDeleteRowServiceForm'
 import { uuid } from '@jadawel/modules/core/utils/string'
 import LocalJadawelAdhocHeader from '@jadawel/modules/integrations/localJadawel/components/integrations/LocalJadawelAdhocHeader'
@@ -479,6 +480,73 @@ export class LocalJadawelUpdateRowWorkflowServiceType extends WorkflowActionServ
 
   get formComponent() {
     return LocalJadawelUpdateRowServiceForm
+  }
+}
+
+/** What the services that add and update many rows at once have in common. */
+class LocalJadawelManyRowsWorkflowServiceType extends WorkflowActionServiceTypeMixin(
+  LocalJadawelTableServiceType
+) {
+  get formComponent() {
+    return LocalJadawelManyRowsServiceForm
+  }
+
+  get returnsList() {
+    return true
+  }
+
+  getErrorMessage({ service }) {
+    if (service?.table_id && !service.rows?.formula) {
+      return this.app.$i18n.t('serviceType.errorRowsMissing')
+    }
+    return super.getErrorMessage({ service })
+  }
+
+  /** Not for tables that only follow another source, like for one row. */
+  supportedTables(tables) {
+    return tables.filter(
+      (table) => !table.is_data_sync || table.is_two_way_data_sync
+    )
+  }
+}
+
+export class LocalJadawelCreateRowsWorkflowServiceType extends LocalJadawelManyRowsWorkflowServiceType {
+  rowsExample = '[{"Name": "Sara"}, {"Name": "Omar"}]'
+
+  static getType() {
+    return 'local_jadawel_create_rows'
+  }
+
+  get icon() {
+    return 'iconoir-table-rows'
+  }
+
+  get name() {
+    return this.app.$i18n.t('serviceType.localJadawelCreateRows')
+  }
+
+  get description() {
+    return this.app.$i18n.t('serviceType.localJadawelCreateRowsDescription')
+  }
+}
+
+export class LocalJadawelUpdateRowsWorkflowServiceType extends LocalJadawelManyRowsWorkflowServiceType {
+  rowsExample = '[{"id": 1, "Name": "Sara"}, {"id": 2, "Name": "Omar"}]'
+
+  static getType() {
+    return 'local_jadawel_update_rows'
+  }
+
+  get icon() {
+    return 'iconoir-edit-pencil'
+  }
+
+  get name() {
+    return this.app.$i18n.t('serviceType.localJadawelUpdateRows')
+  }
+
+  get description() {
+    return this.app.$i18n.t('serviceType.localJadawelUpdateRowsDescription')
   }
 }
 

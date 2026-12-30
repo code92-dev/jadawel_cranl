@@ -2292,6 +2292,19 @@ Not ported: designed here.
 | `backend/src/jadawel/config/settings/base.py`, `docker-compose.yml`, `docker-compose.no-caddy.yml`, `web-frontend/env-remap.mjs`, `web-frontend/modules/core/module.js` | `JADAWEL_AUTOMATION_MAX_CHAIN_LENGTH` | The limit |
 | `web-frontend/modules/integrations/{plugin.js,core/serviceTypes.js,locales/{en,ar}.json}`, `web-frontend/modules/automation/{plugin,nodeTypes}.js`, `components/form/{StartWorkflowNodeForm,NodeErrorHandlingForm}.vue`, `locales/{en,ar}.json` | The step in the editor | Same |
 
+#### Add and update many rows
+
+Designed here. Baserow's free code has a step with one JSON formula for many rows, which
+gave the idea of one formula; nothing was copied.
+
+| file | change | reason |
+| ---- | ------ | ------ |
+| `backend/src/jadawel/contrib/integrations/{apps.py,local_jadawel/models.py,local_jadawel/many_rows.py}`, migration `integrations/0036_many_rows_services` | The `local_jadawel_create_rows` and `local_jadawel_update_rows` services | The steps themselves |
+| `backend/src/jadawel/contrib/automation/{apps.py,nodes/models.py,nodes/node_types.py}`, migration `automation/0038_many_rows_nodes` | Their nodes, without a retry condition | Same; a step that succeeded isn't done twice |
+| `backend/src/jadawel/contrib/database/rows/history_providers.py` | `CreateRowHistoryMixin` makes the history of linked rows once for all the new rows, instead of again after every row with all the rows so far | 200 new rows linked to the same row took up to 170 MB, and as many copies in the database |
+| `backend/src/jadawel/config/settings/base.py`, `docker-compose.yml`, `docker-compose.no-caddy.yml`, `web-frontend/env-remap.mjs`, `web-frontend/modules/core/module.js` | `JADAWEL_AUTOMATION_MAX_ROWS_PER_STEP` | The limit |
+| `web-frontend/modules/integrations/{plugin.js,localJadawel/serviceTypes.js,localJadawel/components/services/LocalJadawelManyRowsServiceForm.vue,locales/{en,ar}.json}`, `web-frontend/modules/automation/{plugin.js,nodeTypes.js,locales/{en,ar}.json}` | The steps in the editor | Same |
+
 #### Fixes after the review of retry and wait
 
 | file | change | reason |

@@ -194,6 +194,8 @@ Sanad's tool labels and skills repeat them.
 | Run (of a workflow) | تشغيل | pl. عمليات التشغيل. "Run 3" = التشغيل 3; a test run is تشغيل تجريبي. Never ركض or شوط. |
 | History (of a workflow) | السجل | Its previous runs. Never تاريخ, which reads as a date. |
 | Go back to a step (automation) | الرجوع إلى خطوة | The step that repeats a workflow from an earlier step. رجع, never ارتد or قفز. |
+| Add many rows | إضافة عدة صفوف | The step that adds a list of rows at once. |
+| Update many rows | تحديث عدة صفوف | The step that updates a list of rows at once. |
 | Start another workflow | بدء سير عمل آخر | The step, and what it does. The workflow it starts is سير العمل الآخر. |
 | Cancel a run | إلغاء التشغيل | Stopping a workflow run from its history; "cancelled" = أُلغي. |
 | Sync history (data sync) | سجل المزامنة | Previous runs of a table's data sync. |

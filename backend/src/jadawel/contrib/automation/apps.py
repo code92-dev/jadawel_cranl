@@ -32,6 +32,7 @@ class AutomationConfig(AppConfig):
             CoreWaitNodeType,
             LocalJadawelAggregateRowsNodeType,
             LocalJadawelCreateRowNodeType,
+            LocalJadawelCreateRowsNodeType,
             LocalJadawelDeleteRowNodeType,
             LocalJadawelGetRowNodeType,
             LocalJadawelListRowsNodeType,
@@ -39,6 +40,7 @@ class AutomationConfig(AppConfig):
             LocalJadawelRowsDeletedNodeTriggerType,
             LocalJadawelRowsUpdatedNodeTriggerType,
             LocalJadawelUpdateRowNodeType,
+            LocalJadawelUpdateRowsNodeType,
             SlackWriteMessageActionNodeType,
         )
         from jadawel.contrib.automation.nodes.object_scopes import (
@@ -180,6 +182,8 @@ class AutomationConfig(AppConfig):
 
         automation_node_type_registry.register(LocalJadawelCreateRowNodeType())
         automation_node_type_registry.register(LocalJadawelUpdateRowNodeType())
+        automation_node_type_registry.register(LocalJadawelCreateRowsNodeType())
+        automation_node_type_registry.register(LocalJadawelUpdateRowsNodeType())
         automation_node_type_registry.register(LocalJadawelDeleteRowNodeType())
         automation_node_type_registry.register(LocalJadawelGetRowNodeType())
         automation_node_type_registry.register(LocalJadawelListRowsNodeType())

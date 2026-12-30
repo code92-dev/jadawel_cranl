@@ -8,6 +8,8 @@ import {
   LocalJadawelListRowsServiceType,
   LocalJadawelAggregateRowsServiceType,
   LocalJadawelCreateRowWorkflowServiceType,
+  LocalJadawelCreateRowsWorkflowServiceType,
+  LocalJadawelUpdateRowsWorkflowServiceType,
   LocalJadawelDeleteRowWorkflowServiceType,
   LocalJadawelUpdateRowWorkflowServiceType,
   LocalJadawelRowsCreatedTriggerServiceType,
@@ -56,6 +58,14 @@ export default defineNuxtPlugin({
     $registry.register(
       'service',
       new LocalJadawelUpdateRowWorkflowServiceType(context)
+    )
+    $registry.register(
+      'service',
+      new LocalJadawelCreateRowsWorkflowServiceType(context)
+    )
+    $registry.register(
+      'service',
+      new LocalJadawelUpdateRowsWorkflowServiceType(context)
     )
     $registry.register(
       'service',

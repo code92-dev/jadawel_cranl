@@ -134,6 +134,8 @@
     "localJadawelRowsDeletedLabel": "Rows are deleted in {tableName}",
     "localJadawelCreateRowLabel": "Create a row in {tableName}",
     "localJadawelUpdateRowLabel": "Update a row in {tableName}",
+    "localJadawelCreateRowsLabel": "Add many rows to {tableName}",
+    "localJadawelUpdateRowsLabel": "Update many rows in {tableName}",
     "localJadawelDeleteRowLabel": "Delete a row in {tableName}",
     "localJadawelGetRowLabel": "Read a row in {tableName}",
     "localJadawelListRowsLabel": "List rows in {tableName}",

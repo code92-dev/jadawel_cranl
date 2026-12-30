@@ -1049,6 +1049,14 @@
         "name": "Update a row",
         "description": "Changes fields of a row — the one that started the workflow, or another."
       },
+      "local_jadawel_create_rows": {
+        "name": "Add many rows",
+        "description": "Adds a list of rows to a table at once, for example from a web request."
+      },
+      "local_jadawel_update_rows": {
+        "name": "Update many rows",
+        "description": "Changes a list of rows at once, each found by its ID."
+      },
       "local_jadawel_get_row": {
         "name": "Find a row",
         "description": "Looks up one row, by its ID or by a filter, to use its values."
@@ -1218,12 +1226,30 @@
           "step2": "Post the summary"
         }
       },
+      "ai_sort_rows": {
+        "name": "Let AI sort your rows",
+        "description": "Every day AI reads the rows of a view, and its answers are saved in all of them at once.",
+        "labels": {
+          "trigger": "Every morning",
+          "step1": "Find the rows",
+          "step2": "Ask AI about them",
+          "step3": "Save the answers"
+        }
+      },
       "web_request_to_row": {
         "name": "Save web requests as rows",
         "description": "Another system sends data; each request becomes a row.",
         "labels": {
           "trigger": "Web request",
           "step1": "Save it as a row"
+        }
+      },
+      "web_request_to_rows": {
+        "name": "Save a list from a web request",
+        "description": "Another system sends a list, and every item becomes a row.",
+        "labels": {
+          "trigger": "Web request",
+          "step1": "Add the rows"
         }
       },
       "answer_web_request": {

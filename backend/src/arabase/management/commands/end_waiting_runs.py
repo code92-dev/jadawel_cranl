@@ -23,7 +23,13 @@ from jadawel.contrib.automation.nodes.registries import automation_node_type_reg
 from jadawel.contrib.automation.workflows.constants import WorkflowState
 
 # The types of steps that were added, the oldest first.
-ADDED_STEPS = ["wait", "goto", "start_workflow"]
+ADDED_STEPS = [
+    "wait",
+    "goto",
+    "start_workflow",
+    "local_jadawel_create_rows",
+    "local_jadawel_update_rows",
+]
 
 REASON = (
     "The run was stopped because an older version of Jadawel, which can't go on with "

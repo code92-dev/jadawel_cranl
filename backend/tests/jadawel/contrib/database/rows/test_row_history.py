@@ -1885,3 +1885,24 @@ def test_restore_rows_action_with_related_tables(
             assert check_metadata["linked_rows"] == {
                 str(row.id): {"value": primary_value}
             }
+
+
+@pytest.mark.django_db
+@pytest.mark.row_history
+def test_rows_created_with_the_same_link_make_one_entry_for_the_linked_row(
+    data_fixture,
+):
+    user = data_fixture.create_user()
+    table_a, table_b, link_a_to_b = data_fixture.create_two_linked_tables(user=user)
+    row_b = RowHandler().force_create_row(user, table_b, {})
+
+    rows = action_type_registry.get_by_type(CreateRowsActionType).do(
+        user, table_a, [{link_a_to_b.db_column: [row_b.id]} for _ in range(3)]
+    )
+
+    assert RowHistory.objects.filter(table_id=table_a.id).count() == 3
+    entry = RowHistory.objects.get(table_id=table_b.id)
+    assert (entry.row_id, entry.action_type) == (row_b.id, "update_rows")
+    column = link_a_to_b.link_row_related_field.db_column
+    assert entry.before_values == {column: []}
+    assert entry.after_values == {column: [row.id for row in rows]}

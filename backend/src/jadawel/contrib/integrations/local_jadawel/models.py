@@ -144,6 +144,29 @@ class LocalJadawelUpsertRow(LocalJadawelTableService):
     row_id = FormulaField()
 
 
+class LocalJadawelManyRowsService(LocalJadawelTableService):
+    rows = FormulaField(
+        help_text="The rows: a list, or a text with a list in JSON, of objects with "
+        "the names of fields as keys.",
+    )
+
+    class Meta:
+        abstract = True
+
+
+class LocalJadawelCreateRows(LocalJadawelManyRowsService):
+    """
+    A model for the service that adds many rows to a table at once.
+    """
+
+
+class LocalJadawelUpdateRows(LocalJadawelManyRowsService):
+    """
+    A model for the service that updates many rows of a table at once. Every row has the
+    id of the row to update as `id`.
+    """
+
+
 class LocalJadawelDeleteRow(LocalJadawelTableService):
     """
     A model for the local jadawel delete row service configuration data.
