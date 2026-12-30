@@ -1,11 +1,12 @@
 from django.conf import settings
 from django.utils.translation import gettext as _
 
-from jadawel.core.emails import BaseEmailMessage
+from jadawel.core.emails import EMAIL_PRIORITY_URGENT, BaseEmailMessage
 
 
 class ResetPasswordEmail(BaseEmailMessage):
     template_name = "jadawel/core/user/reset_password.html"
+    email_priority = EMAIL_PRIORITY_URGENT
 
     def __init__(self, user, reset_url, *args, **kwargs):
         self.reset_url = reset_url
@@ -99,6 +100,7 @@ class AccountDeletionCanceled(BaseEmailMessage):
 
 class ChangeEmailConfirmationEmail(BaseEmailMessage):
     template_name = "jadawel/core/user/change_email_confirmation.html"
+    email_priority = EMAIL_PRIORITY_URGENT
 
     def __init__(self, user, new_email, confirmation_url, *args, **kwargs):
         self.user = user

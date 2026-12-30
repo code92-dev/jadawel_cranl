@@ -8,12 +8,17 @@ import logging
 from datetime import timedelta
 
 from django.conf import settings
+from django.db import DatabaseError
 
 from celery_singleton import Singleton
 
 from arabase.backup.config import BackupConfig
 from arabase.backup.runner import BackupError, dump_timeout_seconds, run_backup
 from jadawel.config.celery import app
+
+SENDING_TIME_LIMIT_SECONDS = 150
+"""An email counts as abandoned when it is still being sent after this limit plus a
+margin, see `ABANDONED_AFTER` in arabase.outgoing_email.queue."""
 
 logger = logging.getLogger(__name__)
 
@@ -161,4 +166,52 @@ def setup_periodic_mcp_mask_token_purge(sender, **kwargs):
         timedelta(hours=1),
         purge_expired_mcp_mask_tokens.s(),
         name=MCP_MASK_TOKEN_PURGE_TASK_NAME,
+    )
+
+
+@app.task(
+    name="arabase.tasks.send_waiting_emails",
+    ignore_result=True,
+    soft_time_limit=SENDING_TIME_LIMIT_SECONDS - 30,
+    time_limit=SENDING_TIME_LIMIT_SECONDS,
+)
+def send_waiting_emails():
+    """Send the queued emails that are due (arabase.outgoing_email.queue)."""
+
+    from arabase.outgoing_email.queue import send_waiting, wake_up
+
+    wait = send_waiting()
+    if wait is not None:
+        wake_up(wait)
+
+
+@app.task(
+    # The name of the task that sent emails before the queue existed. The web
+    # processes of that version still use it during a deploy, and some may be
+    # waiting in Redis.
+    name="djcelery_email_send_multiple",
+    bind=True,
+    ignore_result=True,
+    # The worker can start before the migration that creates the table is done.
+    max_retries=120,
+)
+def queue_emails_of_previous_version(self, messages, backend_kwargs=None, **kwargs):
+    from arabase.outgoing_email.queue import queue_messages
+
+    try:
+        queue_messages([messages] if isinstance(messages, dict) else messages)
+    except DatabaseError as error:
+        raise self.retry(exc=error, countdown=30)
+
+
+# noinspection PyUnusedLocal
+@app.on_after_finalize.connect
+def setup_periodic_email_sending(sender, **kwargs):
+    """Covers what `wake_up` doesn't: retries, and tasks that got lost."""
+
+    sender.add_periodic_task(
+        timedelta(minutes=1),
+        send_waiting_emails.s(),
+        name="arabase-send-waiting-emails",
+        expires=50,
     )

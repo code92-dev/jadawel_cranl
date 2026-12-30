@@ -43,6 +43,7 @@ from arabase.mcp.protection.models import (
     MCPProtectionMutationAudit,
     MCPProtectionPolicy,
 )
+from arabase.outgoing_email.models import OutgoingEmail
 from arabase.sanad.models import (
     SanadBudget,
     SanadChat,
@@ -104,6 +105,7 @@ __all__ = [
     "FeatureAccess",
     "FeatureAccessGrant",
     "GenerativeAIProviderSettings",
+    "OutgoingEmail",
     "PendingTableGrant",
     "SanadBudget",
     "SanadChat",

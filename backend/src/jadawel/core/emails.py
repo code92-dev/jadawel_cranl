@@ -15,6 +15,13 @@ from jadawel.core.notifications.models import Notification
 from jadawel.core.notifications.registries import notification_type_registry
 from jadawel.core.registries import email_context_registry
 
+# The order in which waiting emails are sent, lower goes first. Urgent is for the ones
+# that somebody is waiting for to get into their account. Invitations aren't, because
+# inviting many people at once would then hold up those.
+EMAIL_PRIORITY_URGENT = 0
+EMAIL_PRIORITY_NORMAL = 10
+EMAIL_PRIORITY_BULK = 20
+
 # An installation with no SMTP server keeps a backend that writes the message
 # somewhere local and reports that it sent it.
 NON_DELIVERING_EMAIL_BACKENDS = ("console", "dummy", "locmem", "filebased")
@@ -64,6 +71,7 @@ class BaseEmailMessage(EmailMultiAlternatives):
 
     subject = None
     template_name = None
+    email_priority = EMAIL_PRIORITY_NORMAL
 
     def __init__(self, to, from_email=None):
         if not from_email:
@@ -118,6 +126,7 @@ class BaseEmailMessage(EmailMultiAlternatives):
 
 class EmailPendingVerificationEmail(BaseEmailMessage):
     template_name = "jadawel/core/user/email_pending_verification.html"
+    email_priority = EMAIL_PRIORITY_URGENT
 
     def __init__(self, confirm_url, *args, **kwargs):
         self.confirm_url = confirm_url
@@ -163,6 +172,7 @@ class WorkspaceInvitationEmail(BaseEmailMessage):
 
 class NotificationsSummaryEmail(BaseEmailMessage):
     template_name = "jadawel/core/notifications_summary.html"
+    email_priority = EMAIL_PRIORITY_BULK
 
     def __init__(
         self,

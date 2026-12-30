@@ -5,7 +5,6 @@ from typing import Any, Dict, List, NamedTuple, Optional
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.core.mail import get_connection as get_mail_connection
-from django.db import transaction
 from django.db.models import Count, OuterRef, Prefetch, Q, QuerySet, Subquery
 from django.db.models.functions import Coalesce
 from django.utils import translation
@@ -808,14 +807,11 @@ class NotificationHandler:
                 )
 
                 if settings.EMAIL_NOTIFICATIONS_ENABLED:
+                    # Stored in the same transaction, so a restart can't leave
+                    # notifications marked as sent without their email.
+                    get_mail_connection(fail_silently=False).send_messages(emails)
                     logger.debug(
                         f"Successfully queued {len(emails)} emails for sending."
-                    )
-
-                    transaction.on_commit(
-                        lambda: get_mail_connection(fail_silently=False).send_messages(
-                            emails
-                        )
                     )
 
         return result
