@@ -219,15 +219,18 @@ workspace, and goes on without waiting for it.
 - Whoever chooses the workflow needs the permission to change it, the same as for testing
   it. Later runs only check that it is still in the same workspace, not in the trash and
   published. The history says so when it isn't.
-- **Chain limit.** Runs can start each other in a chain of at most 10
+- **Chain limit.** Runs can start each other in a chain of at most 30
   (`JADAWEL_AUTOMATION_MAX_CHAIN_LENGTH`), a run started by a person, a schedule or a web
   request included. Then the next run isn't started and the history says why. This also
   counts for a workflow that starts because a step of another one, or of itself, added,
   changed or deleted a row. Before, only the number of runs per hour stopped such a circle.
-  A step that calls the web address of a workflow starts a new chain.
+  A step that calls the web address of a workflow starts a new chain. These refusals don't
+  count as errors or runs of the workflow, so they can't disable it, and at most one every
+  few seconds is added to its history.
 - The other workflow keeps its own limit of runs. When it ran too often, the step fails and
-  can be tried again. There is no retry condition for a step that succeeded, because that
-  would start the workflow twice.
+  can be tried again. When it had too many errors, it is disabled as usual, with an entry in
+  its own history and a notification. There is no retry condition for a step that
+  succeeded, because that would start the workflow twice.
 - A copy of both workflows starts the copy. A copy of one of them keeps starting the same
   workflow. An export that is imported without the other workflow has to be set up again.
 - Testing this step really starts the other workflow.

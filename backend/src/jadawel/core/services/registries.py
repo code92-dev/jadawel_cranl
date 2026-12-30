@@ -514,6 +514,7 @@ class ServiceType(
                 )
                 data = self.dispatch_data(service, resolved_values, dispatch_context)
                 serialized_data = self.dispatch_transform(data)
+            self.check_dispatched_data(data)
         except Exception as e:
             if dispatch_context.use_sample_data and (
                 dispatch_context.update_sample_data_for is None
@@ -537,6 +538,14 @@ class ServiceType(
                 service.sample_data = sample_data
                 service.save()
             return serialized_data
+
+    def check_dispatched_data(self, data: Any) -> None:
+        """
+        Can raise an exception for a dispatch that failed, but whose changes must be
+        kept. One that is raised in `dispatch_data` rolls them back.
+
+        :param data: What `dispatch_data` returned.
+        """
 
     def resume_dispatch(
         self,

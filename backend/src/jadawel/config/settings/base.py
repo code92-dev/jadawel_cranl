@@ -1175,7 +1175,7 @@ AUTOMATION_MAX_JUMPS_PER_RUN = int(
 )
 # How many runs can start each other in a chain, by starting another workflow or by
 # changing a row that a workflow listens to.
-AUTOMATION_MAX_CHAIN_LENGTH = int(os.getenv("JADAWEL_AUTOMATION_MAX_CHAIN_LENGTH", 10))
+AUTOMATION_MAX_CHAIN_LENGTH = int(os.getenv("JADAWEL_AUTOMATION_MAX_CHAIN_LENGTH", 30))
 # How many rows a step can add or update at once.
 AUTOMATION_MAX_ROWS_PER_STEP = int(
     os.getenv("JADAWEL_AUTOMATION_MAX_ROWS_PER_STEP", 200)

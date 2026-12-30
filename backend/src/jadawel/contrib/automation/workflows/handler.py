@@ -44,6 +44,7 @@ from jadawel.contrib.automation.workflows.constants import (
 )
 from jadawel.contrib.automation.workflows.exceptions import (
     AutomationWorkflowBeforeRunError,
+    AutomationWorkflowChainTooLong,
     AutomationWorkflowDoesNotExist,
     AutomationWorkflowNotInAutomation,
     AutomationWorkflowRateLimited,
@@ -76,6 +77,7 @@ from jadawel.core.utils import (
 )
 
 WORKFLOW_HISTORY_RATE_LIMIT_CACHE_PREFIX = "automation_workflow_history_{}"
+WORKFLOW_CHAIN_REFUSAL_CACHE_PREFIX = "automation_workflow_chain_refusal_{}"
 AUTOMATION_WORKFLOW_CACHE_LOCK_SECONDS = 5
 
 tracer = trace.get_tracer(__name__)
@@ -1073,9 +1075,38 @@ class AutomationWorkflowHandler(metaclass=jadawel_trace_methods(tracer)):
     ) -> str:
         return WORKFLOW_HISTORY_RATE_LIMIT_CACHE_PREFIX.format(original_workflow.id)
 
+    def _get_chain_refusal_cache_key(
+        self, original_workflow: AutomationWorkflow
+    ) -> str:
+        return WORKFLOW_CHAIN_REFUSAL_CACHE_PREFIX.format(original_workflow.id)
+
+    def _should_store_refusal(self, cache_key: str) -> bool:
+        """
+        A workflow can be refused many times in a row. Only one refusal every
+        AUTOMATION_WORKFLOW_HISTORY_RATE_LIMIT_CACHE_EXPIRY_SECONDS seconds is added to
+        its history.
+        """
+
+        timeout = settings.AUTOMATION_WORKFLOW_HISTORY_RATE_LIMIT_CACHE_EXPIRY_SECONDS
+        if not global_cache.get(cache_key, default=True, timeout=timeout):
+            return False
+
+        # Set the value to prevent next executions
+        global_cache.update(cache_key, lambda v: False, timeout=timeout)
+        return True
+
     def _get_histories_for_current_workflow_version(self, workflow: AutomationWorkflow):
         original_workflow = workflow.get_original()
-        histories = AutomationHistoryHandler().get_workflow_histories(original_workflow)
+        # A refusal because too many runs came before it says nothing about the workflow
+        # itself, and nothing ran. No other run gets this deep.
+        histories = (
+            AutomationHistoryHandler()
+            .get_workflow_histories(original_workflow)
+            .exclude(
+                status=HistoryStatusChoices.ERROR,
+                chain_depth__gte=settings.AUTOMATION_MAX_CHAIN_LENGTH,
+            )
+        )
 
         if workflow != original_workflow:
             histories = histories.filter(started_on__gte=workflow.created_on)
@@ -1237,28 +1268,15 @@ class AutomationWorkflowHandler(metaclass=jadawel_trace_methods(tracer)):
         try:
             self.before_run(workflow)
         except AutomationWorkflowRateLimited as e:
-            history_cache_timeout = (
-                settings.AUTOMATION_WORKFLOW_HISTORY_RATE_LIMIT_CACHE_EXPIRY_SECONDS
-            )
-            history_cache_key = self._get_workflow_history_rate_limit_cache_key(
-                original_workflow
-            )
-
             error = str(e)
-            # We create an history entry only if we don't have a value in the cache
-            # It limits the number of created history entry to one every
-            # AUTOMATION_WORKFLOW_HISTORY_RATE_LIMIT_CACHE_EXPIRY_SECONDS seconds
-            if global_cache.get(
-                history_cache_key, default=True, timeout=history_cache_timeout
-            ):
-                # Set the value to prevent next executions
-                global_cache.update(
-                    history_cache_key,
-                    lambda v: False,
-                    timeout=history_cache_timeout,
-                )
-            else:
-                create_history_entry = False
+            create_history_entry = self._should_store_refusal(
+                self._get_workflow_history_rate_limit_cache_key(original_workflow)
+            )
+        except AutomationWorkflowChainTooLong as e:
+            error = str(e)
+            create_history_entry = self._should_store_refusal(
+                self._get_chain_refusal_cache_key(original_workflow)
+            )
         except AutomationWorkflowTooManyErrors as e:
             error = str(e)
             history_status = HistoryStatusChoices.DISABLED
@@ -1280,6 +1298,7 @@ class AutomationWorkflowHandler(metaclass=jadawel_trace_methods(tracer)):
                     completed_on=now,
                     message=error,
                     status=history_status,
+                    chain_depth=get_chain_depth(),
                 )
                 AutomationHistoryHandler().ensure_default_response(history)
                 return history

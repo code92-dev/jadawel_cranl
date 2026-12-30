@@ -2,24 +2,30 @@ from io import BytesIO
 
 from django.db import transaction
 from django.test.utils import override_settings
+from django.utils import timezone
 
 import pytest
 from rest_framework.exceptions import ValidationError
 
 from jadawel.config.celery import clear_local
+from jadawel.config.settings import base as base_settings
 from jadawel.contrib.automation.history.models import AutomationWorkflowHistory
 from jadawel.contrib.automation.nodes.actions import UpdateAutomationNodeActionType
 from jadawel.contrib.automation.nodes.handler import AutomationNodeHandler
 from jadawel.contrib.automation.nodes.service import AutomationNodeService
+from jadawel.contrib.automation.workflows.chain import chain_depth
 from jadawel.contrib.automation.workflows.constants import WorkflowState
 from jadawel.contrib.automation.workflows.handler import AutomationWorkflowHandler
 from jadawel.contrib.database.rows.handler import RowHandler
+from jadawel.contrib.integrations.core.models import CoreStartWorkflowService
 from jadawel.core.action.handler import ActionHandler
+from jadawel.core.cache import global_cache
 from jadawel.core.handler import CoreHandler
+from jadawel.core.notifications.models import Notification
 from jadawel.core.registries import ImportExportConfig
 from jadawel.core.trash.handler import TrashHandler
 from tests.jadawel.contrib.automation.nodes.test_wait_node import add_wait_node
-from tests.jadawel.contrib.automation.run_utils import run_workflow
+from tests.jadawel.contrib.automation.run_utils import run_signature, run_workflow
 
 
 def add_start_node(data_fixture, workflow, target=None, payload=""):
@@ -355,17 +361,124 @@ def test_a_workflow_that_triggers_itself_with_a_row_stops(
         service.save()
     clear_local()
 
-    for number in [1, 2]:
+    def create_row():
+        last_run = target_runs(data).last()
         with django_capture_on_commit_callbacks(execute=True):
             RowHandler().create_row(data["user"], data["table"], {})
+        runs = target_runs(data).filter(id__gt=last_run.id if last_run else 0)
+        return [(run.chain_depth, run.status) for run in runs]
 
-        runs = list(target_runs(data))[-4:]
-        # The next one that isn't started by a workflow starts a new chain.
-        assert target_runs(data).count() == number * 4
-        assert [run.chain_depth for run in runs[:3]] == [0, 1, 2]
-        assert [run.status for run in runs] == ["success"] * 3 + ["error"]
-        assert "chain of 3 runs at most" in runs[-1].message
-        assert data["table"].get_model().objects.count() == number * 4
+    succeeded = [(0, "success"), (1, "success"), (2, "success")]
+    assert create_row() == succeeded + [(3, "error")]
+    assert "chain of 3 runs at most" in target_runs(data).last().message
+    # The next one that isn't started by a workflow starts a new chain. The refusals are
+    # only in the history once in a while, just like those of a rate limit.
+    assert create_row() == succeeded
+    assert data["table"].get_model().objects.count() == 8
+    target = AutomationWorkflowHandler()._get_chain_refusal_cache_key(data["target"])
+    global_cache.invalidate(target)
+    assert create_row() == succeeded + [(3, "error")]
+
+
+@pytest.mark.django_db
+def test_refusals_at_the_chain_limit_do_not_count_as_runs(data_fixture, settings):
+    settings.AUTOMATION_MAX_CHAIN_LENGTH = 3
+    settings.AUTOMATION_WORKFLOW_RATE_LIMITS = ((2, 60),)
+    settings.AUTOMATION_WORKFLOW_ERROR_LIMITS = ((2, 60),)
+    settings.AUTOMATION_WORKFLOW_MAX_CONSECUTIVE_ERRORS = 2
+    data = create_starting_workflow(data_fixture)
+    handler, published = AutomationWorkflowHandler(), data["published"]
+
+    for _ in range(4):
+        global_cache.invalidate(handler._get_chain_refusal_cache_key(data["target"]))
+        with chain_depth(3):
+            assert handler.async_start_workflow(published).status == "error"
+
+    # One that failed at an allowed depth does count.
+    with chain_depth(2):
+        history = handler.async_start_workflow(published)
+    assert history.status == "started"
+    AutomationWorkflowHistory.objects.filter(id=history.id).update(status="error")
+    assert handler.async_start_workflow(published).status == "started"
+    history = handler.async_start_workflow(published)
+    assert "rate limited" in history.message
+    published.refresh_from_db()
+    assert published.state == "live"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("on_failure", ["stop", "retry"])
+def test_a_workflow_with_too_many_errors_is_really_disabled(
+    data_fixture, settings, on_failure, django_capture_on_commit_callbacks
+):
+    settings.AUTOMATION_WORKFLOW_MAX_CONSECUTIVE_ERRORS = 1
+    data = create_starting_workflow(data_fixture)
+    data["target"].notification_recipients.set([data["user"]])
+    data["start_node"].on_failure = on_failure
+    data["start_node"].save()
+    now = timezone.now()
+    for _ in range(2):
+        data_fixture.create_automation_workflow_history(
+            original_workflow=data["target"],
+            workflow=data["published"],
+            status="error",
+            started_on=now,
+            completed_on=now,
+        )
+
+    with django_capture_on_commit_callbacks(execute=True), transaction.atomic():
+        history = run_source(data_fixture, data)
+
+    assert history.status == "error"
+    assert "was disabled due to too many consecutive errors" in history.message
+    run = target_runs(data).last()
+    assert (run.status, run.chain_depth) == ("disabled", 1)
+    assert run.message in history.message
+    for workflow in [data["published"], data["target"]]:
+        workflow.refresh_from_db()
+        assert workflow.state == "disabled"
+    assert Notification.objects.filter(type="automation_workflow_disabled").exists()
+
+
+@pytest.mark.django_db
+def test_a_refusal_for_running_too_often_is_in_the_history_of_the_other_workflow(
+    data_fixture, settings
+):
+    settings.AUTOMATION_WORKFLOW_RATE_LIMITS = ((1, 60),)
+    data = create_starting_workflow(data_fixture)
+    assert run_source(data_fixture, data).status == "success"
+
+    with transaction.atomic():
+        history = run_source(data_fixture, data)
+        # The second refusal isn't added to the history, so its reason isn't known.
+        second = run_source(data_fixture, data)
+
+    assert [run.status for run in target_runs(data)] == ["started", "error"]
+    assert target_runs(data).last().message in history.message
+    assert "It ran too often" in second.message
+
+
+@pytest.mark.django_db
+def test_the_sample_data_of_the_step_says_why_it_failed(data_fixture, settings):
+    settings.AUTOMATION_WORKFLOW_RATE_LIMITS = ((1, 60),)
+    data = create_starting_workflow(data_fixture)
+    run_source(data_fixture, data)
+
+    clear_local()
+    history = data_fixture.create_automation_workflow_history(
+        workflow=data["source"],
+        event_payload=None,
+        simulate_until_node=data["start_node"],
+    )
+    # The history of a simulation is deleted at its end.
+    run_signature(AutomationWorkflowHandler().start_workflow(data["source"], history))
+
+    service = CoreStartWorkflowService.objects.get(id=data["start_node"].service_id)
+    assert "can't be started right now" in service.sample_data["_error"]
+
+
+def test_the_default_length_of_a_chain():
+    assert base_settings.AUTOMATION_MAX_CHAIN_LENGTH == 30
 
 
 @pytest.mark.django_db
