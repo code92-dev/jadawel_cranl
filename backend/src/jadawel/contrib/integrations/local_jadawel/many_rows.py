@@ -1,12 +1,14 @@
 """The services that add or update many rows of a table at once."""
 
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from collections import defaultdict
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union
 from urllib.parse import urlparse
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import connection, transaction
+from django.db.models import Q
 
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
@@ -282,6 +284,111 @@ class LocalJadawelManyRowsServiceType(LocalJadawelTableServiceType):
 
         return cast_files
 
+    def _find_linked_rows(
+        self,
+        model: GeneratedTableModel,
+        rows_values: List[Dict[str, Any]],
+        errors: Dict[int, str],
+    ):
+        """
+        Replaces the names of linked rows by their ids. A row with a name or an id that
+        doesn't exist is added to `errors`. There is one query for every linked table.
+        """
+
+        field_objects_by_table = defaultdict(list)
+        for field_object in model.get_field_objects():
+            if isinstance(field_object["type"], LinkRowFieldType) and any(
+                values.get(field_object["name"]) for values in rows_values
+            ):
+                field_objects_by_table[field_object["field"].link_row_table_id].append(
+                    field_object
+                )
+
+        for field_objects in field_objects_by_table.values():
+            linked_values = {
+                value.strip() if isinstance(value, str) else value
+                for values in rows_values
+                for field_object in field_objects
+                for value in values.get(field_object["name"]) or []
+            }
+            id_by_value, error_by_value = self._get_linked_row_ids(
+                field_objects[0], linked_values
+            )
+            for index, values in enumerate(rows_values):
+                for field_object in field_objects:
+                    field, name = field_object["field"], field_object["name"]
+                    if index in errors or not values.get(name):
+                        continue
+                    row_ids = []
+                    for value in values[name]:
+                        value = value.strip() if isinstance(value, str) else value
+                        if value not in id_by_value:
+                            errors[index] = (
+                                f'Value error for field "{field.name}": '
+                                f"{error_by_value[value]}"
+                            )
+                            break
+                        row_ids.append(id_by_value[value])
+                    values[name] = row_ids
+
+    def _get_linked_row_ids(
+        self, field_object: Dict[str, Any], linked_values: Set[Union[int, str]]
+    ) -> Tuple[Dict[Union[int, str], int], Dict[Union[int, str], str]]:
+        """
+        Looks up rows of the table this field links to.
+
+        :param linked_values: Their ids and names.
+        :return: The id of the row for every value that has one, and what is wrong with
+            each of the others.
+        """
+
+        related_model, primary = field_object[
+            "type"
+        ]._get_related_model_and_primary_field(field_object["field"])
+        _, max_id = connection.ops.integer_field_range(
+            related_model._meta.pk.get_internal_type()
+        )
+        error_by_value, row_ids, names = {}, [], []
+        for value in linked_values:
+            if isinstance(value, int):
+                error_by_value[value] = (
+                    f"The linked table has no row with the id {value}."
+                )
+                if 0 < value <= max_id:
+                    row_ids.append(value)
+            elif not primary["type"].can_get_unique_values:
+                error_by_value[value] = (
+                    "The rows of the linked table can't be found by their name, because "
+                    "of the type of its primary field. Use the id instead."
+                )
+            else:
+                error_by_value[value] = f'The linked table has no row "{value}".'
+                try:
+                    names.append(
+                        primary["type"].parse_field_value_for_db(
+                            primary["field"], value
+                        )
+                    )
+                except ValidationError:
+                    # No row can have this name, for example a text for a number.
+                    pass
+
+        id_by_value = {}
+        if row_ids or names:
+            # The first row of those with the same name comes last, and counts.
+            for row in reversed(
+                related_model.objects.filter(
+                    Q(id__in=row_ids) | Q(**{f"{primary['name']}__in": names})
+                )
+            ):
+                id_by_value[row.id] = row.id
+                if names:
+                    name = primary["type"].get_export_value(
+                        getattr(row, primary["name"]), primary
+                    )
+                    id_by_value[str(name)] = row.id
+        return id_by_value, error_by_value
+
     def _prepare_rows(
         self,
         service: LocalJadawelManyRowsService,
@@ -352,6 +459,9 @@ class LocalJadawelManyRowsServiceType(LocalJadawelTableServiceType):
                     errors[index] = (
                         f'Value error for field "{field.name}": {_get_error_text(exc)}'
                     )
+        self._raise_errors(errors)
+
+        self._find_linked_rows(model, rows_values, errors)
         self._raise_errors(errors)
 
         _, failing_rows = RowHandler().prepare_rows_in_bulk(

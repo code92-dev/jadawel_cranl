@@ -2,7 +2,8 @@ import json
 from io import BytesIO
 from unittest.mock import patch
 
-from django.db import transaction
+from django.db import connection, transaction
+from django.test.utils import CaptureQueriesContext
 
 import pytest
 
@@ -284,6 +285,27 @@ def test_no_rows_is_not_an_error(data_fixture, node_type):
         (CREATE, [{"Name": "A"}, {"Status": "?"}], 'Row 2: Value error for field "S'),
         (CREATE, [{"Name": "A"}, {"Due": "soon"}], 'Row 2: Value error for field "D'),
         (CREATE, [{"X": 1}] * 7, "2 more rows failed. Nothing was saved."),
+        *[
+            (
+                node_type,
+                [
+                    {"id": "FIRST", "Name": "A", "Client": "Sara"},
+                    {"id": 999999, "Name": "B", "Client": value},
+                ],
+                f'Row 2: Value error for field "Client": The linked table has no row '
+                f"{message}. Nothing was saved.",
+            )
+            for node_type in [CREATE, UPDATE]
+            for value, message in [
+                ("Nobody", '"Nobody"'),
+                (["Sara", "Nobody"], '"Nobody"'),
+                ("999999", '"999999"'),
+                (999999, "with the id 999999"),
+                ([{"id": 999999, "value": "Sara"}], "with the id 999999"),
+                (2**70, f"with the id {2**70}"),
+                (-1, "with the id -1"),
+            ]
+        ],
         (UPDATE, [{"Name": "A"}], 'Row 1: It needs the id of the row to update as "id'),
         (UPDATE, [{"id": 1.5}], "Row 1: It needs the id"),
         (UPDATE, [{"id": True}], "Row 1: It needs the id"),
@@ -309,6 +331,74 @@ def test_nothing_is_saved_when_a_row_is_wrong(data_fixture, node_type, rows, mes
     assert saved(data) == [("Before",)]
     assert "Unexpected" not in history.message
     assert "Nothing was saved." in history.message or "to be a list" in message
+
+
+@pytest.mark.django_db
+def test_linked_rows_by_id_and_name_take_one_query(data_fixture):
+    data = create_data(data_fixture)
+    table, client = data["table"], data["client"]
+    # The first row with a name counts, and a row can link to one row only here.
+    second = (
+        data["other_table"]
+        .get_model()
+        .objects.create(
+            **{data["other_table"].field_set.get(primary=True).db_column: "Sara"}
+        )
+    )
+    data["fields"]["Owner"] = FieldHandler().create_field(
+        data["user"],
+        table,
+        "link_row",
+        name="Owner",
+        link_row_table=data["other_table"],
+        link_row_multiple_relationships=False,
+    )
+    rows = [
+        {"Client": ["Sara ", "Sara"], "Owner": second.id},
+        {"Client": second.id, "Owner": []},
+        {"Client": [second.id, client.id], "Owner": "Sara"},
+    ]
+    add_node(data_fixture, data, CREATE, rows)
+    linked_table = f'FROM "{client._meta.db_table}"'
+
+    with CaptureQueriesContext(connection) as queries:
+        with patch.object(LocalJadawelManyRowsServiceType, "dispatch_transform"):
+            run(data_fixture, data)
+    names_read = [
+        query["sql"]
+        for query in queries
+        if linked_table in query["sql"] and "Sara" in query["sql"]
+    ]
+    assert len(names_read) == 1
+
+    def linked(row, name):
+        manager = getattr(row, data["fields"][name].db_column)
+        return sorted(manager.values_list("id", flat=True))
+
+    saved_rows = table.get_model().objects.order_by("id")
+    assert [(linked(row, "Client"), linked(row, "Owner")) for row in saved_rows] == [
+        ([client.id], [second.id]),
+        ([second.id], []),
+        ([client.id, second.id], [client.id]),
+    ]
+
+
+@pytest.mark.django_db
+def test_linked_rows_without_names_need_an_id(data_fixture):
+    data = create_data(data_fixture)
+    other_table, user = data["other_table"], data["user"]
+    primary = other_table.field_set.get(primary=True)
+    FieldHandler().update_field(user, primary.specific, new_type_name="number")
+    add_node(data_fixture, data, CREATE, [{"Client": "Sara"}])
+    assert 'The linked table has no row "Sara"' in run(data_fixture, data).message
+
+    FieldHandler().update_field(
+        user,
+        other_table.field_set.get(primary=True).specific,
+        new_type_name="multiple_select",
+    )
+    assert "Use the id instead" in run(data_fixture, data).message
+    assert saved(data) == []
 
 
 @pytest.mark.django_db
