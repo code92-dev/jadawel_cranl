@@ -27,8 +27,10 @@ tables of `django-oauth-toolkit`. The old image runs on the changed database.
 
 ## Settings
 
-- `NODE_OPTIONS=--max-old-space-size=512` is in the root `Dockerfile`. If CranL has its
-  own `NODE_OPTIONS`, that one wins: set it to the same value or remove it.
+- `NODE_OPTIONS=--max-old-space-size=512` is set in CranL since 2026-12-31 and also in the
+  root `Dockerfile`. Nothing to do.
+- A restart in CranL starts the new container next to the old one for about a minute, so
+  2.3.29 briefly runs on the changed database. The rehearsal below covers that.
 - `JADAWEL_CADDY_TRUSTED_PROXIES=private_ranges`, then the check under "Rate limits per
   visitor" in [DEPLOY_CRANL.md](DEPLOY_CRANL.md). Sign-in works without it.
 
