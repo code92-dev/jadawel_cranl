@@ -136,6 +136,13 @@
           >
           <ButtonText
             type="secondary"
+            icon="iconoir-undo"
+            :data-test="`mcp-recent-changes-${connection.id}`"
+            @click="toggleChanges(connection)"
+            >{{ $t('mcpRecentChanges.action') }}</ButtonText
+          >
+          <ButtonText
+            type="secondary"
             icon="iconoir-bin"
             :data-test="`mcp-disconnect-${connection.id}`"
             @click="confirmingId = connection.id"
@@ -192,6 +199,10 @@
           @cancel="protectionId = null"
           @saved="protectionSaved"
         />
+        <McpRecentChanges
+          v-if="changesId === connection.id"
+          :endpoint-id="connection.id"
+        />
       </article>
     </template>
   </section>
@@ -199,6 +210,7 @@
 
 <script>
 import McpProtectionPolicyEditor from '@jadawel/modules/arabase/mcp/components/McpProtectionPolicyEditor'
+import McpRecentChanges from '@jadawel/modules/arabase/mcp/components/McpRecentChanges'
 import McpToolPicker from '@jadawel/modules/arabase/mcp/components/McpToolPicker'
 import ConnectionsService from '@jadawel/modules/arabase/mcp/services/connections'
 import { allowedToolNames } from '@jadawel/modules/arabase/mcp/tools'
@@ -209,7 +221,7 @@ import { copyToClipboard } from '@jadawel/modules/database/utils/clipboard'
 /** The AI apps that signed in to `/mcp`, one per app and workspace. */
 export default {
   name: 'McpConnections',
-  components: { McpProtectionPolicyEditor, McpToolPicker },
+  components: { McpProtectionPolicyEditor, McpRecentChanges, McpToolPicker },
   props: {
     applications: { type: Array, required: true },
   },
@@ -224,6 +236,7 @@ export default {
       chosenTools: [],
       savingTools: false,
       protectionId: null,
+      changesId: null,
       confirmingId: null,
       disconnectingId: null,
       apps: [
@@ -269,13 +282,20 @@ export default {
     },
     editTools(connection) {
       this.protectionId = null
+      this.changesId = null
       this.toolsId = this.toolsId === connection.id ? null : connection.id
       this.chosenTools = allowedToolNames(this.tools, connection.allowed_tools)
     },
     toggleProtection(connection) {
       this.toolsId = null
+      this.changesId = null
       this.protectionId =
         this.protectionId === connection.id ? null : connection.id
+    },
+    toggleChanges(connection) {
+      this.toolsId = null
+      this.protectionId = null
+      this.changesId = this.changesId === connection.id ? null : connection.id
     },
     async saveTools(connection) {
       this.savingTools = true

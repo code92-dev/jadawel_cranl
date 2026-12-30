@@ -283,3 +283,41 @@
 .mcp-connections__older {
   margin-block-start: 8px;
 }
+
+.mcp-recent-changes {
+  margin-block-start: 12px;
+}
+
+.mcp-recent-changes__list {
+  max-block-size: 320px;
+  padding: 0;
+  margin: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid $palette-neutral-200;
+  border-radius: 6px;
+}
+
+.mcp-recent-changes__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+
+  & + & {
+    border-block-start: 1px solid $palette-neutral-200;
+  }
+}
+
+.mcp-recent-changes__what {
+  flex: 1;
+  min-inline-size: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.mcp-recent-changes__when {
+  font-size: 12px;
+  color: $palette-neutral-1000;
+}

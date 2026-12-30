@@ -1,4 +1,5 @@
 import json
+from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Union
 
 from django.core.exceptions import ImproperlyConfigured
@@ -12,6 +13,18 @@ from jadawel.core.registry import Instance, Registry
 if TYPE_CHECKING:
     from mcp import Tool
     from mcp.types import EmbeddedResource, ImageContent, TextContent
+
+_call_notes: ContextVar[list[str] | None] = ContextVar("mcp_call_notes", default=None)
+
+
+def add_mcp_call_note(text: str) -> None:
+    """
+    Adds a text of its own to the answer of the tool call that is running, after the
+    result, so that a remark about the call never changes the shape of the result.
+    """
+
+    if (notes := _call_notes.get()) is not None:
+        notes.append(text)
 
 
 class MCPTool(Instance):
@@ -116,9 +129,17 @@ class MCPTool(Instance):
             args = self.input_schema(**call_arguments)
         else:
             args = call_arguments
-        result = await sync_to_async(mcp_tool_registry.call_sync)(self, endpoint, args)
+        # The thread that runs the call appends to this same list.
+        notes: list[str] = []
+        token = _call_notes.set(notes)
+        try:
+            result = await sync_to_async(mcp_tool_registry.call_sync)(
+                self, endpoint, args
+            )
+        finally:
+            _call_notes.reset(token)
         text = result if isinstance(result, str) else json.dumps(result)
-        return [TextContent(type="text", text=text)]
+        return [TextContent(type="text", text=item) for item in [text, *notes]]
 
     def _sync_call(self, endpoint: MCPEndpoint, args: Any) -> Any:
         """

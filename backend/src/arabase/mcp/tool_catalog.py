@@ -15,6 +15,7 @@ GROUP_DATABASE_EDIT = "database_edit"
 GROUP_DATABASE_DELETE = "database_delete"
 GROUP_PAGE_READ = "page_read"
 GROUP_PAGE_EDIT = "page_edit"
+GROUP_UNDO = "undo"
 GROUP_OTHER = MCPTool.group
 
 # The order the groups are shown in.
@@ -24,6 +25,7 @@ TOOL_GROUPS = (
     GROUP_DATABASE_DELETE,
     GROUP_PAGE_READ,
     GROUP_PAGE_EDIT,
+    GROUP_UNDO,
     GROUP_OTHER,
 )
 
@@ -79,6 +81,10 @@ MCP_TOOL_CATALOG = {
     "restore_page_view_revision": ToolDescription(
         GROUP_PAGE_EDIT, "Restore page versions", destructive=True
     ),
+    # A group of its own, because they belong to every kind of change. A connection
+    # that may only read never gets them by default, and has nothing to undo.
+    "undo": ToolDescription(GROUP_UNDO, "Undo own changes", destructive=True),
+    "redo": ToolDescription(GROUP_UNDO, "Redo own changes", destructive=True),
 }
 
 

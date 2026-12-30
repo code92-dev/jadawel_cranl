@@ -83,6 +83,11 @@ unreadable line.
 The four that list, read, create or update a page return its full-screen address as
 `url`, absolute, on `PUBLIC_WEB_FRONTEND_URL`.
 
+The tools `undo` and `redo` also take back a page that was created or changed, unless
+it needs an approval; see "Undoing what an app did" in `docs/MCP_SIGN_IN.md`.
+They put back the page itself, not what an interactive page asks for: that request
+stays as it was last sent. An approval survives them as it survives any other edit.
+
 Every tool goes through `ViewHandler`, so an MCP client has exactly the authority
 of the user behind the endpoint — no more — and is confined to that endpoint's
 workspace.

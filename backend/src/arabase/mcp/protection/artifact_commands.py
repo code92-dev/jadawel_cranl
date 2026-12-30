@@ -138,6 +138,12 @@ def _live_approvals(view: HtmlPageView) -> list[ArtifactApproval]:
     )
 
 
+def has_live_page_approval(view: HtmlPageView) -> bool:
+    """Whether somebody approved this page to show protected data."""
+
+    return bool(_live_approvals(view))
+
+
 def _revoke_approvals(
     approvals: Iterable[ArtifactApproval],
     *,

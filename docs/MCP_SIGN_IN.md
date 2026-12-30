@@ -88,6 +88,44 @@ like any other endpoint.
   `docs/DEPLOY_CRANL.md`. A valid code or refresh token has its own limit, so others can
   never use it up.
 
+## Undoing what an app did
+
+An app can take back its own changes with the tools `undo` and `redo`. They work the
+same for a connection by sign-in and for an older address with a key, because the
+history belongs to the endpoint row.
+
+- An app reaches only what its own connection changed: not the person's work in the
+  browser, not another connection's, not another workspace's.
+- Everything one tool call changed is undone together, or nothing is.
+- `undo` with `skip` leaves the latest changes in place for good and undoes the one
+  before them.
+- Changes can be undone for about two hours (`MINUTES_UNTIL_ACTION_CLEANED_UP`).
+- `undo` and `redo` have their own group in the tool list. An app that may only read
+  doesn't get them, and a change is only replayed when the connection may still use a
+  tool that makes it.
+
+Undo is refused, and nothing changes, when:
+
+- somebody changed the same data afterwards. For created rows any cell counts; for
+  changed rows only the cells the app wrote. The browser's own undo overwrites such
+  work, an app's undo doesn't;
+- the person lost the permission, or the item no longer exists;
+- the change touches a field that is protected on this connection now, even if it was
+  protected only later.
+
+The answer names what was changed by id and never contains a cell value.
+
+These changes can't be undone, and the tool's answer says so right away:
+
+- creating or changing rows in a table that has protected fields, because the undo
+  history would keep the values. The row history has no entry for them either, so an
+  earlier value is gone; rows the app added can be deleted by hand;
+- a page draft that waits for approval, and a change over an approved page.
+
+The person sees the latest changes of each connection under **Settings → MCP server →
+Recent changes** and can undo or redo them there, also when the app may not any more
+and also a change that isn't the latest. The same refusals apply.
+
 ## Running it
 
 Nothing has to be set. Optional settings: `docs/CONFIGURATION.md`, "MCP sign-in".
@@ -123,6 +161,8 @@ curl https://<your Jadawel>/.well-known/oauth-protected-resource/mcp
 | `/mcp` | `backend/src/jadawel/core/mcp/__init__.py` |
 | Consent and connections API | `backend/src/arabase/api/mcp_oauth/`, `backend/src/arabase/mcp/connections/` |
 | Names and groups of the tools | `backend/src/arabase/mcp/tool_catalog.py`, and `mcpToolPicker` in the translations. Add every new tool to both. |
+| Undo and redo | `backend/src/arabase/mcp/undo/`. A new kind of change needs a guard in `_GUARDS` and its tools in `_TOOLS` (`guards.py`); without them it can't be undone. |
+| Recent changes in the settings | `backend/src/arabase/api/mcp_protection/changes.py`, `McpRecentChanges.vue` |
 | Consent page, settings | `web-frontend/modules/arabase/pages/mcpAuthorize.vue`, `mcp/components/McpConnections.vue` |
 | End-to-end test with the official client | `backend/tests/arabase/mcp/sign_in/test_end_to_end.py` |
 

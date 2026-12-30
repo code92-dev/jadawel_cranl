@@ -1,7 +1,8 @@
 """Workspace-scoped operations behind the page-view MCP tools.
 
-Every write goes through ``ViewHandler`` rather than the ORM so the normal
-create/update permission checks run and the usual signals fire — an MCP client
+Every write goes through an action type or the artifact boundary rather than the ORM,
+so the normal create/update permission checks run, the usual signals fire and the
+change can be undone — an MCP client
 gets exactly the authority the user behind the endpoint already has, no more.
 """
 
@@ -19,9 +20,19 @@ from arabase.mcp.protection.artifact_boundary import (
     request_scope,
     view_query_uses_protected_fields,
 )
-from arabase.mcp.protection.artifact_commands import submit_mcp_page_change
+from arabase.mcp.protection.artifact_commands import (
+    has_live_page_approval,
+    submit_mcp_page_change,
+)
 from arabase.mcp.protection.egress import mask_table_rows
 from arabase.mcp.protection.policy_state import get_mcp_protection_policy_state
+from arabase.mcp.undo.actions import UpdateMcpPageViewActionType
+from arabase.mcp.undo.exceptions import UndoRefusal
+from arabase.mcp.undo.session import (
+    mark_mcp_call_changed,
+    mark_mcp_call_not_undoable,
+    mark_mcp_call_unchanged,
+)
 from arabase.views.app.exceptions import InvalidPageAppManifest
 from arabase.views.app.handler import PageAppHandler, app_status, page_url
 from arabase.views.exceptions import HtmlPageViewDoesNotExist
@@ -34,6 +45,10 @@ from jadawel.contrib.database.api.views.utils import (
     get_visible_field_ids,
 )
 from jadawel.contrib.database.mcp.services import get_table
+from jadawel.contrib.database.views.actions import (
+    CreateViewActionType,
+    UpdateViewActionType,
+)
 from jadawel.contrib.database.views.exceptions import ViewDoesNotExist
 from jadawel.contrib.database.views.handler import ViewHandler
 from jadawel.core.exceptions import PermissionException
@@ -111,8 +126,15 @@ def _submit_page_change(
     Route an MCP page write through the artifact boundary and merge the view
     summary over its result. The summary is read after the submit, so it shows
     the view as the submit left it.
+
+    A page that was published can be undone. A draft leaves the page alone and waits
+    for the user, and publishing over an approved page revoked that approval, which
+    only the user can give again.
     """
 
+    had_approval = has_live_page_approval(view)
+    previous_html = view.html
+    previous_values = {key: getattr(view, key) for key in (pending_view_values or {})}
     submit = submit_mcp_page_change(
         user=user,
         endpoint=endpoint,
@@ -123,6 +145,12 @@ def _submit_page_change(
         pending_view_values=pending_view_values,
         restoring=restoring,
     )
+    if had_approval or submit["status"] != "published":
+        mark_mcp_call_not_undoable(UndoRefusal.NEEDS_APPROVAL)
+    else:
+        UpdateMcpPageViewActionType.do(
+            user, endpoint, view, previous_html, previous_values
+        )
     return {**submit, **_view_summary(view)}
 
 
@@ -139,6 +167,9 @@ def _with_app(
     if app is not None:
         try:
             PageAppHandler().request(user, view, app, via="mcp")
+            # Undo doesn't cover the request itself, so a call that changed nothing
+            # else must not look like one that did nothing.
+            mark_mcp_call_changed()
         except InvalidPageAppManifest as exc:
             result["app_error"] = str(exc)
     status = app_status(user, view)
@@ -268,7 +299,7 @@ def create_page_view(
     app: Optional[dict] = None,
 ) -> dict:
     table = get_table(user, workspace, table_id)
-    view = ViewHandler().create_view(
+    view = CreateViewActionType.do(
         user,
         table,
         HtmlPageViewType.type,
@@ -337,6 +368,7 @@ def _update_page_values(
         values["row_limit"] = row_limit
 
     if not values:
+        mark_mcp_call_unchanged()
         return _view_summary(view)
 
     if html is not None:
@@ -353,8 +385,7 @@ def _update_page_values(
         )
 
     PageAppHandler().carry_approval(user, view, values)
-    updated = ViewHandler().update_view(user, view, **values)
-    return _view_summary(updated.updated_view_instance)
+    return _view_summary(UpdateViewActionType.do(user, view, **values))
 
 
 def list_page_revisions(

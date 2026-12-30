@@ -63,6 +63,20 @@
               })
             }}
           </button>
+          <ButtonText
+            type="secondary"
+            icon="iconoir-undo"
+            :data-test-id="`recent-changes-${endpoint.id}`"
+            @click="
+              changesEndpointId =
+                changesEndpointId === endpoint.id ? null : endpoint.id
+            "
+            >{{ $t('mcpRecentChanges.action') }}</ButtonText
+          >
+          <McpRecentChanges
+            v-if="changesEndpointId === endpoint.id"
+            :endpoint-id="endpoint.id"
+          />
           <McpProtectionPolicyEditor
             v-if="editingEndpointId === endpoint.id"
             :endpoint="endpoint"
@@ -96,6 +110,7 @@ import McpEndpointService from '@jadawel/modules/core/services/mcpEndpoint'
 import McpConnections from '@jadawel/modules/arabase/mcp/components/McpConnections'
 import McpProtectionFlow from '@jadawel/modules/arabase/mcp/components/McpProtectionFlow'
 import McpProtectionPolicyEditor from '@jadawel/modules/arabase/mcp/components/McpProtectionPolicyEditor'
+import McpRecentChanges from '@jadawel/modules/arabase/mcp/components/McpRecentChanges'
 import ProtectionPolicyService from '@jadawel/modules/arabase/mcp/services/protectionPolicy'
 
 export default {
@@ -105,6 +120,7 @@ export default {
     McpEndpoint,
     McpProtectionFlow,
     McpProtectionPolicyEditor,
+    McpRecentChanges,
   },
   mixins: [error],
   data() {
@@ -113,6 +129,7 @@ export default {
       endpoints: [],
       listLoading: true,
       editingEndpointId: null,
+      changesEndpointId: null,
     }
   },
   computed: {

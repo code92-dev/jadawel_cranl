@@ -7,6 +7,7 @@ import pytest
 from arabase.mcp.protection.interceptor import (
     MCPToolContract,
     get_mcp_tool_protection_contract,
+    handle_mcp_tool_call,
     intercept_mcp_tool_call,
     validate_mcp_tool_protection_contracts,
 )
@@ -27,7 +28,7 @@ def test_every_registered_mcp_tool_uses_the_base_call_and_has_a_contract():
 
 
 def test_arabase_registers_the_protection_interceptor():
-    assert mcp_tool_registry.call_interceptor is intercept_mcp_tool_call
+    assert mcp_tool_registry.call_interceptor is handle_mcp_tool_call
 
 
 def test_registered_mcp_actions_never_carry_endpoint_keys():
