@@ -20,6 +20,7 @@ from jadawel.contrib.automation.automation_dispatch_context import (
 from jadawel.contrib.automation.nodes.registries import automation_node_type_registry
 from jadawel.contrib.automation.nodes.service import AutomationNodeService
 from jadawel.contrib.automation.workflows.constants import WorkflowState
+from jadawel.contrib.automation.workflows.handler import AutomationWorkflowHandler
 from jadawel.contrib.automation.workflows.service import AutomationWorkflowService
 from jadawel.contrib.integrations.core.constants import (
     PERIODIC_INTERVAL_DAY,
@@ -30,6 +31,7 @@ from jadawel.core.formula.types import JADAWEL_FORMULA_MODE_RAW, JadawelFormulaO
 from jadawel.core.handler import CoreHandler
 from jadawel.core.services.registries import service_type_registry
 from jadawel.core.services.types import DispatchResult
+from jadawel.core.trash.handler import TrashHandler
 from tests.jadawel.contrib.automation.api.utils import get_api_kwargs
 
 API_URL_BASE = "api:automation:nodes"
@@ -299,6 +301,49 @@ def test_on_event_excludes_disabled_workflows(mock_async_start_workflow, data_fi
     trigger.get_type().on_event(service_queryset, event_payload, user=user)
 
     mock_async_start_workflow.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_on_event_skips_published_workflows_of_a_trashed_workspace(data_fixture):
+    """
+    A published automation has no workspace of its own, so it isn't trashed with the
+    workspace it was published from. It must stop anyway, without preventing the
+    workflows of other workspaces from running, and resume once restored.
+    """
+
+    user = data_fixture.create_user()
+
+    def publish_workflow():
+        workspace = data_fixture.create_workspace(user=user)
+        automation = data_fixture.create_automation_application(
+            user=user, workspace=workspace
+        )
+        workflow = data_fixture.create_automation_workflow(
+            user, automation=automation, trigger_type="periodic"
+        )
+        return workspace, AutomationWorkflowHandler().publish(workflow)
+
+    workspace, stopped = publish_workflow()
+    _, running = publish_workflow()
+    trigger_type = running.get_trigger().get_type()
+
+    def get_started_workflow_ids():
+        services = CorePeriodicService.objects.filter(
+            automation_workflow_node__workflow__in=[stopped, running]
+        )
+        with patch.object(
+            AutomationWorkflowHandler, "async_start_workflow", return_value=None
+        ) as mock_start:
+            trigger_type.on_event(services, {})
+        return {call.args[0].id for call in mock_start.call_args_list}
+
+    assert get_started_workflow_ids() == {stopped.id, running.id}
+
+    CoreHandler().delete_workspace(user, workspace)
+    assert get_started_workflow_ids() == {running.id}
+
+    TrashHandler.restore_item(user, "workspace", workspace.id)
+    assert get_started_workflow_ids() == {stopped.id, running.id}
 
 
 @pytest.mark.django_db

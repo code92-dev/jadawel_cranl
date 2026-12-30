@@ -28,7 +28,10 @@ from jadawel.contrib.builder.data_sources.signals import (
 from jadawel.contrib.builder.data_sources.types import DataSourceForUpdate
 from jadawel.contrib.builder.pages.exceptions import PageNotInBuilder
 from jadawel.contrib.builder.pages.models import Page
-from jadawel.core.exceptions import CannotCalculateIntermediateOrder
+from jadawel.core.exceptions import (
+    CannotCalculateIntermediateOrder,
+    PermissionDenied,
+)
 from jadawel.core.handler import CoreHandler
 from jadawel.core.services.exceptions import InvalidServiceTypeDispatchSource
 from jadawel.core.services.registries import DispatchTypes, ServiceType
@@ -156,6 +159,7 @@ class DataSourceService:
             # Verify the `service_type` is dispatch-able as DATA.
             if not service_type.can_be_dispatched_as(DispatchTypes.DATA):
                 raise InvalidServiceTypeDispatchSource()
+            service_type.check_integration_in_application(page.builder, kwargs)
             prepared_values = service_type.prepare_values(kwargs, user)
         else:
             prepared_values = kwargs
@@ -245,6 +249,9 @@ class DataSourceService:
 
         if service_type_for_preparation:
             service = data_source.service.specific if data_source.service_id else None
+            service_type_for_preparation.check_integration_in_application(
+                data_source.page.builder, kwargs
+            )
             prepared_values = service_type_for_preparation.prepare_values(
                 kwargs, user, instance=service
             )
@@ -307,10 +314,16 @@ class DataSourceService:
             for d in data_sources
         ]
 
-        CoreHandler().check_multiple_permissions(
+        permissions = CoreHandler().check_multiple_permissions(
             checks,
             workspace=data_sources[0].page.builder.workspace,
+            return_permissions_exceptions=True,
         )
+        for check in checks:
+            if permissions[check] is not True:
+                if isinstance(permissions[check], Exception):
+                    raise permissions[check]
+                raise PermissionDenied(user)
 
         results = self.handler.dispatch_data_sources(data_sources, dispatch_context)
 

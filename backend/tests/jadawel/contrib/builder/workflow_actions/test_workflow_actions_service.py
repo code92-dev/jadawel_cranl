@@ -315,7 +315,7 @@ def test_order_workflow_actions_user_not_in_workspace(data_fixture):
 @pytest.mark.django_db
 def test_dispatch_action_with_incompatible_action(data_fixture):
     user = data_fixture.create_user()
-    page = data_fixture.create_builder_page()
+    page = data_fixture.create_builder_page(user=user)
     element = data_fixture.create_builder_button_element(page=page)
     workflow_action = data_fixture.create_notification_workflow_action(
         page=page, element=element, event=EventTypes.CLICK

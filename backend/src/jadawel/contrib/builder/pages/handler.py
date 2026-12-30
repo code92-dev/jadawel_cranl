@@ -44,7 +44,7 @@ from jadawel.contrib.builder.workflow_actions.handler import (
     BuilderWorkflowActionHandler,
 )
 from jadawel.core.cache import global_cache
-from jadawel.core.exceptions import IdDoesNotExist
+from jadawel.core.exceptions import IdDoesNotExist, PermissionException
 from jadawel.core.psycopg import is_unique_violation_error
 from jadawel.core.storage import ExportZipFile
 from jadawel.core.user_sources.user_source_user import UserSourceUser
@@ -72,6 +72,23 @@ class PageHandler:
             return base_queryset.select_related("builder__workspace").get(id=page_id)
         except Page.DoesNotExist:
             raise PageDoesNotExist()
+
+    def get_editor_page(self, page_id: int) -> Page:
+        """
+        Gets a page for an endpoint of the editor, refusing a page of a published
+        application. Anybody may read a published page, so it must only be read
+        through the public endpoints, which leave out what a visitor must not see.
+
+        :param page_id: The ID of the page.
+        :raises PageDoesNotExist: If the page doesn't exist.
+        :raises PermissionException: If the page belongs to a published application.
+        :return: The model instance of the Page.
+        """
+
+        page = self.get_page(page_id)
+        if page.builder.workspace_id is None:
+            raise PermissionException()
+        return page
 
     def get_shared_page(self, builder: Builder) -> Page:
         """

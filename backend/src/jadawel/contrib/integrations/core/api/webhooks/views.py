@@ -15,6 +15,7 @@ from jadawel.contrib.integrations.core.api.webhooks.errors import (
 )
 from jadawel.contrib.integrations.core.constants import (
     DISALLOWED_WORKFLOW_RESPONSE_HEADERS,
+    HTTP_TRIGGER_DROPPED_REQUEST_HEADERS,
     RESPONSE_BODY_TYPE,
 )
 from jadawel.contrib.integrations.core.exceptions import (
@@ -56,7 +57,11 @@ class CoreHTTPTriggerView(APIView):
     http_method_names = ["get", "post", "put", "patch", "delete"]
 
     def handle_request_data(self, request):
-        headers = {key: value for key, value in request.headers.items()}
+        headers = {
+            key: value
+            for key, value in request.headers.items()
+            if key.lower() not in HTTP_TRIGGER_DROPPED_REQUEST_HEADERS
+        }
         query_params = dict(request.GET.items())
         raw_body = request.body.decode("utf-8") if request.body else ""
         body = request.data if hasattr(request, "data") else {}

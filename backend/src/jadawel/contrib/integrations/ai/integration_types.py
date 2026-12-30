@@ -4,12 +4,44 @@ from django.contrib.auth.models import AbstractUser
 
 from rest_framework import serializers
 
+from jadawel.api.exceptions import RequestBodyValidationException
 from jadawel.api.utils import validate_data
 from jadawel.api.workspaces.serializers import get_generative_ai_settings_serializer
 from jadawel.contrib.integrations.ai.models import AIIntegration
+from jadawel.contrib.integrations.utils import is_url_address_allowed
+from jadawel.core.integrations.exceptions import IntegrationCredentialRequired
 from jadawel.core.integrations.registries import IntegrationType
 from jadawel.core.integrations.types import IntegrationDict
 from jadawel.core.models import Application
+from jadawel.core.services.exceptions import (
+    ServiceImproperlyConfiguredDispatchException,
+)
+
+AI_SETTINGS_SECRET = "api_key"
+# The settings that hold the address of the server of a provider.
+AI_SETTINGS_ADDRESSES = ["base_url", "host"]
+# The settings that have no influence on where the key is sent.
+AI_SETTINGS_NON_TARGETS = {AI_SETTINGS_SECRET, "models"}
+
+
+class AISettingsResponseField(serializers.JSONField):
+    """
+    Returns the settings of the providers with each write-only `api_key` replaced by a
+    `has_api_key` boolean.
+    """
+
+    def to_representation(self, value):
+        return {
+            provider: (
+                {
+                    **{k: v for k, v in settings.items() if k != AI_SETTINGS_SECRET},
+                    f"has_{AI_SETTINGS_SECRET}": bool(settings.get(AI_SETTINGS_SECRET)),
+                }
+                if isinstance(settings, dict)
+                else settings
+            )
+            for provider, settings in (value or {}).items()
+        }
 
 
 class AIIntegrationType(IntegrationType):
@@ -31,19 +63,27 @@ class AIIntegrationType(IntegrationType):
     sensitive_fields = ["ai_settings"]
 
     serializer_field_overrides = {
-        "ai_settings": serializers.JSONField(
+        "ai_settings": AISettingsResponseField(
             required=False,
             default=dict,
             help_text="Per-provider AI settings overrides. If a provider key is not "
             "present, workspace settings are inherited. If present, these values "
-            "override workspace settings. Structure: "
-            '{"openai": {"api_key": "...", "models": [...], "organization": ""}, ...}',
+            "override workspace settings. The `api_key` is write-only and is returned "
+            "as `has_api_key`. Structure: "
+            '{"openai": {"has_api_key": true, "models": [...], "organization": ""}, '
+            "...}",
         ),
     }
 
     request_serializer_field_names = ["ai_settings"]
     request_serializer_field_overrides = {
-        "ai_settings": serializers.JSONField(required=False, default=dict),
+        "ai_settings": serializers.JSONField(
+            required=False,
+            help_text="Per-provider AI settings overrides. On update, omit the "
+            "`api_key` of a provider or leave it empty to keep the stored one. It must "
+            "be supplied again when another setting of that provider than `models` "
+            "changes.",
+        ),
     }
 
     def prepare_values(
@@ -67,7 +107,92 @@ class AIIntegrationType(IntegrationType):
             )
             values["ai_settings"] = validated_settings
 
+            for provider_type, provider_settings in validated_settings.items():
+                for name in AI_SETTINGS_ADDRESSES:
+                    address = provider_settings.get(name)
+                    if address and not is_url_address_allowed(address):
+                        raise RequestBodyValidationException(
+                            {
+                                "ai_settings": [
+                                    {
+                                        "error": f"The {name} of {provider_type} can't "
+                                        "point to a private address.",
+                                        "code": "private_address",
+                                    }
+                                ]
+                            }
+                        )
+
         return super().prepare_values(values, user)
+
+    def prepare_values_for_update(
+        self, values: Dict[str, Any], user: AbstractUser, instance: AIIntegration
+    ) -> Dict[str, Any]:
+        """
+        Copies the stored `api_key` into each provider whose new settings don't have
+        one, because the API never returns it. Omitting the provider removes its key.
+
+        :raises IntegrationCredentialRequired: If a setting that may decide where the
+            key is sent changes without the key being supplied again.
+        """
+
+        if "ai_settings" not in values:
+            # Not the `prepare_values` of this class, as it resets the settings.
+            return super().prepare_values(values, user)
+
+        values = self.prepare_values(values, user)
+        for provider_type, provider_settings in (values["ai_settings"] or {}).items():
+            stored_settings = instance.ai_settings.get(provider_type)
+            if (
+                provider_settings.get(AI_SETTINGS_SECRET)
+                or not isinstance(stored_settings, dict)
+                or not stored_settings.get(AI_SETTINGS_SECRET)
+            ):
+                continue
+
+            # An omitted setting changes too, for example to the default server.
+            for name in sorted(
+                {*provider_settings, *stored_settings} - AI_SETTINGS_NON_TARGETS
+            ):
+                if (provider_settings.get(name) or "") != (
+                    stored_settings.get(name) or ""
+                ):
+                    raise IntegrationCredentialRequired(
+                        f"{provider_type}.{AI_SETTINGS_SECRET}", name
+                    )
+
+            provider_settings[AI_SETTINGS_SECRET] = stored_settings[AI_SETTINGS_SECRET]
+
+        return values
+
+    def get_dispatch_settings(
+        self, integration: AIIntegration, provider_type: str
+    ) -> Dict[str, Any]:
+        """
+        Get the settings to call a provider with. Same as `get_provider_settings`, but
+        safe to use for a request to a server that a workspace member chose.
+
+        :raises ServiceImproperlyConfiguredDispatchException: If the server is on the
+            internal network.
+        """
+
+        provider_settings = self.get_provider_settings(integration, provider_type)
+
+        for name in AI_SETTINGS_ADDRESSES:
+            address = provider_settings.get(name)
+            if address and not is_url_address_allowed(address):
+                raise ServiceImproperlyConfiguredDispatchException(
+                    f"The {name} of the AI provider can't point to a private address."
+                )
+
+        if provider_settings.get("base_url") and not provider_settings.get(
+            AI_SETTINGS_SECRET
+        ):
+            # Without a key, the model type falls back to the one of the workspace or
+            # of the instance, which must not be sent to this server.
+            return {**provider_settings, AI_SETTINGS_SECRET: "no-key"}  # nosec B105
+
+        return provider_settings
 
     def get_provider_settings(
         self, integration: AIIntegration, provider_type: str

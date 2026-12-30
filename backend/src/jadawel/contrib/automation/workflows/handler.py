@@ -436,7 +436,11 @@ class AutomationWorkflowHandler(metaclass=jadawel_trace_methods(tracer)):
 
         serialized_nodes = [
             AutomationNodeHandler().export_node(
-                n, files_zip=files_zip, storage=storage, cache=cache
+                n,
+                files_zip=files_zip,
+                storage=storage,
+                cache=cache,
+                import_export_config=import_export_config,
             )
             for n in AutomationNodeHandler().get_nodes(workflow=workflow)
         ]

@@ -18,6 +18,7 @@ from jadawel.core.formula.parser.exceptions import JadawelFormulaException
 from jadawel.core.formula.registries import formula_runtime_function_registry
 from jadawel.core.integrations.exceptions import IntegrationDoesNotExist
 from jadawel.core.integrations.handler import IntegrationHandler
+from jadawel.core.models import Application
 from jadawel.core.registry import (
     APIUrlsInstanceMixin,
     APIUrlsRegistryMixin,
@@ -132,6 +133,38 @@ class ServiceType(
         """
 
         return None
+
+    def check_integration_in_application(
+        self, application: Application, values: Dict[str, Any]
+    ):
+        """
+        Validates that the integration given to a service belongs to the application
+        the service is used in. A service runs with the credentials of its
+        integration, so without this check it could use those of another workspace.
+        Must be called before `prepare_values`.
+
+        :param application: The application the service is used in.
+        :param values: The provided values of the service.
+        :raises DRFValidationError: If the integration can't be used.
+        """
+
+        integration_id = values.get("integration_id")
+        if integration_id is None:
+            return
+
+        try:
+            integration = IntegrationHandler().get_integration(integration_id)
+        except IntegrationDoesNotExist:
+            raise DRFValidationError(
+                f"The integration with ID {integration_id} does not exist."
+            )
+
+        if integration.application_id != application.id:
+            raise DRFValidationError(
+                detail=f"The integration with ID {integration_id} is not "
+                f"related to the given application {application.id}.",
+                code="invalid_integration",
+            )
 
     def prepare_values(
         self,

@@ -297,3 +297,27 @@ def test_enhance_queryset(data_fixture, django_assert_num_queries):
             for automation in queryset
             for workflow in automation.workflows.all()
         ]
+
+
+@pytest.mark.django_db
+def test_export_without_sensitive_data_has_no_webhook_uid(data_fixture):
+    user = data_fixture.create_user()
+    workflow = data_fixture.create_automation_workflow(user, create_trigger=False)
+    trigger = data_fixture.create_http_trigger_node(workflow=workflow, user=user)
+    uid = str(trigger.service.specific.uid)
+    application_type = AutomationApplicationType()
+
+    def export(**kwargs):
+        config = ImportExportConfig(include_permission_data=False, **kwargs)
+        return config, application_type.export_serialized(workflow.automation, config)
+
+    config, exported = export()
+    assert uid not in json.dumps(exported)
+    imported = application_type.import_serialized(
+        workflow.automation.workspace, exported, config, {}
+    )
+    [node] = imported.workflows.get().automation_workflow_nodes.all()
+    assert str(node.service.specific.uid) not in (uid, "None")
+
+    _, exported = export(is_publishing=True, exclude_sensitive_data=False)
+    assert uid in json.dumps(exported)

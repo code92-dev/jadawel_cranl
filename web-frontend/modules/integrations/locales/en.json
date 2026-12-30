@@ -99,7 +99,8 @@
     "workspaceSettingsDescription": "This integration inherits AI provider settings from your workspace by default. You can override specific providers below.",
     "overrideWorkspaceSettings": "Override workspace settings for this provider",
     "inherited": "Inherited",
-    "overridden": "Overridden"
+    "overridden": "Overridden",
+    "apiKeyKeepPlaceholder": "Saved. Type to replace it"
   },
   "aiAgentServiceForm": {
     "integrationLabel": "Integration",
@@ -206,6 +207,7 @@
   "slackBotForm": {
     "tokenLabel": "Bot User Token",
     "tokenPlaceholder": "xoxb-1234-...",
+    "tokenKeepPlaceholder": "Saved. Type to replace it",
     "tokenMustStartWith": "Token must start with \"xoxb-\"",
     "supportHeading": "Need help?",
     "supportDescription": "If you need any assistance with pairing with your Slack app, please refer to the steps below.",
@@ -250,7 +252,9 @@
     "username": "Username",
     "usernamePlaceholder": "your-email{'@'}example.com",
     "password": "Password",
-    "passwordPlaceholder": "your-password"
+    "passwordPlaceholder": "your-password",
+    "passwordKeepPlaceholder": "Saved. Type to replace it",
+    "passwordRequiredAgain": "Enter the password again, because the server settings changed."
   },
   "smtpEmailForm": {
     "smtpConfigurationMode": "SMTP configuration",

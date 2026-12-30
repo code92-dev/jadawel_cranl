@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, Any, List
+from typing import TYPE_CHECKING, Any, Dict, List
 
 from django.contrib.auth.models import AbstractUser
 
@@ -6,6 +6,10 @@ from jadawel.contrib.builder.data_sources.builder_dispatch_context import (
     BuilderDispatchContext,
 )
 from jadawel.contrib.builder.elements.models import Element
+from jadawel.contrib.builder.elements.permission_manager import (
+    ElementVisibilityPermissionManager,
+    get_visibility_actor,
+)
 from jadawel.contrib.builder.pages.models import Page
 from jadawel.contrib.builder.workflow_actions.exceptions import (
     BuilderWorkflowActionCannotBeDispatched,
@@ -38,8 +42,11 @@ from jadawel.contrib.builder.workflow_actions.signals import (
 )
 from jadawel.contrib.builder.workflow_actions.workflow_action_types import (
     BuilderWorkflowActionType,
+    BuilderWorkflowServiceActionType,
 )
+from jadawel.core.exceptions import PermissionDenied
 from jadawel.core.handler import CoreHandler
+from jadawel.core.services.registries import service_type_registry
 from jadawel.core.services.types import DispatchResult
 
 if TYPE_CHECKING:
@@ -126,6 +133,26 @@ class BuilderWorkflowActionService:
 
         return self.handler.get_builder_workflow_actions(builder, user_workflow_actions)
 
+    def _check_integration(
+        self,
+        workflow_action_type: BuilderWorkflowActionType,
+        builder: "Builder",
+        values: Dict[str, Any],
+    ):
+        """
+        Validates that the integration given to the service of a workflow action, if
+        any, belongs to the builder.
+
+        :param workflow_action_type: The type of the workflow action.
+        :param builder: The builder that holds the workflow action.
+        :param values: The provided values of the workflow action.
+        """
+
+        if isinstance(workflow_action_type, BuilderWorkflowServiceActionType):
+            service_type_registry.get(
+                workflow_action_type.service_type
+            ).check_integration_in_application(builder, values.get("service") or {})
+
     def create_workflow_action(
         self,
         user: AbstractUser,
@@ -150,6 +177,7 @@ class BuilderWorkflowActionService:
             context=page,
         )
 
+        self._check_integration(workflow_action_type, page.builder, kwargs)
         prepared_values = workflow_action_type.prepare_values(kwargs, user)
 
         new_workflow_action = self.handler.create_workflow_action(
@@ -194,6 +222,10 @@ class BuilderWorkflowActionService:
             )
         else:
             workflow_action_type = workflow_action.get_type()
+
+        self._check_integration(
+            workflow_action_type, workflow_action.page.builder, kwargs
+        )
 
         if has_type_changed:
             # When a workflow action's type changes, due our polymorphism, we need
@@ -309,10 +341,7 @@ class BuilderWorkflowActionService:
             provided that does not implement `BuilderWorkflowServiceAction`.
         """
 
-        if not issubclass(workflow_action.__class__, BuilderWorkflowServiceAction):
-            raise BuilderWorkflowActionCannotBeDispatched(
-                f"WorkflowAction {workflow_action.id} is not meant to be dispatched."
-            )
+        user = get_visibility_actor(user, workflow_action.page.builder)
 
         CoreHandler().check_permissions(
             user,
@@ -320,6 +349,21 @@ class BuilderWorkflowActionService:
             workspace=workflow_action.page.builder.workspace,
             context=workflow_action,
         )
+
+        # In `settings.PERMISSION_MANAGERS`, `allow_public_builder` comes before
+        # `element_visibility` and allows every action of a published application, so
+        # the visibility has to be checked here.
+        if not ElementVisibilityPermissionManager().actor_can_dispatch_workflow_action(
+            user, workflow_action
+        ):
+            raise PermissionDenied(user)
+
+        # Runs after the permission checks so that a caller without access learns
+        # nothing about the action type.
+        if not issubclass(workflow_action.__class__, BuilderWorkflowServiceAction):
+            raise BuilderWorkflowActionCannotBeDispatched(
+                f"WorkflowAction {workflow_action.id} is not meant to be dispatched."
+            )
 
         result = self.handler.dispatch_workflow_action(
             workflow_action, dispatch_context

@@ -49,11 +49,21 @@
       />
     </FormGroup>
 
-    <FormGroup :label="$t('smtpForm.password')" small-label>
+    <FormGroup
+      :label="$t('smtpForm.password')"
+      small-label
+      :required="needsPasswordAgain"
+      :error-message="getFirstErrorMessage('password')"
+    >
       <FormInput
-        v-model="values.password"
+        v-model="v$.values.password.$model"
         type="password"
-        :placeholder="$t('smtpForm.passwordPlaceholder')"
+        autocomplete="new-password"
+        :placeholder="
+          hasPassword
+            ? $t('smtpForm.passwordKeepPlaceholder')
+            : $t('smtpForm.passwordPlaceholder')
+        "
       />
     </FormGroup>
   </div>
@@ -61,7 +71,13 @@
 
 <script>
 import form from '@jadawel/modules/core/mixins/form'
-import { required, integer, minValue, maxValue } from '@vuelidate/validators'
+import {
+  helpers,
+  required,
+  integer,
+  minValue,
+  maxValue,
+} from '@vuelidate/validators'
 import { useVuelidate } from '@vuelidate/core'
 
 export default {
@@ -88,6 +104,43 @@ export default {
       allowedValues: ['host', 'port', 'use_tls', 'username', 'password'],
     }
   },
+  computed: {
+    // The API never returns the password itself, only whether one is saved.
+    hasPassword() {
+      return this.defaultValues.has_password === true
+    },
+    /**
+     * Mirrors the backend: the saved password isn't sent to another server. Without
+     * a username it isn't used, and it's cleared instead.
+     */
+    needsPasswordAgain() {
+      return (
+        this.hasPassword &&
+        !!this.values.username &&
+        ['host', 'port', 'use_tls'].some(
+          (name) => this.values[name] !== this.defaultValues[name]
+        )
+      )
+    },
+  },
+  methods: {
+    getFormValues(deep = false) {
+      const { password, ...values } = form.methods.getFormValues.call(
+        this,
+        deep
+      )
+      // `has_password` is read-only in the API, but the store keeps the submitted
+      // values, and it's needed when the form is opened again.
+      if (password) {
+        return { ...values, password, has_password: true }
+      }
+      if (this.hasPassword && !values.username) {
+        return { ...values, password: null, has_password: false }
+      }
+      // Omitted, the saved password is kept.
+      return values
+    },
+  },
   validations() {
     return {
       values: {
@@ -100,7 +153,12 @@ export default {
         },
         use_tls: {},
         username: {},
-        password: {},
+        password: {
+          requiredAgain: helpers.withMessage(
+            this.$t('smtpForm.passwordRequiredAgain'),
+            (value) => !this.needsPasswordAgain || !!value
+          ),
+        },
       },
     }
   },
