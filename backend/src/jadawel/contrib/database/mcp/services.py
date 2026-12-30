@@ -161,6 +161,10 @@ def get_table_schema(
               Each field dict includes ``id``, ``name``, ``type``, ``primary``
               and type-specific extras (select_options, link_row_table_id, etc.).
     """
+    from jadawel.contrib.database.api.views.utils import (
+        get_additional_hidden_field_ids_per_table,
+    )
+
     tables = {
         t.id: t
         for t in filter_tables(user, workspace)
@@ -186,9 +190,7 @@ def get_table_schema(
         )
     )
 
-    hidden_field_ids = {
-        tid: _get_hidden_field_ids(user, tables[tid]) for tid in valid_table_ids
-    }
+    hidden_field_ids = get_additional_hidden_field_ids_per_table(user, tables.values())
     fields_by_table: dict[int, list] = {}
     for field in all_fields:
         if field.id not in hidden_field_ids[field.table_id]:

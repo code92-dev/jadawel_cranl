@@ -62,14 +62,40 @@ def get_additional_hidden_field_ids(user: AbstractUser, table) -> Set[int]:
     docs/TABLE_LEVEL_ACCESS_PLAN.md and PATCHES.md.
     """
 
+    return get_additional_hidden_field_ids_per_table(user, [table])[table.id]
+
+
+def get_additional_hidden_field_ids_per_table(
+    user: AbstractUser, tables: Iterable
+) -> Dict[int, Set[int]]:
+    """The same for several tables at once, by the id of the table."""
+
     from jadawel.core.registries import plugin_registry
 
-    hidden: Set[int] = set()
+    tables = list(tables)
+    hidden: Dict[int, Set[int]] = {table.id: set() for table in tables}
     for plugin in plugin_registry.registry.values():
         callback = getattr(plugin, "get_hidden_field_ids", None)
         if callback:
-            hidden |= set(callback(user, table) or set())
+            for table_id, field_ids in callback(user, tables).items():
+                hidden[table_id] |= set(field_ids)
     return hidden
+
+
+def is_visitor_of_table(user: AbstractUser, table) -> bool:
+    """
+    Fork hook: what is served by the slug of a view isn't filtered per user. A plugin
+    says yes for someone who may read the view, but not everything that is served there.
+    They only get a view that is shared, as a visitor. See PATCHES.md.
+    """
+
+    from jadawel.core.registries import plugin_registry
+
+    return any(
+        plugin.is_visitor_of_table(user, table)
+        for plugin in plugin_registry.registry.values()
+        if hasattr(plugin, "is_visitor_of_table")
+    )
 
 
 def get_user_ids_without_field(

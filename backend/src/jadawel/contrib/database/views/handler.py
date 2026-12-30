@@ -3663,11 +3663,9 @@ class ViewHandler(metaclass=jadawel_trace_methods(tracer)):
         if user_in_workspace:
             # Fork: what is served by slug isn't filtered per user, so someone who may
             # not see every field of the table is a visitor. See PATCHES.md.
-            from jadawel.contrib.database.api.views.utils import (
-                get_additional_hidden_field_ids,
-            )
+            from jadawel.contrib.database.api.views.utils import is_visitor_of_table
 
-            user_in_workspace = not get_additional_hidden_field_ids(user, view.table)
+            user_in_workspace = not is_visitor_of_table(user, view.table)
         if not user_in_workspace:
             if not view.public:
                 raise ViewDoesNotExist("The view does not exist.")
