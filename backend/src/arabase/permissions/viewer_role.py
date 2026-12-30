@@ -32,6 +32,7 @@ from django.contrib.auth import get_user_model
 
 from arabase.permissions.table_grants import workspace_roles
 from jadawel.core.exceptions import UserInvalidWorkspacePermissionsError
+from jadawel.core.models import WorkspaceUser
 from jadawel.core.registries import PermissionManagerType
 from jadawel.core.subjects import UserSubjectType
 
@@ -325,6 +326,19 @@ def is_viewer(user: Any, workspace_id: int) -> bool:
     return isinstance(user, get_user_model()) and bool(
         viewer_ids(workspace_id, [user.id])
     )
+
+
+def is_viewer_now(user_id: int, workspace_id: int) -> bool:
+    """
+    The same without the request cache, for what runs outside of a request: there the
+    cache isn't emptied, and would keep answering with an earlier role.
+    """
+
+    return WorkspaceUser.objects.filter(
+        user_id=user_id,
+        workspace_id=workspace_id,
+        permissions=WORKSPACE_USER_PERMISSION_VIEWER,
+    ).exists()
 
 
 class ViewerRolePermissionManagerType(PermissionManagerType):

@@ -184,7 +184,9 @@ class JadawelMCPServer:
         # and every tool the user didn't choose, reachable. The answer is
         # deliberately the same as for an unknown name — whether a tool exists but
         # is switched off is not information a caller needs.
-        if not tool or not mcp_tool_registry.is_allowed(endpoint, tool):
+        if not tool or not await sync_to_async(mcp_tool_registry.is_allowed)(
+            endpoint, tool
+        ):
             return _safe_tool_error(
                 MCPErrorCode.TOOL_NOT_FOUND,
                 retryable=False,

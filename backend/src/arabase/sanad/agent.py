@@ -14,6 +14,7 @@ from typing import Any, Callable, Optional
 
 from django.db import transaction
 
+from arabase.permissions.viewer_role import is_viewer_now
 from arabase.sanad.exceptions import (
     SanadModelNotAvailable,
     SanadNoModelAvailable,
@@ -26,6 +27,7 @@ from arabase.sanad.tools import (
     get_sanad_tools,
     safe_tool_error,
 )
+from jadawel.core.cache import local_cache
 from jadawel.core.models import Workspace
 
 logger = logging.getLogger(__name__)
@@ -213,7 +215,9 @@ def _to_pydantic_ai_tool(tool: SanadTool):
             # One transaction per call, as each editor API request has: tools
             # that lock rows need one, and a failed call leaves nothing half
             # done. Turns run on a thread with no request around them.
-            with transaction.atomic():
+            # The cache of a request would live as long as the thread here, and keep
+            # answering with the role the user had in an earlier turn.
+            with local_cache.context(), transaction.atomic():
                 result = tool.call(ctx.deps.endpoint, arguments)
         except Exception as exc:  # noqa: BLE001 - reported back to the model
             logger.info("Sanad tool %s failed: %s", tool.name, exc.__class__.__name__)
@@ -243,7 +247,15 @@ def _to_pydantic_ai_tool(tool: SanadTool):
     return pydantic_ai_tool
 
 
-def build_instructions() -> str:
+VIEWER_INSTRUCTIONS = """
+The user has the Viewer role in this workspace: they read everything and change \
+nothing, and so do you. Answer questions about the data. When they ask for a change, \
+do not call a tool for it: tell them that their role is read-only and that a \
+workspace admin can give them another one.
+"""
+
+
+def build_instructions(read_only: bool = False) -> str:
     return f"""{SANAD_INSTRUCTIONS}
 Skills:
 Each skill is expert guidance for one kind of work. When you are about to do \
@@ -252,15 +264,15 @@ name first, once per conversation: its instructions then stay in this \
 conversation, so never load the same skill twice. Do not load skills for \
 anything else. Some tools only appear after their skill is loaded.
 {skills_index()}
-"""
+{VIEWER_INSTRUCTIONS if read_only else ""}"""
 
 
-def build_agent(model):
+def build_agent(model, read_only: bool = False):
     from pydantic_ai import Agent, DeferredToolRequests
 
     return Agent(
         model,
-        instructions=build_instructions(),
+        instructions=build_instructions(read_only),
         deps_type=SanadDeps,
         tools=[_to_pydantic_ai_tool(tool) for tool in get_sanad_tools()],
         output_type=[str, DeferredToolRequests],
@@ -328,7 +340,9 @@ def run_turn(
         UsageLimits,
     )
 
-    agent = build_agent(model)
+    agent = build_agent(
+        model, read_only=is_viewer_now(endpoint.user.id, endpoint.workspace.id)
+    )
     deps = SanadDeps(endpoint=endpoint, on_action=on_action)
     kwargs = {
         "message_history": load_history(history),

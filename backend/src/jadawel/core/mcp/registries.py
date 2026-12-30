@@ -162,6 +162,9 @@ class MCPToolRegistry(Registry[MCPTool]):
         self._call_interceptor: (
             Callable[[MCPEndpoint, MCPTool, Any, Callable[[], Any]], Any] | None
         ) = None
+        self._tool_filter: (
+            Callable[[MCPEndpoint, List[MCPTool]], List[MCPTool]] | None
+        ) = None
 
     def call_sync(self, tool: MCPTool, endpoint: MCPEndpoint, args: Any) -> Any:
         """Execute a validated tool call through the registered interceptor."""
@@ -183,6 +186,18 @@ class MCPToolRegistry(Registry[MCPTool]):
             )
         self._call_interceptor = interceptor
 
+    def register_tool_filter(
+        self, tool_filter: Callable[[MCPEndpoint, List[MCPTool]], List[MCPTool]]
+    ) -> None:
+        """
+        Fork: registers what takes tools away from an endpoint because of who it acts
+        for. It may query the database. See PATCHES.md.
+        """
+
+        if self._tool_filter is not None:
+            raise ImproperlyConfigured("Only one MCP tool filter can be registered.")
+        self._tool_filter = tool_filter
+
     @property
     def call_interceptor(
         self,
@@ -192,7 +207,7 @@ class MCPToolRegistry(Registry[MCPTool]):
     async def list_all_tools(self, endpoint: MCPEndpoint) -> List["Tool"]:
         """Return only the tools the given endpoint may use."""
         all_tools: List["Tool"] = []
-        for mcp in self.get_allowed_tools(endpoint):
+        for mcp in await sync_to_async(self.get_allowed_tools)(endpoint):
             tools = await mcp.list(endpoint)
             all_tools.extend(tools)
         return all_tools
@@ -202,9 +217,20 @@ class MCPToolRegistry(Registry[MCPTool]):
         return [tool for tool in self.registry.values() if tool.enabled]
 
     def is_allowed(self, endpoint: MCPEndpoint, tool: MCPTool) -> bool:
+        """Whether the endpoint may use the tool. Can query the database."""
+
+        return bool(self._filter(endpoint, [tool]))
+
+    def _filter(self, endpoint: MCPEndpoint, tools: List[MCPTool]) -> List[MCPTool]:
+        tools = [tool for tool in tools if self._is_granted(endpoint, tool)]
+        if tools and self._tool_filter is not None:
+            tools = self._tool_filter(endpoint, tools)
+        return tools
+
+    def _is_granted(self, endpoint: MCPEndpoint, tool: MCPTool) -> bool:
         """
-        Whether the endpoint may use the tool. An OAuth grant only has the tools the
-        user chose, so one without a list has none.
+        An OAuth grant only has the tools the user chose, so one without a list has
+        none.
         """
 
         if not tool.enabled:
@@ -214,10 +240,8 @@ class MCPToolRegistry(Registry[MCPTool]):
         return tool.type in endpoint.allowed_tools
 
     def get_allowed_tools(self, endpoint: MCPEndpoint) -> List[MCPTool]:
-        """Return the enabled tools the endpoint may use."""
-        return [
-            tool for tool in self.registry.values() if self.is_allowed(endpoint, tool)
-        ]
+        """Return the enabled tools the endpoint may use. Can query the database."""
+        return self._filter(endpoint, list(self.registry.values()))
 
     def match_by_name(self, name: str) -> Optional[MCPTool]:
         """Return the tool registered under ``name``, or None."""
