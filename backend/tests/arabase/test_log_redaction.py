@@ -19,11 +19,18 @@ class _Capture(logging.Handler):
 @pytest.fixture
 def capture():
     handler = _Capture()
-    for name in LOGGER_NAMES:
-        logging.getLogger(name).addHandler(handler)
+    loggers = [logging.getLogger(name) for name in LOGGER_NAMES]
+    before = [(logger.level, logger.disabled) for logger in loggers]
+    for logger in loggers:
+        logger.addHandler(handler)
+        # Another test in the same process may have made them quiet.
+        logger.setLevel(logging.INFO)
+        logger.disabled = False
     yield handler
-    for name in LOGGER_NAMES:
-        logging.getLogger(name).removeHandler(handler)
+    for logger, (level, disabled) in zip(loggers, before, strict=True):
+        logger.removeHandler(handler)
+        logger.setLevel(level)
+        logger.disabled = disabled
 
 
 def test_installed_on_both_uvicorn_loggers_at_startup():

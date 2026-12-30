@@ -38,6 +38,9 @@ export const BOOTSTRAP_SCRIPT = `
   var nextCall = 1
   var stateArrived = false
   var resolveReady
+  var stateKnown = new Promise(function (resolve) {
+    resolveReady = resolve
+  })
 
   function run(cb, value) {
     try {
@@ -66,7 +69,9 @@ export const BOOTSTRAP_SCRIPT = `
     var result = new Error((error && error.message) || 'The call failed.')
     result.code = (error && error.code) || 'failed'
     if (error && error.fields) result.fields = error.fields
-    if (error && error.current) result.current = toRow(tableKey, error.current)
+    if (error && error.current && tables[tableKey]) {
+      result.current = toRow(tableKey, error.current)
+    }
     return result
   }
 
@@ -103,9 +108,11 @@ export const BOOTSTRAP_SCRIPT = `
   }
 
   function toRow(tableKey, row) {
+    // Never a row that only looks empty: a page could save those blanks.
+    if (!tables[tableKey]) throw failure(null, tableKey)
     var values = {}
     var raw = row.raw || {}
-    var fields = (tables[tableKey] && tables[tableKey].fields) || []
+    var fields = tables[tableKey].fields
     for (var i = 0; i < fields.length; i++) {
       var key = 'field_' + fields[i].id
       if (key in raw) values[fields[i].name] = raw[key]
@@ -225,9 +232,7 @@ export const BOOTSTRAP_SCRIPT = `
     view: null,
     app: null,
     route: { screen: null, params: {} },
-    ready: new Promise(function (resolve) {
-      resolveReady = resolve
-    }),
+    ready: stateKnown,
     table: table,
     go: go,
     onRoute: function (cb) {
@@ -308,8 +313,11 @@ export const BOOTSTRAP_SCRIPT = `
       var waiting = pending[message.id]
       if (!waiting) return
       delete pending[message.id]
-      if (message.ok) waiting.resolve(message.value)
-      else waiting.reject(failure(message.error, waiting.table))
+      // The server can be faster than the state, which has the names of the fields.
+      stateKnown.then(function () {
+        if (message.ok) waiting.resolve(message.value)
+        else waiting.reject(failure(message.error, waiting.table))
+      })
     },
   }
 
