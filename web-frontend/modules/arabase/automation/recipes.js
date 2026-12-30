@@ -118,12 +118,26 @@ export const RECIPES = [
     steps: ['local_jadawel_aggregate_rows', 'slack_write_message'],
     schedule: { interval: 'WEEK', day_of_week: 6, hour: 8, minute: 0 },
   },
+  {
+    key: 'ai_sort_rows',
+    category: 'schedule',
+    trigger: 'periodic',
+    // The AI answers with a list of rows, each with the id it was given.
+    steps: ['local_jadawel_list_rows', 'ai_agent', 'local_jadawel_update_rows'],
+    schedule: { interval: 'DAY', hour: 8, minute: 0 },
+  },
   // Connect and decide
   {
     key: 'web_request_to_row',
     category: 'connect',
     trigger: 'http_trigger',
     steps: ['local_jadawel_create_row'],
+  },
+  {
+    key: 'web_request_to_rows',
+    category: 'connect',
+    trigger: 'http_trigger',
+    steps: ['local_jadawel_create_rows'],
   },
   {
     key: 'answer_web_request',

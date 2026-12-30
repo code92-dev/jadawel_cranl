@@ -13,6 +13,8 @@ import automationHistoryStore from '@jadawel/modules/automation/store/automation
 import {
   LocalJadawelCreateRowActionNodeType,
   LocalJadawelUpdateRowActionNodeType,
+  LocalJadawelCreateRowsActionNodeType,
+  LocalJadawelUpdateRowsActionNodeType,
   LocalJadawelDeleteRowActionNodeType,
   LocalJadawelGetRowActionNodeType,
   LocalJadawelListRowsActionNodeType,
@@ -125,6 +127,14 @@ export default defineNuxtPlugin({
     $registry.register('node', new CoreGotoNodeType(context))
     $registry.register('node', new CoreStartWorkflowNodeType(context))
     $registry.register('node', new SlackWriteMessageNodeType(context))
+    $registry.register(
+      'node',
+      new LocalJadawelCreateRowsActionNodeType(context)
+    )
+    $registry.register(
+      'node',
+      new LocalJadawelUpdateRowsActionNodeType(context)
+    )
     $registry.register('node', new LocalJadawelDeleteRowActionNodeType(context))
     $registry.register('node', new LocalJadawelGetRowActionNodeType(context))
     $registry.register('node', new LocalJadawelListRowsActionNodeType(context))

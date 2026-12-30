@@ -28,7 +28,7 @@ use it; the service's own name stays the default label on the canvas.
 | Table events (starts) | sage    | When a row is added · When a row changes · When a row is deleted                  |
 | Schedule (starts)     | amber   | On a schedule                                                                     |
 | Web (starts)          | cyan    | When a web request arrives                                                        |
-| Records               | sage    | Add a row · Update a row · Find a row · Find rows · Summarise rows · Delete a row |
+| Records               | sage    | Add a row · Update a row · Add many rows · Update many rows · Find a row · Find rows · Summarise rows · Delete a row |
 | Messages              | blue    | Send an email · Post to Slack (Slack's logo)                                      |
 | Logic                 | purple  | Split into branches · Repeat for each item · Go back to a step · Start another workflow · Wait |
 | AI                    | magenta | Ask AI                                                                            |
@@ -64,7 +64,9 @@ by purpose:
 |                      | Remind about overdue rows       | daily 08:00 → find rows → for each row: send an email      |
 |                      | Weekly totals                   | Sunday 08:00 → summarise rows → send an email              |
 |                      | Weekly summary in Slack         | Sunday 08:00 → summarise rows → post to Slack              |
+|                      | Let AI sort your rows           | daily 08:00 → find rows → ask AI → update many rows         |
 | Connect and decide   | Save web requests as rows       | web request → add a row                                    |
+|                      | Save a list from a web request  | web request → add many rows                                |
 |                      | Send new rows to another system | row added → call a web address                             |
 |                      | Different steps for each status | row changed → split into branches                          |
 |                      | Share steps between workflows   | row added → start another workflow                         |
@@ -229,3 +231,26 @@ workspace, and goes on without waiting for it.
 - A copy of both workflows starts the copy. A copy of one of them keeps starting the same
   workflow. An export that is imported without the other workflow has to be set up again.
 - Testing this step really starts the other workflow.
+
+### Add and update many rows
+
+"Add many rows" and "Update many rows" save a list of rows of one table at once. The list
+comes from one formula: a list of an earlier step, or a text with JSON such as
+`[{"id": 1, "Name": "Sara"}]`, which is what an AI or another system answers with.
+
+- A key is the name of a field. `field_12` and `12` work too, but a name keeps working in
+  a copy in another workspace. "Update many rows" needs the `id` of every row.
+- Rows that were read by "Find rows" can be used as they are: fields that can't be changed,
+  such as a formula, are skipped.
+- **At most 200 rows** (`JADAWEL_AUTOMATION_MAX_ROWS_PER_STEP`), which take about 2 seconds
+  on a developer's computer. Files aren't fetched from a web address, because hundreds of
+  downloads would hold the worker.
+- **All rows are saved, or none.** The history says what is wrong with which rows, up to
+  five of them, and that nothing was saved.
+- A retry can't add rows twice: an attempt that failed left nothing behind, and there is no
+  retry condition for one that succeeded.
+- The step has the rights of the user of the integration, and no more. A field that is
+  hidden from a guest is reported like one that doesn't exist, and is left out of the
+  result.
+- A workflow that starts when a row is added or changed, and saves rows in the same table,
+  stops at the chain limit above.

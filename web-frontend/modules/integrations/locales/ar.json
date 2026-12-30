@@ -41,6 +41,12 @@
     "noTableSelectedMessage": "اختر جدولاً لبدء تكوين حقولك.",
     "noWritableFields": "لا يحتوي هذا الجدول على أية حقول قابلة للكتابة."
   },
+  "localJadawelManyRowsServiceForm": {
+    "rowsLabel": "الصفوف",
+    "rowsPlaceholder": "اختر قائمة من خطوة سابقة، أو اكتبها",
+    "rowsHelper": "قائمة بأسماء الحقول، مثل {example}. تُتجاوز الحقول التي لا يمكن تغييرها.",
+    "limitHelper": "{max} صف على الأكثر دفعة واحدة. إذا تعذّر حفظ أحدها فلن يُحفظ أي منها."
+  },
   "smtpEmailForm": {
     "smtpConfigurationMode": "تكوين SMTP",
     "useInstanceSmtpSettings": "استخدم خادم SMTP المثيل",
@@ -263,6 +269,11 @@
     "localJadawelCreateRowDescription": "إنشاء صف جديد في جدول جداول.",
     "localJadawelUpdateRow": "تحديث صف",
     "localJadawelUpdateRowDescription": "يقوم بتحديث صف موجود في جدول جداول.",
+    "localJadawelCreateRows": "إضافة عدة صفوف",
+    "localJadawelCreateRowsDescription": "إضافة عدة صفوف إلى جدول في جداول دفعة واحدة.",
+    "localJadawelUpdateRows": "تحديث عدة صفوف",
+    "localJadawelUpdateRowsDescription": "تحديث عدة صفوف في جدول في جداول دفعة واحدة.",
+    "errorRowsMissing": "اختر الصفوف المطلوب حفظها.",
     "localJadawelDeleteRow": "حذف صف",
     "localJadawelDeleteRowDescription": "حذف صف في جدول جداول.",
     "localJadawelRowsCreated": "يتم إنشاء الصفوف",

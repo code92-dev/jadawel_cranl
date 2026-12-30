@@ -33,6 +33,11 @@
     "localJadawelCreateRowDescription": "Creates a new row in a Jadawel table.",
     "localJadawelUpdateRow": "Update a row",
     "localJadawelUpdateRowDescription": "Updates an existing row in a Jadawel table.",
+    "localJadawelCreateRows": "Add many rows",
+    "localJadawelCreateRowsDescription": "Adds many rows to a Jadawel table at once.",
+    "localJadawelUpdateRows": "Update many rows",
+    "localJadawelUpdateRowsDescription": "Updates many rows of a Jadawel table at once.",
+    "errorRowsMissing": "Choose the rows to save.",
     "localJadawelDeleteRow": "Delete a row",
     "localJadawelDeleteRowDescription": "Deletes a row in a Jadawel table.",
     "localJadawelRowsCreated": "Rows are created",
@@ -347,6 +352,12 @@
     "fieldMappingPlaceholderDuration": "Choose a duration value, e.g. 1:23:40",
     "noTableSelectedMessage": "Choose a table to begin configuring your fields.",
     "noWritableFields": "This table does not contain any writable fields."
+  },
+  "localJadawelManyRowsServiceForm": {
+    "rowsLabel": "Rows",
+    "rowsPlaceholder": "Choose a list from an earlier step, or write one",
+    "rowsHelper": "A list with the names of the fields, such as {example}. Fields that can't be changed are skipped.",
+    "limitHelper": "At most {max} rows at once. When one of them can't be saved, none are."
   },
   "coreWaitServiceForm": {
     "secondsLabel": "Seconds to wait",

@@ -48,6 +48,14 @@ export const STEP_CATALOG = {
     category: 'records',
     icon: 'iconoir-edit-pencil',
   },
+  local_jadawel_create_rows: {
+    category: 'records',
+    icon: 'iconoir-table-rows',
+  },
+  local_jadawel_update_rows: {
+    category: 'records',
+    icon: 'iconoir-edit-pencil',
+  },
   local_jadawel_get_row: { category: 'records', icon: 'iconoir-search' },
   local_jadawel_list_rows: { category: 'records', icon: 'iconoir-list' },
   local_jadawel_aggregate_rows: {

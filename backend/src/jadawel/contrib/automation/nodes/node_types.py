@@ -46,6 +46,7 @@ from jadawel.contrib.automation.nodes.models import (
     CoreWaitActionNode,
     LocalJadawelAggregateRowsActionNode,
     LocalJadawelCreateRowActionNode,
+    LocalJadawelCreateRowsActionNode,
     LocalJadawelDeleteRowActionNode,
     LocalJadawelGetRowActionNode,
     LocalJadawelListRowsActionNode,
@@ -53,6 +54,7 @@ from jadawel.contrib.automation.nodes.models import (
     LocalJadawelRowsDeletedTriggerNode,
     LocalJadawelRowsUpdatedTriggerNode,
     LocalJadawelUpdateRowActionNode,
+    LocalJadawelUpdateRowsActionNode,
     SlackWriteMessageActionNode,
 )
 from jadawel.contrib.automation.nodes.registries import AutomationNodeType
@@ -79,6 +81,10 @@ from jadawel.contrib.integrations.core.service_types import (
     CoreSMTPEmailServiceType,
     CoreStartWorkflowServiceType,
     CoreWaitServiceType,
+)
+from jadawel.contrib.integrations.local_jadawel.many_rows import (
+    LocalJadawelCreateRowsServiceType,
+    LocalJadawelUpdateRowsServiceType,
 )
 from jadawel.contrib.integrations.local_jadawel.service_types import (
     LocalJadawelAggregateRowsUserServiceType,
@@ -185,6 +191,21 @@ class LocalJadawelUpdateRowNodeType(LocalJadawelUpsertRowNodeType):
     type = "local_jadawel_update_row"
     compat_type = "update_row"
     model_class = LocalJadawelUpdateRowActionNode
+
+
+class LocalJadawelCreateRowsNodeType(AutomationNodeActionNodeType):
+    type = "local_jadawel_create_rows"
+    model_class = LocalJadawelCreateRowsActionNode
+    service_type = LocalJadawelCreateRowsServiceType.type
+    # The rows would be added twice.
+    supports_retry_condition = False
+
+
+class LocalJadawelUpdateRowsNodeType(AutomationNodeActionNodeType):
+    type = "local_jadawel_update_rows"
+    model_class = LocalJadawelUpdateRowsActionNode
+    service_type = LocalJadawelUpdateRowsServiceType.type
+    supports_retry_condition = False
 
 
 class LocalJadawelDeleteRowNodeType(AutomationNodeActionNodeType):

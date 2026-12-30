@@ -8,6 +8,8 @@ import {
 import {
   LocalJadawelCreateRowWorkflowServiceType,
   LocalJadawelUpdateRowWorkflowServiceType,
+  LocalJadawelCreateRowsWorkflowServiceType,
+  LocalJadawelUpdateRowsWorkflowServiceType,
   LocalJadawelDeleteRowWorkflowServiceType,
   LocalJadawelRowsCreatedTriggerServiceType,
   LocalJadawelRowsDeletedTriggerServiceType,
@@ -594,6 +596,56 @@ export class LocalJadawelUpdateRowActionNodeType extends ActionNodeTypeMixin(
     return this.app.$registry.get(
       'service',
       LocalJadawelUpdateRowWorkflowServiceType.getType()
+    )
+  }
+}
+
+export class LocalJadawelCreateRowsActionNodeType extends ActionNodeTypeMixin(
+  LocalJadawelNodeType
+) {
+  supportsRetryCondition = false
+
+  static getType() {
+    return 'local_jadawel_create_rows'
+  }
+
+  getOrder() {
+    return 2.3
+  }
+
+  get labelTemplateName() {
+    return 'nodeType.localJadawelCreateRowsLabel'
+  }
+
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      LocalJadawelCreateRowsWorkflowServiceType.getType()
+    )
+  }
+}
+
+export class LocalJadawelUpdateRowsActionNodeType extends ActionNodeTypeMixin(
+  LocalJadawelNodeType
+) {
+  supportsRetryCondition = false
+
+  static getType() {
+    return 'local_jadawel_update_rows'
+  }
+
+  getOrder() {
+    return 2.6
+  }
+
+  get labelTemplateName() {
+    return 'nodeType.localJadawelUpdateRowsLabel'
+  }
+
+  get serviceType() {
+    return this.app.$registry.get(
+      'service',
+      LocalJadawelUpdateRowsWorkflowServiceType.getType()
     )
   }
 }

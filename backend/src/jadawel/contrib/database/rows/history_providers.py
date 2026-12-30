@@ -255,11 +255,17 @@ class RestoreFromTrashHistoryProvider(BaseActionTypeRowHistoryProvider):
 class CreateRowHistoryMixin:
     def get_related_rows_history(
         self,
-        related_rows_diff,
+        related_rows_diff: RelatedRowsDiff,
         user: AnyUser,
         params: ActionData,
-    ) -> list:
-        return []
+    ) -> list[RowHistory]:
+        related_action = copy(params)
+        # Note: even if the action is CreateRow, for a related table it's an update
+        related_action.type = UpdateRowsActionType.type
+        # Once for all the new rows. Fork: this was done after every row, each time with
+        # all the rows so far, so many rows linked to the same row took hundreds of
+        # megabytes. See PATCHES.md.
+        return construct_related_rows_entries(related_rows_diff, user, related_action)
 
     def get_row_history_entries(
         self,
@@ -328,14 +334,6 @@ class CreateRowHistoryMixin:
         update_related_tables_entries(
             related_rows_diff, related_metadata, related_row_diff
         )
-
-        related_action = copy(params)
-        # Note: even if the action is CreateRow, for a related table it's an update
-        related_action.type = UpdateRowsActionType.type
-        related_entries = construct_related_rows_entries(
-            related_rows_diff, user, related_action
-        )
-        row_history_entries.extend(related_entries)
         return row_history_entries
 
 
