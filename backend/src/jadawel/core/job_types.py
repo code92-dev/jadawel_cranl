@@ -432,7 +432,9 @@ class ImportApplicationsJobType(JobType):
         self, values: Dict[str, Any], user: AbstractUser
     ) -> Dict[str, Any]:
         workspace_id = values.get("workspace_id")
-        workspace = ImportExportHandler().get_workspace_or_raise(user, workspace_id)
+        workspace = ImportExportHandler().get_workspace_to_import_into_or_raise(
+            user, workspace_id
+        )
 
         resource = ImportExportResource.objects.filter(
             id=values.get("resource_id"), created_by=user
@@ -454,7 +456,7 @@ class ImportApplicationsJobType(JobType):
         }
 
     def run(self, job: ImportApplicationsJob, progress: Progress):
-        workspace = ImportExportHandler().get_workspace_or_raise(
+        workspace = ImportExportHandler().get_workspace_to_import_into_or_raise(
             job.user, job.workspace_id
         )
 

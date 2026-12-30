@@ -36,9 +36,18 @@ from jadawel.core.exceptions import (
     UserInvalidWorkspacePermissionsError,
 )
 from jadawel.core.handler import CoreHandler
-from jadawel.core.models import WorkspaceUser
+from jadawel.core.job_types import ImportApplicationsJobType
+from jadawel.core.mcp.registries import mcp_tool_registry
+from jadawel.core.models import (
+    ImportApplicationsJob,
+    ImportExportResource,
+    WorkspaceUser,
+)
 from jadawel.core.registries import operation_type_registry
+from jadawel.core.snapshots.actions import RestoreSnapshotActionType
+from jadawel.core.snapshots.handler import SnapshotHandler
 from jadawel.core.trash.handler import TrashHandler
+from jadawel.core.utils import Progress
 from tests.arabase.viewer_world import DB, World
 
 
@@ -605,6 +614,47 @@ def test_a_viewer_does_not_duplicate_an_application(world):
 
 
 @pytest.mark.django_db
+def test_a_viewer_does_not_import_applications(world):
+    """Exporting is open to them, and used to be all that an import asked for."""
+
+    resource = ImportExportResource.objects.create(
+        created_by=world.viewer, original_name="export.zip", is_valid=True
+    )
+    workspace = {"workspace_id": world.workspace.id}
+    upload = ("post", "api:workspaces:import_workspace_upload_file", workspace)
+    start = ("post", "api:workspaces:import_workspace_async", workspace)
+    body = {"resource_id": resource.id}
+
+    for arguments in (upload, (*start, body)):
+        refused = world.request(world.viewer_token, *arguments)
+        assert refused.status_code == HTTP_401_UNAUTHORIZED, refused.content
+    # Neither does a job that was waiting when they became one.
+    job = ImportApplicationsJob(
+        user=world.viewer, workspace_id=world.workspace.id, resource=resource
+    )
+    with pytest.raises(UserInvalidWorkspacePermissionsError):
+        ImportApplicationsJobType().run(job, Progress(100))
+
+    assert world.request(world.member_token, *upload).json()["error"] == (
+        "ERROR_INVALID_FILE"
+    )
+
+
+@pytest.mark.django_db
+def test_a_snapshot_made_by_a_viewer_can_be_restored(world):
+    """The rights of who restores it count, not of who made it."""
+
+    snapshot = SnapshotHandler().create(world.database.id, world.member, "Mine")
+    SnapshotHandler().perform_create(snapshot, Progress(100))
+    world.set_role(world.member, "VIEWER")
+
+    restored = RestoreSnapshotActionType.do(world.admin, snapshot, Progress(100))
+    assert restored.workspace_id == world.workspace.id
+    with pytest.raises(UserInvalidWorkspacePermissionsError):
+        RestoreSnapshotActionType.do(world.member, snapshot, Progress(100))
+
+
+@pytest.mark.django_db
 def test_a_viewer_does_not_restore_or_empty_the_trash(world):
     TrashHandler.trash(world.admin, world.workspace, world.database, world.table)
     item = {
@@ -795,6 +845,33 @@ def test_a_viewer_may_only_throw_a_token_away(world):
         response = world.request(world.viewer_token, "patch", *item, body)
         assert response.status_code == HTTP_401_UNAUTHORIZED, response.content
     assert world.request(world.viewer_token, "delete", *item).status_code == 204
+
+
+@pytest.mark.django_db
+def test_a_viewer_does_not_undo_what_their_assistant_did(world):
+    endpoint = world.fixture.create_mcp_endpoint(
+        user=world.member, workspace=world.workspace
+    )
+    tool = mcp_tool_registry.get("update_rows")
+    rows = [{"id": world.row.id, "Name": "changed"}]
+    mcp_tool_registry.call_sync(
+        tool, endpoint, tool.input_schema(table_id=world.table.id, rows=rows)
+    )
+    assert world.value() == "changed"
+    changes = ("api:arabase:mcp_endpoint_changes", {"endpoint_id": endpoint.id})
+    listed = world.request(world.member_token, "get", *changes).json()["changes"]
+    world.set_role(world.member, "VIEWER")
+
+    response = world.request(
+        world.member_token,
+        "post",
+        *changes,
+        {"change_id": listed[0]["id"], "command": "undo"},
+    )
+
+    assert response.json()["status"] == "refused", response.content
+    assert response.json()["reason"] == "no_permission"
+    assert world.value() == "changed"
 
 
 # -- acting for a person who is a viewer ---------------------------------------

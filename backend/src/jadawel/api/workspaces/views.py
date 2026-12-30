@@ -557,7 +557,9 @@ class ImportExportResourceUploadFileView(APIView):
     )
     def post(self, request, workspace_id: int) -> Response:
         handler = ImportExportHandler()
-        handler.get_workspace_or_raise(user=request.user, workspace_id=workspace_id)
+        handler.get_workspace_to_import_into_or_raise(
+            user=request.user, workspace_id=workspace_id
+        )
 
         if "file" not in request.FILES:
             raise InvalidFileStreamError("No file was provided.")
