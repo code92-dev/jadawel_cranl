@@ -18,7 +18,15 @@
 #
 # See docs/DEPLOY_CRANL.md for the full deployment procedure.
 
-# Published 2026-12-06 from commit c069ef97, tag 2.3.28-media-cache.
+# Published 2026-12-30 from commit 6fa7b291, tag 2.3.29.
+# The security pass: Baserow's fixes from 2.3 to 3.0, the fork's own findings and
+# updated dependencies. See the first section of PATCHES.md, and
+# docs/RELEASE_STAGE_1.md for what to check and how to roll back.
+# **No migrations, no required environment changes.**
+# Previous deployment pin (2.3.28-media-cache):
+# sha256:3a4eb55aa6b832975465de7410d061a71f4756f508bb1f2f74a76f12965088be.
+#
+# Previously published 2026-12-06 from commit c069ef97, tag 2.3.28-media-cache.
 # The bundled Caddy now sends Cache-Control on uploaded media, so a browser
 # keeps photos instead of revalidating each one on every visit: user files get
 # a year and `immutable` (their names carry the content's SHA-256), thumbnails
@@ -470,7 +478,7 @@
 # reported the 2.7.2 deploy `done` while the old workers kept running, because
 # a digest-only edit to a `FROM` does not invalidate its build cache. Follow
 # the deploy with a reload, and verify behaviour rather than trusting `done`.
-ARG JADAWEL_IMAGE=ghcr.io/code92-dev/jadawel_cranl@sha256:3a4eb55aa6b832975465de7410d061a71f4756f508bb1f2f74a76f12965088be
+ARG JADAWEL_IMAGE=ghcr.io/code92-dev/jadawel_cranl@sha256:e9b55fc5a56414e760fc0467b00d66beea5b97b312ea452fd7cbc4263cb77092
 
 # hadolint ignore=DL3006
 FROM ${JADAWEL_IMAGE}
