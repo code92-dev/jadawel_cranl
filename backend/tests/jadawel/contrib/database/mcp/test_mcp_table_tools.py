@@ -30,6 +30,9 @@ ENABLED_TOOL_NAMES = {
     "update_page_view",
     "list_page_view_revisions",
     "restore_page_view_revision",
+    # The fork's own undo tools (arabase.mcp.undo).
+    "undo",
+    "redo",
 }
 
 DISABLED_TOOL_NAMES = {

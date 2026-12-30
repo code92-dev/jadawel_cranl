@@ -159,6 +159,8 @@ Terms introduced by the Excel/ODS import and export features. Keep "Excel",
 | Connected assistant | مساعد متصل | pl. المساعدون المتصلون. An outside AI app (Claude, ChatGPT…) a person let into a workspace by signing in. Not Sanad, which is المساعد الذكي. The consent page says التطبيق. |
 | Allow / Don't allow (consent) | السماح / عدم السماح | The two answers of the page where an app asks for access. |
 | Disconnect | قطع الاتصال | Ends an app's access at once. |
+| Recent changes | أحدث التغييرات | What a connected assistant changed lately, in the settings. |
+| Undo / Redo | تراجع / إعادة التنفيذ | Undone: تم التراجع عنه. Do not use استعادة, which is for the trash and earlier page versions. |
 | Key address | عنوان يحتوي على مفتاح | The older way to connect: an address that is itself the secret. |
 | Endpoint protection policy | سياسة حماية الحقول | The protected fields selected for one MCP endpoint. |
 | Mask token | رمز إخفاء | An opaque reference returned through MCP instead of a protected value. |

@@ -38,6 +38,7 @@ from arabase.api.mcp_protection.artifacts import (
     ArtifactRevokeView,
     ArtifactStateView,
 )
+from arabase.api.mcp_protection.changes import McpEndpointChangesView
 from arabase.api.mcp_protection.views import (
     MCPEndpointProtectionSummariesView,
     MCPProtectionPolicyView,
@@ -114,6 +115,11 @@ urlpatterns = [
         r"^mcp/endpoints/$",
         MCPEndpointProtectionSummariesView.as_view(),
         name="mcp_endpoint_protection_summaries",
+    ),
+    re_path(
+        r"^mcp/endpoints/(?P<endpoint_id>[0-9]+)/changes/$",
+        McpEndpointChangesView.as_view(),
+        name="mcp_endpoint_changes",
     ),
     re_path(
         r"^mcp/protection/readiness/$",

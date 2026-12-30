@@ -23,10 +23,16 @@ from arabase.mcp.protection.vault import (
     MaskTokenVaultUnavailable,
     get_mask_token_vault,
 )
+from arabase.mcp.undo.exceptions import UndoRefusal
+from arabase.mcp.undo.session import (
+    mark_mcp_call_not_undoable,
+    run_in_mcp_undo_session,
+)
 from jadawel.contrib.database.api.rows.serializers import serialize_rows_for_response
 from jadawel.contrib.database.api.views.utils import get_additional_hidden_field_ids
 from jadawel.contrib.database.fields.models import Field
 from jadawel.contrib.database.mcp import services
+from jadawel.core.cache import local_cache
 from jadawel.core.mcp.errors import SafeMCPToolError
 from jadawel.core.mcp.models import MCPEndpoint
 from jadawel.core.mcp.registries import MCPTool
@@ -64,6 +70,10 @@ MCP_TOOL_PROTECTION_CONTRACTS = {
     "update_page_view": MCPToolContract.PAGE_ARTIFACT,
     "list_page_view_revisions": MCPToolContract.PAGE_ARTIFACT,
     "restore_page_view_revision": MCPToolContract.PAGE_ARTIFACT,
+    # They answer with the ids of what changed, and check the protected fields of the
+    # change themselves: see `arabase.mcp.undo.guards`.
+    "undo": MCPToolContract.METADATA,
+    "redo": MCPToolContract.METADATA,
 }
 
 
@@ -157,6 +167,8 @@ def intercept_mcp_tool_call(
             if tool.type == "update_rows":
                 restore = _prepare_update_for_protected_cells(endpoint, args, policy)
             if tool.type in ("create_rows", "update_rows"):
+                # Undoing would need a copy of the protected values.
+                mark_mcp_call_not_undoable(UndoRefusal.PROTECTED)
                 with content_blind_mcp_mutation(
                     endpoint=endpoint,
                     tool_type=tool.type,
@@ -177,6 +189,24 @@ def intercept_mcp_tool_call(
         finally:
             if restore is not None:
                 restore()
+
+
+def handle_mcp_tool_call(
+    endpoint: MCPEndpoint,
+    tool: MCPTool,
+    args: Any,
+    execute: Callable[[], Any],
+) -> Any:
+    """The registered call interceptor: protection, inside the undo session."""
+
+    # A connection can stay open for hours. What was cached about the user's role in an
+    # earlier call must not decide this one, as with any other request.
+    with local_cache.context():
+        return run_in_mcp_undo_session(
+            endpoint,
+            tool,
+            lambda: intercept_mcp_tool_call(endpoint, tool, args, execute),
+        )
 
 
 def _reject_token_envelopes(value: Any) -> None:

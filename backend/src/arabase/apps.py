@@ -208,18 +208,23 @@ class ArabaseConfig(AppConfig):
             register_content_blind_mcp_action_types,
         )
         from arabase.mcp.protection.interceptor import (
-            intercept_mcp_tool_call,
+            handle_mcp_tool_call,
             validate_mcp_tool_protection_contracts,
         )
         from arabase.mcp.protection.lifecycle import connect_mcp_protection_lifecycle
         from arabase.mcp.tool_catalog import describe_mcp_tools
+        from arabase.mcp.undo.actions import register_mcp_undo_action_types
+        from arabase.mcp.undo.tools import RedoMcpTool, UndoMcpTool
 
+        mcp_tool_registry.register(UndoMcpTool())
+        mcp_tool_registry.register(RedoMcpTool())
+        register_mcp_undo_action_types()
         register_content_blind_mcp_action_types()
         register_mcp_connection_action_types()
         describe_mcp_tools(mcp_tool_registry.get_all())
         connect_mcp_protection_lifecycle()
         validate_mcp_tool_protection_contracts(mcp_tool_registry.get_all())
-        mcp_tool_registry.register_call_interceptor(intercept_mcp_tool_call)
+        mcp_tool_registry.register_call_interceptor(handle_mcp_tool_call)
 
         # New application-builder apps start from the Jadawel theme preset
         # (docs/APPLICATION_REDESIGN.md).

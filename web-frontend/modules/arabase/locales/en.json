@@ -1300,6 +1300,7 @@
       "database_delete": "Delete from databases",
       "page_read": "Read pages",
       "page_edit": "Change pages",
+      "undo": "Undo",
       "other": "Other"
     },
     "names": {
@@ -1322,7 +1323,9 @@
       "list_page_view_revisions": "List earlier page versions",
       "create_page_view": "Create pages",
       "update_page_view": "Change pages",
-      "restore_page_view_revision": "Restore earlier page versions"
+      "restore_page_view_revision": "Restore earlier page versions",
+      "undo": "Undo own changes",
+      "redo": "Redo own changes"
     }
   },
   "mcpConnections": {
@@ -1357,5 +1360,44 @@
     "olderTitle": "Older way: addresses with a key",
     "olderDescription": "These keep working. Anyone who has the address has access, so only create one for an app that can't sign in.",
     "olderEmpty": "You have no addresses with a key."
+  },
+  "mcpRecentChanges": {
+    "action": "Recent changes",
+    "description": "What this app changed in about the last two hours. A change is undone as a whole, and only if nobody has changed the same data since.",
+    "empty": "No recent changes.",
+    "loadFailed": "The recent changes could not be loaded.",
+    "retry": "Try again",
+    "undo": "Undo",
+    "redo": "Redo",
+    "undone": "Undone",
+    "cannotUndo": "Can't be undone",
+    "more": "and {count} more",
+    "changes": {
+      "create_rows": "Rows added: {count}",
+      "update_rows": "Rows changed: {count}",
+      "delete_rows": "Rows deleted: {count}",
+      "create_field": "Field added",
+      "update_field": "Field changed",
+      "delete_field": "Field deleted",
+      "create_table": "Table created",
+      "update_table": "Table renamed",
+      "delete_table": "Table deleted",
+      "create_application": "Database created",
+      "create_view": "Page created",
+      "update_view": "Page settings changed",
+      "update_mcp_page_view": "Page changed",
+      "other": "Other change"
+    },
+    "refused": {
+      "title": "Nothing was changed",
+      "not_tracked": "No undo information is kept for this kind of change.",
+      "protected": "It touches fields that are protected on this connection, so it can't be undone here.",
+      "needs_approval": "It concerns a page with protected data. Open the page to decide about it.",
+      "changed_since": "The same data was changed afterwards, and that newer work would be lost.",
+      "missing": "What was changed no longer exists, or you can't see it any more.",
+      "no_permission": "You don't have the permission for this any more.",
+      "busy": "Something else is changing the same data. Try again in a moment.",
+      "failed": "It could not be done. Everything was left as it was."
+    }
   }
 }
