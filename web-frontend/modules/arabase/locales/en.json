@@ -344,6 +344,7 @@
     "title": "What this page may do",
     "review": "Review",
     "approve": "Approve",
+    "recheck": "I have checked it again",
     "withdraw": "Withdraw approval",
     "new": "New",
     "status": {
@@ -375,6 +376,7 @@
     "problems": {
       "changed": "The page, what it asks for, or the fields of a table changed while you were reading. This is how it is now: check it again before you approve.",
       "missing_rights": "You do not have all of this access yourself. Ask someone who does.",
+      "impersonated": "You are signed in as someone else. Only that person can approve this page, from their own sign-in.",
       "stale": "This window shows an older version of the page. Reload it first, so you approve what you have seen."
     },
     "requested": {

@@ -36,6 +36,8 @@ from jadawel.contrib.database.search.handler import SearchHandler
 from jadawel.contrib.database.views.actions import UpdateViewActionType
 from jadawel.contrib.database.views.handler import ViewHandler
 from jadawel.core.action.handler import ActionHandler
+from jadawel.core.trash.handler import TrashHandler
+from jadawel.core.user.utils import generate_session_tokens_for_user
 
 pytestmark = pytest.mark.django_db
 
@@ -201,13 +203,17 @@ def limit(monkeypatch):
     def limited(user, table):
         found = person_access(user, table)
         if user and (user.id, table.id) in limits:
-            rights = found.rights & limits[(user.id, table.id)]
-            return PersonAccess(rights, found.visible, found.writable)
+            rights, hidden = limits[(user.id, table.id)]
+            return PersonAccess(
+                found.rights & rights, found.visible - hidden, found.writable - hidden
+            )
         return found
 
     monkeypatch.setattr(access_module, "person_access", limited)
     monkeypatch.setattr(handler_module, "person_access", limited)
-    return lambda user, table, rights: limits.update({(user.id, table.id): set(rights)})
+    return lambda user, table, rights, hidden=(): limits.update(
+        {(user.id, table.id): (set(rights), {field.id for field in hidden})}
+    )
 
 
 # -- off by default, asking and approving --------------------------------------
@@ -378,6 +384,22 @@ def test_who_cannot_change_the_page_cannot_ask_approve_or_withdraw(approved):
     assert approved.call("post", "approve/", body, token=token).status_code >= 400
     assert approved.call("post", "withdraw/", token=token).status_code >= 400
     assert PageApp.objects.get().approved_by_id == approved.admin.id
+
+
+def test_nobody_approves_in_somebody_elses_name(shop):
+    shop.request()
+    staff = shop.fixture.create_user(is_staff=True)
+    token = generate_session_tokens_for_user(
+        shop.admin, impersonated_by_user_id=staff.id
+    )["access_token"]
+    response = shop.approve(token)
+    assert response.status_code == 403
+    assert response.json()["detail"] == "impersonated"
+    assert PageApp.objects.get().approved_manifest is None
+
+    # Taking an approval back gives nobody anything.
+    assert shop.approve().status_code == 200
+    assert shop.call("post", "withdraw/", token=token).status_code == 200
 
 
 def test_withdrawing_stops_the_page_at_once(approved):
@@ -710,6 +732,42 @@ def test_html_changed_by_someone_with_every_right_keeps_working(approved):
     )
     assert HtmlPageView.objects.get().html == V2
     assert approved.list().status_code == 200
+
+
+def test_a_field_in_the_trash_is_not_carried_to_new_code(approved, limit):
+    member, token = approved.member()
+    limit(member, approved.customers, {"read", "add", "edit"}, hidden=[approved.salary])
+    FieldHandler().delete_field(approved.admin, approved.salary)
+    response = approved.client.patch(
+        reverse("api:database:views:item", kwargs={"view_id": approved.view.id}),
+        {"html": EVIL},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+    assert response.status_code == 200
+    TrashHandler.restore_item(approved.admin, "field", approved.salary.id)
+
+    # The rest was theirs to carry. The restored field is a new one to approve.
+    assert approved.list().status_code == 200
+    assert f"field_{approved.salary.id}" not in str(approved.list().json())
+    assert "Salary" not in str(approved.state()["runtime"])
+    assert approved.create({"Salary": "x"}).json()["fields"] == {"Salary": ["unknown"]}
+    fields = approved.state()["approval"]["tables"][0]["fields"]
+    assert {"id": approved.salary.id, "name": "Salary", "is_new": True} in fields
+
+
+def test_nothing_is_carried_when_every_approved_field_is_in_the_trash(shop):
+    shop.request(shop.manifest(fields=[shop.salary]))
+    assert shop.approve().status_code == 200
+    FieldHandler().delete_field(shop.admin, shop.salary)
+    shop.client.patch(
+        reverse("api:database:views:item", kwargs={"view_id": shop.view.id}),
+        {"html": V2},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {shop.token}",
+    )
+    TrashHandler.restore_item(shop.admin, "field", shop.salary.id)
+    assert shop.list().json() == {"code": "not_approved", "reason": "changed"}
 
 
 def test_allowing_outside_scripts_counts_as_a_change(approved, limit):

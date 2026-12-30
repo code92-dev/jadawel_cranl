@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
+import { reactive } from 'vue'
 
 import PageAppApprovalPanel from '@jadawel/modules/arabase/views/components/PageAppApprovalPanel'
 import { pageRouteQuery } from '@jadawel/modules/arabase/views/utils/pageRoute'
@@ -45,10 +46,11 @@ describe('PageAppApprovalPanel', () => {
     { post, digest = 'digest-1' } = {}
   ) => {
     const dispatch = vi.fn(() => Promise.resolve())
-    const app = {
+    // Reactive, as in the store: a live update replaces what is in it.
+    const app = reactive({
       content_digest: 'digest-1',
       approval: { ...approval, ...changes },
-    }
+    })
     const wrapper = await mountSuspended(PageAppApprovalPanel, {
       props: {
         view: { id: 3, page_app: { content_digest: digest } },
@@ -74,7 +76,9 @@ describe('PageAppApprovalPanel', () => {
         },
       },
     })
-    return { wrapper, dispatch }
+    wrapper.vm.show()
+    await flushPromises()
+    return { wrapper, dispatch, app }
   }
   const button = (wrapper, name) =>
     wrapper.find(`[data-test-id="${name}-page-app"]`)
@@ -148,6 +152,39 @@ describe('PageAppApprovalPanel', () => {
       viewId: 3,
     })
     expect(wrapper.text()).toContain('pageAppApproval.problems.changed')
+  })
+
+  test('what arrives while the screen is open has to be looked at first', async () => {
+    const post = vi.fn(() => Promise.resolve({ data: {} }))
+    const { wrapper, app } = await mountPanel({}, { post })
+    app.approval = { ...app.approval, request_digest: 'request-5' }
+    await flushPromises()
+    expect(wrapper.text()).toContain('pageAppApproval.problems.changed')
+    expect(button(wrapper, 'approve').attributes('disabled')).toBeDefined()
+    await button(wrapper, 'approve').trigger('click')
+    await wrapper.vm.run('approve')
+    expect(post).not.toHaveBeenCalled()
+
+    await button(wrapper, 'recheck').trigger('click')
+    expect(wrapper.text()).not.toContain('pageAppApproval.problems.changed')
+    await button(wrapper, 'approve').trigger('click')
+    expect(post.mock.calls).toEqual([
+      ['/arabase/pages/3/app/approve/', { request_digest: 'request-5' }],
+    ])
+  })
+
+  test('signed in as somebody else it says why it was refused', async () => {
+    const post = vi.fn(() =>
+      Promise.reject(
+        Object.assign(new Error(), {
+          response: { data: { detail: 'impersonated' } },
+        })
+      )
+    )
+    const { wrapper } = await mountPanel({}, { post })
+    await button(wrapper, 'approve').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('pageAppApproval.problems.impersonated')
   })
 
   test('a window on an older document cannot approve', async () => {

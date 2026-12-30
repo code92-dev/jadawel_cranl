@@ -14,9 +14,9 @@ from arabase.views.app.access import (
     PageAppAccess,
     document_digest,
     get_page_app,
-    holds_everything,
     is_field_read_only,
     lacks,
+    manifest_to_carry,
     person_access,
     protected_field_ids,
     table_fields,
@@ -40,6 +40,7 @@ from jadawel.contrib.database.fields.registries import field_type_registry
 from jadawel.contrib.database.table.models import Table
 from jadawel.contrib.database.views.operations import UpdateViewOperationType
 from jadawel.core.handler import CoreHandler
+from jadawel.core.user.utils import is_user_impersonated
 
 
 def page_url(view: HtmlPageView) -> str:
@@ -212,8 +213,13 @@ class PageAppHandler:
 
         :param request_digest: From the approval that was shown (``describe``).
         :raises PageAppApprovalRefused: ``missing_rights`` when they lack a right
-            themselves, ``changed`` when anything differs from what they saw.
+            themselves, ``changed`` when anything differs from what they saw,
+            ``impersonated`` when it is a staff member signed in as them: the page
+            would keep working in the name of a person who never said yes.
         """
+
+        if is_user_impersonated(user):
+            raise PageAppApprovalRefused("impersonated")
 
         _check_can_change(user, view)
         current, page_app = _lock(view)
@@ -269,7 +275,8 @@ class PageAppHandler:
         nothing they could not. Any way of changing a page that does not call this
         (undo in the browser, a restore, a new one) stops the page until it is approved again.
         Switching external resources on never keeps it: the person who approved it
-        did not accept how much easier data then gets out.
+        did not accept how much easier data then gets out. Approved fields that are in
+        the trash are not carried.
         """
 
         if not {"html", "allow_external_resources"} & set(values):
@@ -297,7 +304,9 @@ class PageAppHandler:
                 page_app.approved_digest == new_digest
             ):
                 return
-            if holds_everything(user, view, page_app.approved_manifest):
+            carried = manifest_to_carry(user, view, page_app.approved_manifest)
+            if carried is not None:
+                page_app.approved_manifest = carried
                 page_app.approved_digest = new_digest
                 page_app.revision += 1
                 page_app.save()
