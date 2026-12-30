@@ -1,10 +1,14 @@
 """A signed-out visitor gets no rows from a filter on who is signed in."""
 
+from types import SimpleNamespace
+
+from django.contrib.auth.models import AnonymousUser
 from django.http import HttpRequest
 from django.urls import reverse
 
 import pytest
 
+from arabase.builder.signed_out_filters import is_unknown_to_signed_out_visitor
 from jadawel.contrib.builder.data_sources.builder_dispatch_context import (
     BuilderDispatchContext,
 )
@@ -172,3 +176,13 @@ def test_other_empty_filters_are_unchanged(app, filter_type, value):
     data_source = app.data_source((app.email, filter_type, value))
 
     assert app.titles(data_source) == ["one", "two", "three"]
+
+
+def test_dashboards_have_no_visitor():
+    """Their requests carry a signed-out visitor as well, but there is no page."""
+
+    request = HttpRequest()
+    request.user_source_user = AnonymousUser()
+    context = SimpleNamespace(request=request)
+
+    assert not is_unknown_to_signed_out_visitor("get('user.email')", "", context)
