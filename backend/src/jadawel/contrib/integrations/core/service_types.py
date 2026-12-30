@@ -2721,13 +2721,21 @@ class CoreStartWorkflowServiceType(CoreServiceType):
     ) -> Dict[str, Any]:
         from jadawel.contrib.automation.workflows.start import start_other_workflow
 
-        history = start_other_workflow(
+        workflow, history = start_other_workflow(
             dispatch_context.workflow, service.workflow_id, resolved_values["payload"]
         )
-        return {"run_id": history.id}
+        return {"workflow": workflow, "history": history}
 
     def dispatch_transform(self, data: Dict[str, Any]) -> DispatchResult:
-        return DispatchResult(data=data)
+        history = data["history"]
+        return DispatchResult(data={"run_id": history and history.id})
+
+    def check_dispatched_data(self, data: Dict[str, Any]) -> None:
+        from jadawel.contrib.automation.workflows.start import check_started
+
+        # Not earlier, because a refusal can disable the other workflow. That, its
+        # history and the notification have to stay.
+        check_started(data["workflow"], data["history"])
 
 
 class CoreWaitServiceType(CoreServiceType):

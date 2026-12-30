@@ -1,7 +1,7 @@
 """What the "Start another workflow" step needs to know about workflows."""
 
 import json
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
 from django.contrib.auth.models import AbstractUser
 
@@ -57,17 +57,17 @@ def can_start_workflow(user: AbstractUser, workflow_id: int) -> bool:
 
 def start_other_workflow(
     current: AutomationWorkflow, workflow_id: Optional[int], payload: Any
-) -> AutomationWorkflowHistory:
+) -> Tuple[AutomationWorkflow, Optional[AutomationWorkflowHistory]]:
     """
-    Starts the published version of a workflow.
+    Starts the published version of a workflow. It can refuse to start, see
+    `check_started`.
 
     :param current: The workflow that starts it.
     :param workflow_id: The workflow to start.
     :param payload: What a workflow that starts with a web request receives as the body
         of that request.
     :raises ServiceImproperlyConfiguredDispatchException: If it can't be started.
-    :raises RemoteBusyDispatchException: If it can't be started right now.
-    :return: The run that was started.
+    :return: The workflow, and its run or refusal. A refusal isn't always stored.
     """
 
     handler = AutomationWorkflowHandler()
@@ -104,17 +104,28 @@ def start_other_workflow(
         published,
         _get_web_request(payload) if trigger_type == "http_trigger" else None,
     )
+    return target, history
+
+
+def check_started(
+    workflow: AutomationWorkflow, history: Optional[AutomationWorkflowHistory]
+) -> None:
+    """
+    :param workflow: The workflow that had to start.
+    :param history: Its run, or its refusal if that was stored.
+    :raises ServiceImproperlyConfiguredDispatchException: If it refused to start.
+    :raises RemoteBusyDispatchException: If it refused to start right now.
+    """
 
     if history is None or history.status == HistoryStatusChoices.ERROR:
         reason = history.message if history else "It ran too often."
         raise RemoteBusyDispatchException(
-            f'The workflow "{target.name}" can\'t be started right now. {reason}'
+            f'The workflow "{workflow.name}" can\'t be started right now. {reason}'
         )
     if history.status != HistoryStatusChoices.STARTED:
         raise ServiceImproperlyConfiguredDispatchException(
-            f'The workflow "{target.name}" can\'t be started. {history.message}'
+            f'The workflow "{workflow.name}" can\'t be started. {history.message}'
         )
-    return history
 
 
 def _get_web_request(payload: Any) -> Dict[str, Any]:
