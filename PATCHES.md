@@ -2305,3 +2305,17 @@ adapted.
 | `backend/src/jadawel/core/emails.py`, `core/user/emails.py` | `email_priority` on the email classes | Password resets and confirmations go before invitations, and those before notification digests |
 | `backend/src/jadawel/core/notifications/handler.py` | Digest emails are queued inside the transaction that marks the notifications as sent | A restart in between lost the digest |
 | `docker-compose.yml`, `docker-compose.no-caddy.yml` | Pass on `JADAWEL_MAX_EMAILS_PER_MINUTE`; `docker-compose.yml` no longer lists `JADAWEL_AUTOMATION_WORKFLOW_RESPONSE_TIMEOUT_MAX_SECONDS` twice | The limit couldn't be set; Docker Compose refuses a file with a duplicate key |
+
+### Fixes after a browser try-out
+
+| File | Change | Reason |
+| ---- | ------ | ------ |
+| `backend/src/jadawel/contrib/database/api/views/views.py` | The view listing, a single view and its field options pass through the payload restriction of the user | They told a table guest the filters, sorts, colorings and conditions on fields hidden from them, and the public link |
+| `backend/src/jadawel/contrib/database/views/handler.py` | Filters, sorts and group-bys on a hidden field are left out of the lists and don't exist one by one | Same |
+| `backend/src/jadawel/ws/registries.py`, `backend/src/jadawel/contrib/database/ws/pages.py` | `PayloadRestriction.restrict_view()`; the hook takes a table that is already loaded | One rule for realtime and the REST API |
+| `web-frontend/modules/database/components/view/form/FormViewHeader.vue` | No preview link without a slug | A guest with hidden fields gets none |
+| `web-frontend/modules/core/assets/scss/helpers.scss` | `.visibility-hidden` moves to the right in right-to-left | Firefox made the page 10,000 pixels wider to the left |
+| `web-frontend/modules/core/utils/plural.js` | `counted()`, moved from the automation editor | Used by the recent changes of an AI app as well |
+| `web-frontend/modules/automation/locales/ar.json` | Natural words for runs, history, starting events and states | Machine translation such as ركض بنجاح |
+| `web-frontend/modules/database/components/view/form/FormViewSubmitted.vue`, `web-frontend/modules/database/locales/{en,ar}.json` | The thank-you message and the redirect line are translated | Visitors read them in English |
+| `web-frontend/modules/core/components/formula/extensions/ContextManagementExtension.js` | One listener for clicks outside, and none after the editor is gone | "Cannot read properties of null (reading 'commands')" when a click removed the input |

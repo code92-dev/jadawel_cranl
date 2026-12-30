@@ -29,7 +29,7 @@
     </li>
     <li class="header__filter-item">
       <a
-        v-if="!readOnly"
+        v-if="!readOnly && view.slug"
         :href="formUrl"
         target="_blank"
         rel="noopener"

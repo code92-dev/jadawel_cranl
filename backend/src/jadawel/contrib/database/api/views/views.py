@@ -143,6 +143,7 @@ from jadawel.contrib.database.views.registries import (
     decorator_value_provider_type_registry,
     view_type_registry,
 )
+from jadawel.contrib.database.ws.pages import get_table_payload_restriction
 from jadawel.core.action.registries import action_type_registry
 from jadawel.core.db import specific_iterator
 from jadawel.core.exceptions import UserNotInWorkspace
@@ -218,6 +219,23 @@ def get_decoration_mapping_serializer(base_serializer, many=False):
         type_field_name="value_provider_type",
         many=many,
     )
+
+
+def _restrict_views(user, table, serialized_views):
+    """
+    Fork: leaves out what the views do with fields that are hidden from the user, as the
+    realtime events do. See PATCHES.md.
+
+    :param user: The user that asked for the views.
+    :param table: The table of the views.
+    :param serialized_views: Serialized views, or parts of them.
+    :return: What the user may see of them.
+    """
+
+    restriction = get_table_payload_restriction(user, table.id, table)
+    if restriction is None:
+        return serialized_views
+    return [restriction.restrict_view(view) for view in serialized_views]
 
 
 class ViewsView(APIView):
@@ -354,7 +372,7 @@ class ViewsView(APIView):
                 default_row_values=default_row_values,
                 many=True,
             ).data
-        return Response(serialized_views)
+        return Response(_restrict_views(request.user, table, serialized_views))
 
     @extend_schema(
         parameters=[
@@ -532,7 +550,7 @@ class ViewView(APIView):
             default_row_values=default_row_values,
             context={"user": request.user},
         )
-        return Response(serializer.data)
+        return Response(_restrict_views(request.user, view.table, [serializer.data])[0])
 
     @extend_schema(
         parameters=[
@@ -1871,7 +1889,8 @@ class ViewFieldOptionsView(APIView):
             raise ViewDoesNotSupportFieldOptions(
                 "The view type does not have a `field_options_serializer_class`"
             ) from exc
-        response = Response(serializer_class(view).data)
+        data = serializer_class(view).data
+        response = Response(_restrict_views(request.user, view.table, [data])[0])
         view_type.after_field_options_loaded(view, request.user)
         return response
 

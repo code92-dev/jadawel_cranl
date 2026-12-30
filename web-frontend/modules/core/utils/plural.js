@@ -51,3 +51,13 @@ export function pluralKeys(base, locale, count) {
     ? [`${base}.other`]
     : [`${base}.${category}`, `${base}.other`]
 }
+
+/**
+ * A counted message in the reader's plural form ("3 steps", "3 خطوات"). `vm` is
+ * anything with `$t`, `$te` and `$i18n`.
+ */
+export function counted(vm, base, count, values = {}) {
+  const keys = pluralKeys(base, vm.$i18n.locale, count)
+  const key = keys.find((candidate) => vm.$te(candidate)) || keys.at(-1)
+  return vm.$t(key, { count, ...values })
+}

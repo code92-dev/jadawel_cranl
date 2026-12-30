@@ -17,6 +17,12 @@
 .visibility-hidden {
   visibility: hidden;
   transform: translateX(-10000px) translateY(-10000px);
+
+  // To the side where a page begins, because one can't scroll there. In Arabic that
+  // is the right; on the left it would make the page 10,000 pixels wider in Firefox.
+  [dir='rtl'] & {
+    transform: translateX(10000px) translateY(-10000px);
+  }
 }
 
 .align-right {

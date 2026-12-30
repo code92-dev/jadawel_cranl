@@ -2,6 +2,7 @@ import flushPromises from 'flush-promises'
 
 import McpRecentChanges from '@jadawel/modules/arabase/mcp/components/McpRecentChanges'
 import { TestApp } from '@jadawel/test/helpers/testApp'
+import ar from '@jadawel/modules/arabase/locales/ar.json'
 import en from '@jadawel/modules/arabase/locales/en.json'
 
 const URL = '/arabase/mcp/endpoints/9/changes/'
@@ -60,6 +61,23 @@ describe('Recent changes of an assistant', () => {
     expect(get(wrapper, 'mcp-change-c2').text()).toContain(
       'mcpRecentChanges.cannotUndo'
     )
+  })
+
+  test('says how many other changes came with it, apart from the name', async () => {
+    const wrapper = await mount([
+      { ...change, actions: Array(4).fill(change.actions[0]) },
+    ])
+    expect(get(wrapper, 'mcp-change-c1').text()).toContain(
+      'Orders mcpRecentChanges.more.'
+    )
+    // Arabic counts in six ways, of which zero can't happen here.
+    expect(Object.keys(ar.mcpRecentChanges.more)).toEqual([
+      'one',
+      'two',
+      'few',
+      'many',
+      'other',
+    ])
   })
 
   test('undoes a change and then offers to redo it', async () => {

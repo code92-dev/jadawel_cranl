@@ -1,9 +1,10 @@
-"""What a guest's open socket receives of a granted table.
+"""What a guest's open socket receives of a granted table, and what a view tells them.
 
 Everyone who listens to a table receives the same payloads, with complete rows and
 fields. A guest gets them through `GuestTableRestriction`, which leaves out the fields
 that `hidden_fields.py` hides from them in the REST API. It is an allowlist twice over:
-a field it does not know is left out, and so is an event it does not know.
+a field it does not know is left out, and so is an event it does not know. The REST API
+passes each view through `restrict_view` as well, so both tell the same.
 """
 
 import re
@@ -45,6 +46,9 @@ UNRESTRICTED_EVENTS = {
 
 FIELD_EVENTS = {"field_created", "field_restored", "field_updated", "field_deleted"}
 
+# The properties of a view that hold the id of a single field.
+VIEW_FIELD_KEYS = {"card_cover_image_field", "single_select_field"}
+
 # The key of the object in the payload, and whether it changes which rows are listed.
 VIEW_ITEM_EVENTS = {
     "view_filter": True,
@@ -59,6 +63,7 @@ class GuestTableRestriction(PayloadRestriction):
     table_id: int
     visible_field_ids: frozenset
     can_read_history: bool
+    sees_every_field: bool
 
     # -- values --------------------------------------------------------------
 
@@ -117,7 +122,7 @@ class GuestTableRestriction(PayloadRestriction):
         if event in FIELD_EVENTS:
             return self._field_event(payload, previous or self)
         if event in ("view_created", "view_updated"):
-            return {**payload, "view": self._view(payload["view"])}
+            return {**payload, "view": self.restrict_view(payload["view"])}
         if event == "view_field_options_updated":
             return {**payload, **self._field_options(payload)}
         for key, changes_rows in VIEW_ITEM_EVENTS.items():
@@ -170,14 +175,35 @@ class GuestTableRestriction(PayloadRestriction):
     def _field_options(self, payload: Payload) -> Payload:
         return {
             "field_options": {
-                field_id: options
+                field_id: self._without_hidden_conditions(options)
                 for field_id, options in payload["field_options"].items()
                 if int(field_id) in self.visible_field_ids
             }
         }
 
-    def _view(self, view: Payload) -> Payload:
+    def _without_hidden_conditions(self, options: Payload) -> Payload:
+        """A question of a form can depend on the answer to another one."""
+
+        if "conditions" not in options:
+            return options
+        return {
+            **options,
+            "conditions": [
+                condition
+                for condition in options["conditions"]
+                if not self._reads_hidden_field(condition)
+            ],
+        }
+
+    def restrict_view(self, view: Payload) -> Payload:
         restricted = dict(view)
+        if not self.sees_every_field and "slug" in view:
+            # The public page shows its fields to everyone with the link, also the
+            # ones that are hidden from this guest.
+            restricted.update(slug=None, public=False)
+        for key in VIEW_FIELD_KEYS & view.keys():
+            if view[key] not in self.visible_field_ids:
+                restricted[key] = None
         for key in (
             "filters",
             "sortings",
@@ -216,6 +242,9 @@ def get_guest_restriction(user: Any, table: Any) -> Optional[GuestTableRestricti
 
     from jadawel.contrib.database.fields.models import Field
 
+    if not getattr(user, "is_authenticated", False):
+        return None
+
     workspace_id = table.database.workspace_id
     if (
         workspace_roles(workspace_id, [user.id])[user.id]
@@ -225,14 +254,18 @@ def get_guest_restriction(user: Any, table: Any) -> Optional[GuestTableRestricti
 
     level = table_grants_for(workspace_id, [user.id])[user.id].get(table.id)
     visible_field_ids = set()
+    hidden_field_ids = set()
     if level is not None:
-        visible_field_ids = set(
-            Field.objects.filter(table_id=table.id).values_list("id", flat=True)
-        ) - hidden_field_ids_for_guest(user, table)
+        hidden_field_ids = hidden_field_ids_for_guest(user, table)
+        visible_field_ids = (
+            set(Field.objects.filter(table_id=table.id).values_list("id", flat=True))
+            - hidden_field_ids
+        )
 
     return GuestTableRestriction(
         table_id=table.id,
         visible_field_ids=frozenset(visible_field_ids),
+        sees_every_field=level is not None and not hidden_field_ids,
         can_read_history=(
             "database.table.read_row_history" in ALLOWED_BY_LEVEL.get(level, set())
         ),

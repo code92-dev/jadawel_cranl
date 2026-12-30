@@ -1470,7 +1470,10 @@
     "redo": "Redo",
     "undone": "Undone",
     "cannotUndo": "Can't be undone",
-    "more": "and {count} more",
+    "more": {
+      "one": "and 1 more change",
+      "other": "and {count} more changes"
+    },
     "changes": {
       "create_rows": "Rows added: {count}",
       "update_rows": "Rows changed: {count}",

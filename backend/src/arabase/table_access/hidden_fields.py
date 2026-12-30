@@ -104,6 +104,15 @@ def hidden_field_ids_for_guest(user: Any, table: Any) -> Set[int]:
     return hidden & own_field_ids
 
 
+def may_know_public_link(user: Any, table: Any) -> bool:
+    """Whether the public page of a view of `table` shows `user` nothing new.
+
+    It shows its fields to everyone with the link, also the ones hidden from a guest.
+    """
+
+    return not hidden_field_ids_for_guest(user, table)
+
+
 def guest_ids_without_field(
     user_ids: Iterable[int], table: Any, field_id: int
 ) -> Set[int]:

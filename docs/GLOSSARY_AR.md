@@ -190,6 +190,8 @@ Sanad's tool labels and skills repeat them.
 | Try again (step) | إعادة المحاولة | Repeating a step that failed. |
 | Response (step) | الرد على الطلب | The step that sets what a web request's caller gets back; "wait for workflow response" = انتظار رد سير العمل. |
 | Email trigger | عند وصول بريد إلكتروني | Starts a workflow when mail reaches the workflow's own address. |
+| Run (of a workflow) | تشغيل | pl. عمليات التشغيل. "Run 3" = التشغيل 3; a test run is تشغيل تجريبي. Never ركض or شوط. |
+| History (of a workflow) | السجل | Its previous runs. Never تاريخ, which reads as a date. |
 | Cancel a run | إلغاء التشغيل | Stopping a workflow run from its history; "cancelled" = أُلغي. |
 | Sync history (data sync) | سجل المزامنة | Previous runs of a table's data sync. |
 | Needs setup | تحتاج إعدادًا | A step whose settings are still incomplete. |

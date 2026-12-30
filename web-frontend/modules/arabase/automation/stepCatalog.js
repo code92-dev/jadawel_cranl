@@ -8,7 +8,6 @@
  */
 import NodeGraphHandler from '@jadawel/modules/automation/utils/nodeGraphHandler'
 import { isSubstringOfStrings } from '@jadawel/modules/core/utils/string'
-import { pluralKeys } from '@jadawel/modules/core/utils/plural'
 
 /** What starts a workflow, in the order the start screen shows them. */
 export const TRIGGER_CATEGORIES = ['records', 'schedule', 'web', 'messages']
@@ -87,16 +86,6 @@ export function stepEntry(nodeType) {
     // an unknown type brings.
     image: (!known || known.logo ? nodeType?.image : null) || null,
   }
-}
-
-/**
- * A counted message in the reader's plural form ("3 steps", "3 خطوات"): the
- * CLDR category picks a plain key, as `core/utils/plural.js` explains.
- */
-export function counted(vm, base, count, values = {}) {
-  const keys = pluralKeys(base, vm.$i18n.locale, count)
-  const key = keys.find((candidate) => vm.$te(candidate)) || keys.at(-1)
-  return vm.$t(key, { count, ...values })
 }
 
 /**

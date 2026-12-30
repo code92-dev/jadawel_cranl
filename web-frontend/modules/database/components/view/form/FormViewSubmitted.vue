@@ -3,7 +3,8 @@
     <template v-if="isRedirect">
       <div class="form-view__submitted-message">{{ defaultActionMessage }}</div>
       <div class="form-view__redirecting-description">
-        You're being redirected to {{ submitActionRedirectUrl }}.
+        {{ $t('formViewSubmitted.redirecting') }}
+        <bdi dir="ltr">{{ submitActionRedirectUrl }}</bdi>
       </div>
       <div class="form-view__redirecting-loading">
         <div class="loading-absolute-center"></div>
@@ -43,7 +44,7 @@ export default {
   },
   computed: {
     defaultActionMessage() {
-      return 'Thanks for submitting the form!'
+      return this.$t('formViewSubmitted.thanks')
     },
     submitActionMessageOrDefault() {
       return this.submitActionMessage || this.defaultActionMessage

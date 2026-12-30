@@ -7,6 +7,7 @@ from jadawel.contrib.database.rows.exceptions import RowDoesNotExist
 from jadawel.contrib.database.rows.handler import RowHandler
 from jadawel.contrib.database.table.exceptions import TableDoesNotExist
 from jadawel.contrib.database.table.handler import TableHandler
+from jadawel.contrib.database.table.models import Table
 from jadawel.contrib.database.table.operations import (
     ListenToAllDatabaseTableEventsOperationType,
 )
@@ -23,19 +24,19 @@ from jadawel.ws.registries import PageType, PayloadRestriction
 
 
 def get_table_payload_restriction(
-    user: AbstractUser, table_id: int
+    user: AbstractUser, table_id: int, table: Optional[Table] = None
 ) -> Optional[PayloadRestriction]:
     """
     Fork hook: lets a permission manager that hides fields of a table from some users,
-    do so in the realtime events of that table as well. It's the counterpart of
-    `get_additional_hidden_field_ids`. See PATCHES.md.
+    do so in the realtime events and the views of that table as well. It's the
+    counterpart of `get_additional_hidden_field_ids`. See PATCHES.md.
 
     :param user: The user that listens to the events of the table.
     :param table_id: The id of the table.
+    :param table: The table itself, if it is already loaded.
     :return: The restriction, or None if the user may see everything in the table.
     """
 
-    table = None
     for name in settings.PERMISSION_MANAGERS:
         manager = permission_manager_type_registry.get(name)
         callback = getattr(manager, "get_table_payload_restriction", None)

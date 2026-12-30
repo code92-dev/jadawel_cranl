@@ -52,10 +52,8 @@
 </template>
 
 <script>
-import {
-  counted,
-  workflowReadiness,
-} from '@jadawel/modules/arabase/automation/stepCatalog'
+import { workflowReadiness } from '@jadawel/modules/arabase/automation/stepCatalog'
+import { counted } from '@jadawel/modules/core/utils/plural'
 
 /**
  * A floating bar over the canvas: how many steps are set up, the workflow as a
