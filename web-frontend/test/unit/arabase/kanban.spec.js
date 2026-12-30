@@ -1,4 +1,3 @@
-import { viewerHasPermission } from '@jadawel/test/unit/arabase/viewer/viewerPermissions'
 import { KanbanViewType } from '@jadawel/modules/arabase/kanban/viewType'
 import kanbanStore from '@jadawel/modules/arabase/kanban/store'
 
@@ -173,7 +172,7 @@ describe('kanban view type row events', () => {
 })
 
 describe('kanban store', () => {
-  const createStore = (client, hasPermission = () => true) => {
+  const createStore = (client, permissions = 'MEMBER') => {
     const state = kanbanStore.state()
     // Lazy getters: evaluated on access, so they stay fresh after commits —
     // the same contract the real Vuex store gives the actions.
@@ -185,11 +184,7 @@ describe('kanban store', () => {
     }
     // A Vuex-like action context: `this` carries the client the way the real
     // store instance does after `registerModuleNuxtSafe`.
-    const self = {
-      $client: client,
-      getters,
-      app: { $hasPermission: hasPermission },
-    }
+    const self = { $client: client, getters }
     const store = {
       state,
       getters,
@@ -210,7 +205,7 @@ describe('kanban store', () => {
         {
           state,
           getters: localGetters,
-          rootGetters: { 'workspace/getSelected': { id: 1 } },
+          rootGetters: { 'workspace/getSelected': { id: 1, permissions } },
           commit: store.commit,
           dispatch: store.dispatch,
         },
@@ -265,15 +260,19 @@ describe('kanban store', () => {
       group_bys: [],
     }
 
-    await createStore({ get }).dispatch('fetch', { view })
-    expect(requests).toHaveLength(1 + STACKS.length)
-    for (const params of requests) {
-      expect(params).not.toHaveProperty('filters')
-      expect(params).not.toHaveProperty('order_by')
+    // A guest may not change the view either, but gets it as it was made for them.
+    for (const permissions of ['ADMIN', 'MEMBER', 'GUEST']) {
+      requests.length = 0
+      await createStore({ get }, permissions).dispatch('fetch', { view })
+      expect(requests).toHaveLength(1 + STACKS.length)
+      for (const params of requests) {
+        expect(params).not.toHaveProperty('filters')
+        expect(params).not.toHaveProperty('order_by')
+      }
     }
 
     requests.length = 0
-    await createStore({ get }, viewerHasPermission).dispatch('fetch', { view })
+    await createStore({ get }, 'VIEWER').dispatch('fetch', { view })
     expect(requests).toHaveLength(1 + STACKS.length)
     for (const params of requests) {
       expect(JSON.parse(params.filters).filters).toEqual([

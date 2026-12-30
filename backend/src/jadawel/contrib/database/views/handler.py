@@ -110,7 +110,10 @@ from jadawel.contrib.database.views.registries import (
     ViewType,
     view_ownership_type_registry,
 )
-from jadawel.contrib.database.views.view_filter_groups import ViewGroupedFiltersAdapter
+from jadawel.contrib.database.views.view_filter_groups import (
+    HiddenFieldFiltersAdapter,
+    ViewGroupedFiltersAdapter,
+)
 from jadawel.core.db import specific_iterator, sql, transaction_atomic
 from jadawel.core.exceptions import PermissionDenied
 from jadawel.core.handler import CoreHandler
@@ -1693,6 +1696,23 @@ class ViewHandler(metaclass=jadawel_trace_methods(tracer)):
 
         filter_builder = self.get_filter_builder(view, model)
         return filter_builder.apply_to_queryset(queryset)
+
+    def apply_filters_on_hidden_fields(
+        self, view: View, queryset: QuerySet, hidden_field_ids: Optional[Set[int]]
+    ) -> QuerySet:
+        """
+        Fork: applies what must keep counting of the view's filters when the user
+        brings their own, because it is about fields they can't see. See PATCHES.md.
+        """
+
+        if not hidden_field_ids or view.filters_disabled:
+            return queryset
+
+        adapter = HiddenFieldFiltersAdapter(view, queryset.model, hidden_field_ids)
+        if not adapter.filters:
+            return queryset
+        builder = AdvancedFilterBuilder(adapter).construct_filter_builder()
+        return builder.apply_to_queryset(queryset)
 
     def list_filters(self, user: AbstractUser, view_id: int) -> QuerySet[ViewFilter]:
         """
@@ -3485,6 +3505,10 @@ class ViewHandler(metaclass=jadawel_trace_methods(tracer)):
                     if adhoc_filters.has_any_filters
                     else self.apply_filters(view, queryset)
                 )
+                if adhoc_filters.has_any_filters and not skip_perm_check:
+                    queryset = self.apply_filters_on_hidden_fields(
+                        view, queryset, self._get_hidden_field_ids(user, view)
+                    )
 
         if search is not None:
             queryset = queryset.search_all_fields(

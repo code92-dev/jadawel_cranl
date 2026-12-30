@@ -191,7 +191,9 @@ def get_view_filtered_queryset(
 
     :param user: The user on whose behalf the filtered queryset is requested. This is
         needed for permission checks.
-    :param view: The view to filter the queryset by.
+    :param view: The view to filter the queryset by. Its own filters on hidden fields
+        keep counting when there are ad hoc filters: the user can't see that they are
+        there, so leaving them out would show rows nobody meant to show.
     :param filters: The adhoc filters to apply to the queryset.
     :param order_by: The order by string to apply to the queryset.
     :param query_params: The query parameters to apply to the queryset.
@@ -234,6 +236,9 @@ def get_view_filtered_queryset(
         if visible_field_ids is not None:
             filters.only_filter_by_field_ids = visible_field_ids
         queryset = filters.apply_to_queryset(model, queryset)
+        queryset = ViewHandler().apply_filters_on_hidden_fields(
+            view, queryset, hidden_field_ids
+        )
     return queryset
 
 
