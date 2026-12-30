@@ -27,14 +27,16 @@ def is_unknown_to_signed_out_visitor(formula, resolved_value, dispatch_context) 
     if str(resolved_value).strip():
         return False
 
-    # Only applications have visitors. Automations and dashboards don't.
+    # Only the pages of an application have visitors. A dashboard has a request too,
+    # but no page.
+    page = getattr(dispatch_context, "page", None)
     visitor = getattr(
         getattr(dispatch_context, "request", None), "user_source_user", None
     )
-    if visitor is None or visitor.is_authenticated:
+    if page is None or visitor is None or visitor.is_authenticated:
         return False
 
-    return _depends_on_visitor(formula, dispatch_context.page, set())
+    return _depends_on_visitor(formula, page, set())
 
 
 def _depends_on_visitor(formula, page, seen: set[int]) -> bool:
