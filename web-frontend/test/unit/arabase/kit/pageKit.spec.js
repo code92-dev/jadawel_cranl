@@ -156,7 +156,7 @@ describe('Table', () => {
     expect($('tbody tr').textContent).toBe('INV-001Noura0.10Sent')
     expect(text()).toContain('of 25')
     await click(button('Next'))
-    expect($$('tbody tr')).toHaveLength(5)
+    await vi.waitFor(() => expect($$('tbody tr')).toHaveLength(5))
     expect(calls('list').at(-1)).toMatchObject({ page: 2, size: 20 })
   })
 
