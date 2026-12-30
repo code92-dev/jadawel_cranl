@@ -460,6 +460,9 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ("rest_framework.renderers.JSONRenderer",),
     "DEFAULT_SCHEMA_CLASS": "jadawel.api.openapi.AutoSchema",
     "NUM_PROXIES": JADAWEL_NUM_PROXIES,
+    # DRF 3.18 reports the errors of a `many=True` serializer as a dict keyed by
+    # index. API clients and the file import report rely on the list format.
+    "LIST_SERIALIZER_ERRORS_AS_DICT": False,
 }
 
 # Throttling / rate-limiting — see docs/installation/configuration.md

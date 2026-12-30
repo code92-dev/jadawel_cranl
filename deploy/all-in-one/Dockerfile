@@ -3,7 +3,7 @@ ARG GID="9999"
 
 ARG BACKEND_IMAGE=jadawel/backend
 ARG WEBFRONTEND_IMAGE=jadawel/web-frontend
-ARG CADDY_VERSION=2.11.1
+ARG CADDY_VERSION=2.11.7
 # hadolint ignore=DL3006
 FROM ${BACKEND_IMAGE} AS backend_image
 # hadolint ignore=DL3006
@@ -13,7 +13,7 @@ FROM caddy:${CADDY_VERSION} AS caddy_image
 # =============================================================================
 # Base - system dependencies (cached independently of source images)
 # =============================================================================
-FROM python:3.14.6-slim-trixie AS base
+FROM python:3.14.11-slim-trixie AS base
 ARG UID
 ARG GID
 

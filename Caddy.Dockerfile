@@ -1,3 +1,3 @@
-FROM caddy:2.11.1
+FROM caddy:2.11.7
 
 COPY Caddyfile /etc/caddy/Caddyfile
