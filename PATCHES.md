@@ -2335,6 +2335,13 @@ adapted.
 | ---- | ------ | ------ |
 | `backend/src/jadawel/contrib/database/api/views/utils.py` | Asks the plugins `may_write_by_form(user, table)` | A form that isn't shared is no way around the role |
 | `backend/src/jadawel/contrib/database/api/views/form/views.py` | Submitting and uploading treat a viewer as a visitor; an edit row link is refused for a signed-in viewer | Those two ways to change a row check no operation |
+| `backend/src/jadawel/config/settings/base.py` | `EditLinkMiddleware` as the innermost middleware | A data source, a stored result or a pasted text gave a viewer an edit row link |
+| `backend/src/jadawel/ws/consumers.py` | `send_json()` lets a plugin filter every realtime message (`filter_realtime_message`) | Same, for an open window |
+| `backend/src/jadawel/contrib/database/api/views/utils.py`, `contrib/database/mcp/services.py` | The hook `get_hidden_field_ids` takes several tables | The schema of many tables asked once per table |
+| `backend/src/jadawel/contrib/database/api/views/utils.py`, `views/handler.py` | `get_public_view_by_slug()` asks the plugins `is_visitor_of_table(user, table)` | A viewer couldn't open an unshared form when the table had an edit row field |
+| `backend/src/jadawel/contrib/database/views/view_filter_groups.py`, `views/handler.py`, `api/views/utils.py` | Ad hoc filters no longer replace the view's filters on fields that are hidden from the person | A table guest got rows the view keeps out, as soon as they filtered themselves |
+| `backend/src/jadawel/contrib/database/field_rules/actions.py` | Undoing and redoing check `SetFieldRuleOperationType` | They checked nothing |
+| `backend/src/jadawel/core/job_types.py` | Duplicating an application is refused before the job starts | The job was accepted and then failed |
 | `backend/src/jadawel/contrib/database/export/file_writer.py`, `export/handler.py` | Fields hidden from the person are left out of the file | An export contained the edit row links |
 | `backend/src/jadawel/core/mcp/registries.py`, `core/mcp/__init__.py` | `register_tool_filter()`, asked when tools are listed and called | A viewer's assistant only gets the tools that read |
 | `backend/src/jadawel/core/import_export/handler.py`, `core/job_types.py`, `api/workspaces/views.py` | `get_workspace_to_import_into_or_raise()` also asks for the right to create applications | An import only asked for the right to export |
