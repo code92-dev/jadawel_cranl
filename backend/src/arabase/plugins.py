@@ -15,16 +15,26 @@ class ArabasePlugin(Plugin):
     type = "arabase"
 
     def get_hidden_field_ids(self, user, table):
-        """Core hook: hide fields that read outside a guest's granted tables.
+        """Core hook: hide fields that read outside a guest's granted tables, and the
+        links with which a viewer could change a row.
 
         Called from `contrib/database/api/views/utils.py` for every field list
-        and row payload. Returns an empty set for anyone who is not a table
-        guest, which is every normal member.
+        and row payload. Returns an empty set for every normal member.
         """
 
+        from arabase.permissions.edit_row_links import hidden_field_ids_for_viewer
         from arabase.table_access.hidden_fields import hidden_field_ids_for_guest
 
-        return hidden_field_ids_for_guest(user, table)
+        return hidden_field_ids_for_guest(user, table) | hidden_field_ids_for_viewer(
+            user, table
+        )
+
+    def may_write_by_form(self, user, table):
+        """Core hook: a viewer changes nothing as a member of the workspace."""
+
+        from arabase.permissions.viewer_role import is_viewer
+
+        return not is_viewer(user, table.database.workspace_id)
 
     def get_user_ids_without_field(self, user_ids, table, field_id):
         """Core hook: the same for one field and the recipients of a notification."""

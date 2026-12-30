@@ -199,7 +199,11 @@ class QuerysetSerializer(abc.ABC):
 
     @classmethod
     def for_table(
-        cls, table, include_row_id=True, include_primary_field=True
+        cls,
+        table,
+        include_row_id=True,
+        include_primary_field=True,
+        hidden_field_ids=(),
     ) -> "QuerysetSerializer":
         """
         Generates a queryset serializer for the provided table.
@@ -207,12 +211,17 @@ class QuerysetSerializer(abc.ABC):
         :param include_row_id: Whether to include the row id column in the export.
         :param include_primary_field: Whether to include the primary field column
             in the export.
+        :param hidden_field_ids: Fork: the fields the user may not see. See PATCHES.md.
         :return: A QuerysetSerializer ready to serialize the table.
         """
 
         model = table.get_model()
         qs = model.objects.all().enhance_by_fields()
-        ordered_field_objects = model._field_objects.values()
+        ordered_field_objects = [
+            field_object
+            for field_object in model._field_objects.values()
+            if field_object["field"].id not in hidden_field_ids
+        ]
         return cls(
             qs,
             ordered_field_objects,
@@ -227,6 +236,7 @@ class QuerysetSerializer(abc.ABC):
         visible_field_ids_in_order=None,
         include_row_id=True,
         include_primary_field=True,
+        hidden_field_ids=(),
     ) -> "QuerysetSerializer":
         """
         Generates a queryset serializer for the provided view according to it's view
@@ -239,6 +249,7 @@ class QuerysetSerializer(abc.ABC):
         :param include_row_id: Whether to include the row id column in the export.
         :param include_primary_field: Whether to include the primary field column
             in the export.
+        :param hidden_field_ids: Fork: the fields the user may not see. See PATCHES.md.
         :return: A QuerysetSerializer ready to serialize the table.
         """
 
@@ -246,6 +257,11 @@ class QuerysetSerializer(abc.ABC):
         visible_field_objects_in_view, model = view_type.get_visible_fields_and_model(
             view
         )
+        visible_field_objects_in_view = [
+            field_object
+            for field_object in visible_field_objects_in_view
+            if field_object["field"].id not in hidden_field_ids
+        ]
         if visible_field_ids_in_order is None:
             fields = visible_field_objects_in_view
         else:

@@ -385,6 +385,12 @@ def _open_file_and_run_export(job: ExportJob) -> ExportJob:
     include_row_id = job.export_options.pop("include_row_id", True)
     include_primary_field = job.export_options.pop("include_primary_field", True)
     only_by_field_ids = None
+    # Fork: some fields are hidden from the person who exports. See PATCHES.md.
+    from jadawel.contrib.database.api.views.utils import get_additional_hidden_field_ids
+
+    hidden_field_ids = (
+        get_additional_hidden_field_ids(job.user, job.table) if job.user else set()
+    )
 
     with _create_storage_dir_if_missing_and_open(storage_location) as file:
         queryset_serializer_class = exporter.queryset_serializer_class
@@ -393,6 +399,7 @@ def _open_file_and_run_export(job: ExportJob) -> ExportJob:
                 job.table,
                 include_row_id=include_row_id,
                 include_primary_field=include_primary_field,
+                hidden_field_ids=hidden_field_ids,
             )
         else:
             serializer, visible_fields_in_view = queryset_serializer_class.for_view(
@@ -400,6 +407,7 @@ def _open_file_and_run_export(job: ExportJob) -> ExportJob:
                 visible_fields_in_order,
                 include_row_id=include_row_id,
                 include_primary_field=include_primary_field,
+                hidden_field_ids=hidden_field_ids,
             )
             only_by_field_ids = [f["field"].id for f in visible_fields_in_view]
 

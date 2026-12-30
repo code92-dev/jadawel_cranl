@@ -1,3 +1,4 @@
+from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
@@ -28,7 +29,10 @@ from jadawel.contrib.database.api.views.errors import (
     ERROR_NO_AUTHORIZATION_TO_PUBLICLY_SHARED_VIEW,
     ERROR_VIEW_DOES_NOT_EXIST,
 )
-from jadawel.contrib.database.api.views.utils import get_public_view_authorization_token
+from jadawel.contrib.database.api.views.utils import (
+    get_public_view_authorization_token,
+    may_write_by_form,
+)
 from jadawel.contrib.database.fields.exceptions import FieldDataConstraintException
 from jadawel.contrib.database.fields.models import (
     FileField,
@@ -50,6 +54,7 @@ from jadawel.contrib.database.views.handler import ViewHandler
 from jadawel.contrib.database.views.models import FormView
 from jadawel.contrib.database.views.registries import view_ownership_type_registry
 from jadawel.core.action.registries import action_type_registry
+from jadawel.core.exceptions import PermissionDenied
 from jadawel.core.user_files.exceptions import (
     FileSizeTooLargeError,
     InvalidFileStreamError,
@@ -68,6 +73,36 @@ from .exceptions import (
 )
 from .serializers import FormViewSubmittedSerializer, PublicFormViewSerializer
 from .utils import build_field_kwargs_for_options, decode_and_validate_edit_token
+
+
+def get_form_to_fill_in(request: Request, slug: str) -> FormView:
+    """
+    Fork: a member of the workspace fills in a form that isn't shared, or without its
+    password. Who may not write there as a member is a visitor. See PATCHES.md.
+    """
+
+    def get_form(user):
+        return ViewHandler().get_public_view_by_slug(
+            user,
+            slug,
+            view_model=FormView,
+            authorization_token=get_public_view_authorization_token(request),
+        )
+
+    form = get_form(request.user)
+    if not may_write_by_form(request.user, form.table):
+        form = get_form(AnonymousUser())
+    return form
+
+
+def raise_if_may_not_edit_row(request: Request, form: FormView) -> None:
+    """
+    Fork: the link of a row works for everyone who has it, except for someone who is
+    signed in and may only read the table. See PATCHES.md.
+    """
+
+    if not may_write_by_form(request.user, form.table):
+        raise PermissionDenied(request.user)
 
 
 class SubmitFormViewView(APIView):
@@ -154,13 +189,7 @@ class SubmitFormViewView(APIView):
     )
     @transaction.atomic
     def post(self, request: Request, slug: str) -> Response:
-        handler = ViewHandler()
-        form = handler.get_public_view_by_slug(
-            request.user,
-            slug,
-            view_model=FormView,
-            authorization_token=get_public_view_authorization_token(request),
-        )
+        form = get_form_to_fill_in(request, slug)
         view_ownership_type_registry.get(
             form.ownership_type
         ).before_form_view_submitted(form, request)
@@ -253,6 +282,7 @@ class EditRowFormViewView(APIView):
             view_model=FormView,
             authorization_token=get_public_view_authorization_token(request),
         )
+        raise_if_may_not_edit_row(request, form)
         cell_uuid, field_id = decode_and_validate_edit_token(form, row_token)
 
         model = form.table.get_model()
@@ -340,6 +370,7 @@ class EditRowFormViewView(APIView):
             authorization_token=get_public_view_authorization_token(request),
         )
 
+        raise_if_may_not_edit_row(request, form)
         cell_uuid, field_id = decode_and_validate_edit_token(form, row_token)
         data = request.data
 
@@ -427,12 +458,7 @@ class FormUploadFileView(APIView):
             raise InvalidFileStreamError("No file was provided.")
 
         # Make sure that the form provided has a public file field.
-        view = ViewHandler().get_public_view_by_slug(
-            request.user,
-            slug,
-            FormView,
-            authorization_token=get_public_view_authorization_token(request),
-        )
+        view = get_form_to_fill_in(request, slug)
         has_public_file_field = FileField.objects.filter(
             formview=view, formviewfieldoptions__enabled=True
         ).exists()
