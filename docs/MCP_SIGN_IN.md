@@ -98,8 +98,9 @@ history belongs to the endpoint row.
 - An app reaches only what its own connection changed: not the person's work in the
   browser, not another connection's, not another workspace's.
 - Everything one tool call changed is undone together, or nothing is.
-- `undo` with `skip` leaves the latest changes in place for good and undoes the one
-  before them.
+- `undo` with `skip` leaves the latest changes in place and undoes the one before them.
+  The app can't undo the skipped ones any more, the person still can.
+- What the person undid in the settings can't be redone by the app.
 - Changes can be undone for about two hours (`MINUTES_UNTIL_ACTION_CLEANED_UP`).
 - `undo` and `redo` have their own group in the tool list. An app that may only read
   doesn't get them, and a change is only replayed when the connection may still use a
@@ -108,8 +109,10 @@ history belongs to the endpoint row.
 Undo is refused, and nothing changes, when:
 
 - somebody changed the same data afterwards. For created rows any cell counts; for
-  changed rows only the cells the app wrote. The browser's own undo overwrites such
-  work, an app's undo doesn't;
+  changed rows only the cells the app wrote; for a changed field type and a deleted
+  field or table any row of the table. An undo in the browser counts as a change too.
+  The browser's own undo overwrites such work, an app's undo doesn't;
+- a newer change of the same field by the same app is still in effect;
 - the person lost the permission, or the item no longer exists;
 - the change touches a field that is protected on this connection now, even if it was
   protected only later.

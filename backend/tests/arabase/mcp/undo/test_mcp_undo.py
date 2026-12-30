@@ -5,10 +5,12 @@ boundary and the answers are the ones a client gets.
 """
 
 import json
+from threading import Event, Thread
 
 from django.contrib.auth import get_user_model
-from django.db import transaction
+from django.db import connection, transaction
 from django.test import override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 import pytest
@@ -23,8 +25,16 @@ from arabase.mcp.protection.artifact_commands import (
     submit_mcp_page_change,
 )
 from arabase.mcp.protection.models import MCPProtectedField
+from arabase.mcp.protection.policy_state import get_mcp_protection_policy_state
 from arabase.mcp.tool_catalog import GROUP_UNDO
-from arabase.mcp.undo.guards import _GUARDS, _TOOLS, is_undoable
+from arabase.mcp.undo import guards
+from arabase.mcp.undo.guards import (
+    _GUARDS,
+    _TOOLS,
+    Replay,
+    check_replay,
+    is_undoable,
+)
 from arabase.mcp.undo.session import (
     REPLAY_TOOLS,
     mcp_undo_session,
@@ -98,7 +108,10 @@ def run(endpoint, name, args):
 
     tool = mcp_tool_registry.get(name)
     try:
-        return mcp_tool_registry.call_sync(tool, endpoint, tool.input_schema(**args))
+        with transaction.atomic():
+            return mcp_tool_registry.call_sync(
+                tool, endpoint, tool.input_schema(**args)
+            )
     finally:
         local_cache.clear()
 
@@ -1007,3 +1020,303 @@ def test_nobody_else_reaches_the_changes_of_a_connection(
     assert other.get().json() == {"changes": []}
     assert other.post(change_id, "undo").json()["status"] == "nothing_to_undo"
     assert len(setup.rows()) == 1
+
+
+# -- newer work that the assistant's own undo must not hide ---------------------------
+
+
+def convert_city_to_number(setup):
+    run(
+        setup.endpoint,
+        "update_fields",
+        {"fields": [{"id": setup.city.id, "type": "number"}]},
+    )
+
+
+def edit_in_browser(setup, row_id, field, value):
+    UpdateRowsActionType.do(
+        setup.colleague, setup.table, [{"id": row_id, field.db_column: value}]
+    )
+    local_cache.clear()
+
+
+def cells(setup, field):
+    return list(setup.table.get_model().objects.values_list(field.db_column, flat=True))
+
+
+@pytest.mark.django_db
+def test_undoing_a_row_change_does_not_hide_a_colleagues_edit(setup):
+    (row,) = setup.create("A")
+    setup.update(row, City="12")
+    convert_city_to_number(setup)
+    setup.update(row, Name="B")
+    edit_in_browser(setup, row, setup.city, 99)
+
+    assert setup.undo()["changes"][0]["change"] == "update_rows"
+    setup.assert_refused("changed_since")
+    assert cells(setup, setup.city) == [99]
+
+
+@pytest.mark.django_db
+def test_undoing_a_row_change_does_not_hide_a_protected_assistants_edit(setup):
+    (row,) = setup.create("A")
+    convert_city_to_number(setup)
+    setup.update(row, Name="B")
+    other = setup.create_endpoint()
+    setup.protect(setup.name, other)
+    call(
+        other,
+        "update_rows",
+        table_id=setup.table.id,
+        rows=[{"id": row, "City": 99}],
+    )
+
+    assert setup.undo()["changes"][0]["change"] == "update_rows"
+    setup.assert_refused("changed_since")
+    assert cells(setup, setup.city) == [99]
+
+
+@pytest.mark.django_db
+def test_a_new_table_with_a_hidden_colleagues_edit_stays(setup):
+    call(
+        setup.endpoint,
+        "create_table",
+        database_id=setup.database.id,
+        name="Orders",
+        fields=[{"name": "Note", "type": "text"}],
+    )
+    table = Table.objects.get(name="Orders")
+    primary = table.field_set.get(primary=True)
+    note = table.field_set.get(name="Note")
+    # A row that was there right after the call, as a template would leave it.
+    row = table.get_model().objects.create()
+    table.get_model().objects.update(updated_on=table.created_on)
+    call(
+        setup.endpoint,
+        "update_rows",
+        table_id=table.id,
+        rows=[{"id": row.id, primary.name: "B"}],
+    )
+    UpdateRowsActionType.do(
+        setup.colleague, table, [{"id": row.id, note.db_column: "mine"}]
+    )
+
+    assert setup.undo()["changes"][0]["change"] == "update_rows"
+    setup.assert_refused("changed_since")
+    assert Table.objects.filter(id=table.id).exists()
+
+
+@pytest.mark.django_db
+def test_row_and_field_changes_go_back_and_forth_together(setup):
+    (row,) = setup.create("A")
+    setup.update(row, City="12")
+    convert_city_to_number(setup)
+    setup.update(row, City=5)
+    for _ in range(2):
+        for _ in range(3):
+            answer = setup.undo()
+            assert answer["status"] == "undone", answer
+        assert setup.rows() == [("A", None)]
+        for _ in range(3):
+            answer = setup.redo()
+            assert answer["status"] == "redone", answer
+        assert cells(setup, setup.city) == [5]
+
+
+@pytest.mark.django_db
+def test_a_field_deletion_is_not_redone_over_newer_data(setup):
+    (row,) = setup.create("A")
+    run(setup.endpoint, "delete_fields", {"field_ids": [setup.city.id]})
+    assert setup.undo()["status"] == "undone"
+    assert setup.redo()["status"] == "redone"
+    assert setup.undo()["status"] == "undone"
+
+    edit_in_browser(setup, row, setup.city, "Jeddah")
+    setup.assert_refused("changed_since", setup.redo())
+    assert setup.rows() == [("A", "Jeddah")]
+
+
+@pytest.mark.django_db
+def test_a_field_deletion_is_not_redone_after_the_field_was_changed(setup):
+    run(setup.endpoint, "delete_fields", {"field_ids": [setup.city.id]})
+    assert setup.undo()["status"] == "undone"
+    UpdateFieldActionType.do(
+        setup.colleague,
+        FieldHandler().get_specific_field_for_update(setup.city.id),
+        name="Place",
+    )
+    setup.assert_refused("changed_since", setup.redo())
+    assert Field.objects.filter(id=setup.city.id).exists()
+
+
+@pytest.mark.django_db
+def test_an_undo_in_the_browser_counts_as_a_newer_change(setup):
+    set_untrusted_client_session_id(setup.colleague, "tab")
+    UpdateFieldActionType.do(
+        setup.colleague,
+        FieldHandler().get_specific_field_for_update(setup.city.id),
+        name="Place",
+    )
+    run(
+        setup.endpoint,
+        "update_fields",
+        {"fields": [{"id": setup.city.id, "name": "Town"}]},
+    )
+    action = Action.objects.get(session="tab")
+    (undone,) = ActionHandler.undo(setup.colleague, [action.scope], "tab")
+    assert undone.error is None
+    assert Field.objects.get(id=setup.city.id).name == "City"
+
+    setup.assert_refused("changed_since")
+    assert Field.objects.get(id=setup.city.id).name == "City"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("change", ["update_field", "create_field"])
+def test_nobody_can_write_between_the_comparison_and_the_undo(setup, change):
+    if change == "update_field":
+        convert_city_to_number(setup)
+    else:
+        run(
+            setup.endpoint,
+            "create_fields",
+            {"table_id": setup.table.id, "fields": [{"name": "X", "type": "text"}]},
+        )
+    action = Action.objects.get(type=change)
+    replay = Replay(
+        setup.endpoint, get_mcp_protection_policy_state(setup.endpoint), action, False
+    )
+    # The change itself locked the table for the rest of this test's transaction, so
+    # look at the statements instead of the lock.
+    with CaptureQueriesContext(connection) as queries:
+        check_replay(replay)
+    statements = [query["sql"] for query in queries]
+    lock = next(i for i, sql in enumerate(statements) if "LOCK TABLE" in sql)
+    name = setup.table.get_database_table_name()
+    assert name in statements[lock]
+    compared = [i for i, sql in enumerate(statements) if f'FROM "{name}"' in sql]
+    assert compared and lock < min(compared)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_edit_that_is_being_saved_makes_the_undo_wait_or_give_up(setup, monkeypatch):
+    monkeypatch.setattr(guards, "_LOCK_TIMEOUT", "200ms")
+    (row,) = setup.create("A")
+    convert_city_to_number(setup)
+    written, finish = Event(), Event()
+
+    def edit_slowly():
+        try:
+            with transaction.atomic():
+                edit_in_browser(setup, row, setup.city, 99)
+                written.set()
+                finish.wait(20)
+        finally:
+            written.set()
+            connection.close()
+
+    thread = Thread(target=edit_slowly)
+    thread.start()
+    try:
+        assert written.wait(20)
+        setup.assert_refused("busy")
+    finally:
+        finish.set()
+        thread.join()
+    setup.assert_refused("changed_since")
+    assert cells(setup, setup.city) == [99]
+
+
+# -- what the person decided ------------------------------------------------------------
+
+
+@pytest.mark.django_db
+def test_an_older_field_change_stays_under_a_newer_one(setup, api_client, data_fixture):
+    api = Api(api_client, data_fixture, setup.endpoint)
+    for name in ("Town", "Place"):
+        run(
+            setup.endpoint,
+            "update_fields",
+            {"fields": [{"id": setup.city.id, "name": name}]},
+        )
+    newest, oldest = api.get().json()["changes"]
+    answer = api.post(oldest["id"], "undo").json()
+    assert (answer["status"], answer.get("reason")) == ("refused", "changed_since")
+    assert Field.objects.get(id=setup.city.id).name == "Place"
+
+    assert api.post(newest["id"], "undo").json()["status"] == "undone"
+    assert api.post(oldest["id"], "undo").json()["status"] == "undone"
+    assert Field.objects.get(id=setup.city.id).name == "City"
+    assert api.post(oldest["id"], "redo").json()["status"] == "redone"
+    assert api.post(newest["id"], "redo").json()["status"] == "redone"
+    assert Field.objects.get(id=setup.city.id).name == "Place"
+
+
+@pytest.mark.django_db
+def test_an_assistant_cannot_redo_what_the_person_undid(
+    setup, api_client, data_fixture
+):
+    api = Api(api_client, data_fixture, setup.endpoint)
+    setup.create("A")
+    change_id = api.get().json()["changes"][0]["id"]
+    assert api.post(change_id, "undo").json()["status"] == "undone"
+
+    assert setup.redo()["status"] == "nothing_to_redo"
+    assert setup.rows() == []
+
+    # The person can, and then it is a change of the assistant again.
+    (change,) = api.get().json()["changes"]
+    assert (change["undone"], change["can_redo"]) == (True, True)
+    assert api.post(change_id, "redo").json()["status"] == "redone"
+    assert setup.undo()["status"] == "undone"
+    assert setup.redo()["status"] == "redone"
+
+
+@pytest.mark.django_db
+def test_the_person_still_sees_a_change_that_undo_skipped(
+    setup, api_client, data_fixture
+):
+    api = Api(api_client, data_fixture, setup.endpoint)
+    setup.create("A")
+    setup.create("B")
+    assert setup.undo(skip=1)["status"] == "undone"
+    assert setup.undo()["status"] == "nothing_to_undo"
+
+    skipped, undone = api.get().json()["changes"]
+    assert (skipped["undone"], skipped["can_undo"]) == (False, True)
+    assert undone["undone"] is True
+    assert api.post(skipped["id"], "undo").json()["status"] == "undone"
+    assert setup.rows() == []
+
+    # Neither the person's undo nor their redo gives it back to the assistant.
+    assert api.post(skipped["id"], "redo").json()["status"] == "redone"
+    assert setup.undo()["status"] == "nothing_to_undo"
+    assert [name for name, _ in setup.rows()] == ["B"]
+
+
+# -- deleted rows of a protected table -----------------------------------------------------
+
+
+@pytest.mark.django_db
+@database_vault
+def test_deleting_protected_rows_keeps_no_values_in_the_undo_history(setup):
+    (row,) = setup.create("canary-name")
+    setup.edit_as_colleague(row, setup.city, "canary-city")
+    setup.protect(setup.city)
+    call(setup.endpoint, "delete_rows", table_id=setup.table.id, row_ids=[row])
+
+    action = Action.objects.get(type="delete_rows")
+    assert "canary" not in json.dumps(action.params)
+    # The history still tells that the row was deleted.
+    assert RowHistory.objects.filter(row_id=row, action_type="delete_rows").exists()
+
+    assert setup.undo()["status"] == "undone"
+    assert setup.rows() == [("canary-name", "canary-city")]
+    assert setup.redo()["status"] == "redone"
+    assert setup.rows() == []
+    assert setup.undo()["status"] == "undone"
+    assert "canary" not in json.dumps(Action.objects.get(id=action.id).params)
+
+    edit_in_browser(setup, row, setup.name, "newer")
+    setup.assert_refused("changed_since", setup.redo())
+    assert setup.rows() == [("newer", "canary-city")]

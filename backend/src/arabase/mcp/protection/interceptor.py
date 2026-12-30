@@ -135,6 +135,25 @@ def intercept_mcp_tool_call(
         contract = get_mcp_tool_protection_contract(tool.type)
     except ImproperlyConfigured as exc:
         raise protection_unavailable() from exc
+    protected_field_ids = tuple(
+        field.field_id
+        for field in policy.protected_fields
+        if field.table_id == getattr(args, "table_id", None)
+    )
+    if tool.type == "delete_rows" and protected_field_ids:
+        with transaction.atomic():
+            verify_policy_snapshot(endpoint, policy, lock=True)
+            # The rows go to the trash. Their values stay out of the undo history.
+            with content_blind_mcp_mutation(
+                endpoint=endpoint,
+                tool_type=tool.type,
+                table_id=args.table_id,
+                row_count=len(args.row_ids),
+                policy_revision=policy.revision,
+                access_generation=policy.access_generation,
+                protected_field_ids=protected_field_ids,
+            ):
+                return execute()
     # Metadata tools never return cell values.  Page tools own their artifact
     # draft/approval and runtime projection checks; they must not be treated as
     # ordinary row tools, which would reject every protected page call before
@@ -176,11 +195,7 @@ def intercept_mcp_tool_call(
                     row_count=len(args.rows),
                     policy_revision=policy.revision,
                     access_generation=policy.access_generation,
-                    protected_field_ids=tuple(
-                        field.field_id
-                        for field in policy.protected_fields
-                        if field.table_id == args.table_id
-                    ),
+                    protected_field_ids=protected_field_ids,
                 ):
                     result = execute()
             else:
