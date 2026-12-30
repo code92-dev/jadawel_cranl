@@ -319,6 +319,7 @@ services:
     environment:
       # Controls what port the Caddy server binds to inside its container.
       JADAWEL_CADDY_ADDRESSES: ${JADAWEL_CADDY_ADDRESSES:-:80}
+      JADAWEL_CADDY_MAX_HEADER_SIZE: ${JADAWEL_CADDY_MAX_HEADER_SIZE:-64KiB}
       PRIVATE_WEB_FRONTEND_URL: ${PRIVATE_WEB_FRONTEND_URL:-http://web-frontend:3000}
       PRIVATE_BACKEND_URL: ${PRIVATE_BACKEND_URL:-http://backend:8000}
       JADAWEL_PUBLIC_URL: ${JADAWEL_PUBLIC_URL:-}

@@ -3,6 +3,19 @@
         ask {$PRIVATE_BACKEND_URL:localhost:8000}/api/builder/domains/ask-public-domain-exists/
     }
 
+    # Largest request line plus headers Caddy accepts; anything longer gets a 431.
+    # Caddy 2.11.7 lowered its own default to about 16 KiB, which is too short for
+    # a view link carrying many filters.
+    #
+    # Caddy refuses to start with two `servers` blocks for the same listener. If
+    # JADAWEL_CADDY_GLOBAL_CONF holds a catch-all `servers {` block, set
+    # JADAWEL_CADDY_DEFAULT_SERVERS_LISTENER to a name no site listens on, such as
+    # `off`, so that this block applies to nothing. The all-in-one image does that
+    # by itself. Empty means every listener.
+    servers {$JADAWEL_CADDY_DEFAULT_SERVERS_LISTENER} {
+        max_header_size {$JADAWEL_CADDY_MAX_HEADER_SIZE:64KiB}
+    }
+
     {$JADAWEL_CADDY_GLOBAL_CONF}
 }
 

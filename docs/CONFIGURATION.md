@@ -129,6 +129,14 @@ only after measuring both steady-state memory and p95 document latency.
 | `JADAWEL_IMPORT_ARCHIVE_MAX_JSON_SIZE_MB` | Maximum expanded size of an application-data JSON entry. The manifest has a stricter built-in 8 MiB ceiling. | `64` |
 | `JADAWEL_FORMULA_RANGE_MAX_ITEMS` | Maximum number of items the `range()` formula function may generate. The same value is exposed to the browser as `NUXT_PUBLIC_JADAWEL_FORMULA_RANGE_MAX_ITEMS`; both sides must stay in sync or the backend rejects a range the frontend accepted (or vice versa). | `10000` |
 
+### Reverse proxy (Caddy)
+
+| Variable | Description | Default |
+|---|---|---|
+| `JADAWEL_CADDY_MAX_HEADER_SIZE` | Largest request line plus headers Caddy accepts, for example `128KiB`. Longer requests get a `431`. Links that carry many view filters need more than Caddy's own default of about 16 KiB. | `64KiB` |
+| `JADAWEL_CADDY_GLOBAL_CONF` | Extra text for the Caddyfile's global options block. If it holds a `servers {` block without an address, the size above no longer applies: add `max_header_size` to that block yourself. A block with an address, such as `servers :443 {`, takes over for that address only. | — |
+| `JADAWEL_CADDY_DEFAULT_SERVERS_LISTENER` | Listener the shipped `servers` block applies to; empty means all. The all-in-one image sets it to `off` when `JADAWEL_CADDY_GLOBAL_CONF` has its own `servers {` block, because Caddy does not start with two. With the separate Caddy image, set it to `off` yourself in that case. | — |
+
 ### General object cache
 
 `JADAWEL_CACHE_TTL_SECONDS` bounds the Redis-backed cache of `Settings`, `User` and
