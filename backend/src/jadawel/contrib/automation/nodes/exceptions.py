@@ -87,3 +87,10 @@ class AutomationNodeMissingOutput(AutomationNodeError):
     """
     Raised when the target output is missing in the reference node.
     """
+
+
+class AutomationNodeRunLimitExceeded(AutomationNodeError):
+    """
+    Raised when a node would let its run exceed one of the limits of a run. The run is
+    stopped for good.
+    """

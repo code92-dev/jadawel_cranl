@@ -23,6 +23,7 @@ import {
   CoreHTTPTriggerServiceType,
   CoreIteratorServiceType,
   CoreWaitServiceType,
+  CoreGotoServiceType,
   CoreResponseServiceType,
 } from '@jadawel/modules/integrations/core/serviceTypes'
 import { AIAgentServiceType } from '@jadawel/modules/integrations/ai/serviceTypes'
@@ -69,6 +70,7 @@ export default defineNuxtPlugin({
     )
     $registry.register('service', new CoreIteratorServiceType(context))
     $registry.register('service', new CoreWaitServiceType(context))
+    $registry.register('service', new CoreGotoServiceType(context))
     $registry.register('service', new CoreResponseServiceType(context))
     $registry.register('service', new AIAgentServiceType(context))
     $registry.register('service', new PeriodicTriggerServiceType(context))

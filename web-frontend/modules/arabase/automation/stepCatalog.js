@@ -64,6 +64,7 @@ export const STEP_CATALOG = {
   },
   router: { category: 'logic', icon: 'iconoir-git-fork' },
   iterator: { category: 'logic', icon: 'iconoir-repeat' },
+  goto: { category: 'logic', icon: 'iconoir-undo' },
   wait: { category: 'logic', icon: 'iconoir-timer' },
   ai_agent: { category: 'ai', icon: 'iconoir-sparks' },
   http_request: { category: 'web', icon: 'iconoir-send' },
@@ -167,9 +168,11 @@ export function orderedNodes(workflow) {
   return ordered
 }
 
-function inError(nodeType, node) {
+function inError(nodeType, node, workflow) {
   try {
-    return Boolean(nodeType.isInError({ service: node.service, node }))
+    return Boolean(
+      nodeType.isInError({ service: node.service, node, workflow })
+    )
   } catch (error) {
     // A step whose type cannot judge its own settings is not blocked on it.
     return false
@@ -185,7 +188,7 @@ export function workflowReadiness(workflow, registry) {
     .filter((node) => registry.exists('node', node.type))
     .map((node, index) => {
       const nodeType = registry.get('node', node.type)
-      const needsSetup = inError(nodeType, node)
+      const needsSetup = inError(nodeType, node, workflow)
       return {
         node,
         nodeType,

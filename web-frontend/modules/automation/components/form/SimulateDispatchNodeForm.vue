@@ -161,7 +161,13 @@ const sampleDataHtml = computed(() =>
  * data and shouldn't be in error.
  */
 const cantBeTestedReason = computed(() => {
-  if (nodeType.value.isInError({ service: props.node.service })) {
+  if (
+    nodeType.value.isInError({
+      service: props.node.service,
+      node: props.node,
+      workflow: workflow.value,
+    })
+  ) {
     return $i18n.t('simulateDispatch.errorNodeNotConfigured')
   }
 

@@ -2265,6 +2265,20 @@ adapted.
 | `backend/src/jadawel/config/settings/base.py`, `docker-compose.yml`, `docker-compose.no-caddy.yml`, `web-frontend/env-remap.mjs`, `web-frontend/modules/core/module.js` | `JADAWEL_AUTOMATION_WAIT_MAX_SECONDS` | The longest wait |
 | `web-frontend/modules/integrations/{plugin.js,core/serviceTypes.js,core/components/services/CoreWaitServiceForm.vue,locales/{en,ar}.json}`, `web-frontend/modules/automation/{plugin,nodeTypes,realtime}.js`, `components/workflow/sidePanels/NodeHistory.vue`, `locales/{en,ar}.json` | The step in the editor, and until when it waits in the history | Same |
 
+#### Go back to a step
+
+Not ported: designed here, additive except for these hooks.
+
+| file | change | reason |
+| ---- | ------ | ------ |
+| `backend/src/jadawel/core/services/types.py` | `destination_service_id` in a `DispatchResult` | A service can say which service comes next |
+| `backend/src/jadawel/contrib/integrations/{apps.py,core/models.py,core/service_types.py}`, migration `integrations/0034_goto_service` | The `goto` service | The step itself |
+| `backend/src/jadawel/contrib/automation/{apps.py,nodes/goto.py,nodes/models.py,nodes/node_types.py,nodes/exceptions.py}`, `history/{models,handler}.py`, migration `automation/0036_goto_node` | The `goto` node, `jump_count` of a run and its limit | Same; a run can't go back endlessly |
+| `backend/src/jadawel/contrib/automation/nodes/{handler,registries,service}.py` | The next node can be the destination; `after_import()` of a node type; replacing a node repoints the steps that go back to it | Same, and copies keep their reference |
+| `backend/src/jadawel/config/settings/base.py`, `docker-compose.yml`, `docker-compose.no-caddy.yml`, `web-frontend/env-remap.mjs`, `web-frontend/modules/core/module.js` | `JADAWEL_AUTOMATION_MAX_JUMPS_PER_RUN` | The limit |
+| `web-frontend/modules/integrations/{plugin.js,core/serviceTypes.js,locales/{en,ar}.json}`, `web-frontend/modules/automation/{plugin,nodeTypes}.js`, `components/form/GotoNodeForm.vue`, `components/workflow/sidePanels/NodeHistory.vue`, `locales/{en,ar}.json` | The step in the editor and in the history | Same |
+| `web-frontend/modules/automation/components/{AutomationHeader,form/SimulateDispatchNodeForm,workflow/WorkflowNodeContent}.vue` | `isInError` and `getErrorMessage` also get the node and its workflow | Whether the chosen step still comes before this one |
+
 #### Fixes after the review of retry and wait
 
 | file | change | reason |

@@ -87,7 +87,10 @@
     "slackWriteMessageMissingIntegration": "No Slack integration selected.",
     "coreWait": "Wait",
     "coreWaitDescription": "Wait before going on.",
-    "errorWaitSecondsMissing": "The number of seconds is missing."
+    "errorWaitSecondsMissing": "The number of seconds is missing.",
+    "coreGoto": "Go back to a step",
+    "coreGotoDescription": "Go back to an earlier step and continue from there.",
+    "errorGotoDestinationMissing": "Choose the step to go back to."
   },
   "userSourceType": {
     "localJadawel": "Jadawel table authentication"

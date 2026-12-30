@@ -52,6 +52,10 @@ class DispatchResult:
     pending: Optional[PendingDispatch] = field(
         default=None, metadata={"sample_data": False}
     )
+    # The service to go on with instead of the one that follows.
+    destination_service_id: Optional[int] = field(
+        default=None, metadata={"sample_data": False}
+    )
 
 
 @dataclass

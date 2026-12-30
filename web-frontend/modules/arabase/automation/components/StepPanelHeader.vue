@@ -100,6 +100,7 @@ export default {
         return this.nodeType.getErrorMessage({
           service: this.node.service,
           node: this.node,
+          workflow: this.workflow,
         })
       } catch (error) {
         return ''

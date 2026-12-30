@@ -1,5 +1,6 @@
 from typing import Any, Callable, Dict, Iterable, Optional
 
+from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import router, transaction
 from django.db.models import Q
@@ -9,6 +10,10 @@ from django.utils.translation import gettext as _
 from celery.exceptions import SoftTimeLimitExceeded
 from loguru import logger
 
+from jadawel.contrib.automation.automation_dispatch_context import (
+    AutomationDispatchContext,
+)
+from jadawel.contrib.automation.history.handler import AutomationHistoryHandler
 from jadawel.contrib.automation.nodes.constants import ERROR_POLICY_FIELDS
 from jadawel.contrib.automation.nodes.exceptions import (
     AutomationNodeFirstNodeMustBeTrigger,
@@ -16,13 +21,20 @@ from jadawel.contrib.automation.nodes.exceptions import (
     AutomationNodeNotDeletable,
     AutomationNodeNotMovable,
     AutomationNodeNotReplaceable,
+    AutomationNodeRunLimitExceeded,
     AutomationNodeTriggerAlreadyExists,
     AutomationNodeTriggerMustBeFirstNode,
+)
+from jadawel.contrib.automation.nodes.goto import (
+    check_goto_destination,
+    get_goto_destination,
+    import_goto_destination,
 )
 from jadawel.contrib.automation.nodes.models import (
     AIAgentActionNode,
     AutomationNode,
     AutomationTriggerNode,
+    CoreGotoActionNode,
     CoreHTTPRequestActionNode,
     CoreHTTPTriggerNode,
     CoreInboundEmailTriggerNode,
@@ -52,6 +64,7 @@ from jadawel.contrib.integrations.core.inbound_email import (
     is_inbound_email_configured,
 )
 from jadawel.contrib.integrations.core.service_types import (
+    CoreGotoServiceType,
     CoreHTTPRequestServiceType,
     CoreHTTPTriggerServiceType,
     CoreInboundEmailTriggerServiceType,
@@ -80,8 +93,12 @@ from jadawel.core.formula.types import (
     JadawelFormulaObject,
 )
 from jadawel.core.registry import Instance
+from jadawel.core.services.exceptions import (
+    ServiceImproperlyConfiguredDispatchException,
+)
 from jadawel.core.services.models import Service
 from jadawel.core.services.registries import service_type_registry
+from jadawel.core.services.types import DispatchResult
 from jadawel.core.utils import exception_capturer
 
 
@@ -208,6 +225,77 @@ class CoreIteratorNodeType(ContainerNodeTypeMixin, AutomationNodeActionNodeType)
 
     # It only fails when its source isn't a list, and it still isn't one on a retry.
     has_error_policy = False
+
+
+class CoreGotoNodeType(AutomationNodeActionNodeType):
+    type = "goto"
+    model_class = CoreGotoActionNode
+    service_type = CoreGotoServiceType.type
+
+    # It only fails on its condition or its destination, which stay the same.
+    has_error_policy = False
+
+    def prepare_values(
+        self,
+        values: Dict[str, Any],
+        user: AbstractUser,
+        instance: AutomationNode = None,
+    ) -> Dict[str, Any]:
+        service_values = values.get("service") or {}
+        destination_id = service_values.get("destination_service_id")
+        if destination_id is not None:
+            if instance is None:
+                raise AutomationNodeMisconfiguredService(
+                    "The step to go back to can only be chosen once this step exists."
+                )
+            destination = get_goto_destination(instance.workflow, destination_id)
+            if (
+                destination is None
+                and AutomationNode.objects_and_trash.filter(
+                    workflow_id=instance.workflow_id, service_id=destination_id
+                ).exists()
+            ):
+                # An undo of a change to this step can come after the destination was
+                # deleted.
+                service_values = {**service_values, "destination_service_id": None}
+                values = {**values, "service": service_values}
+            else:
+                check_goto_destination(instance, destination)
+
+        return super().prepare_values(values, user, instance)
+
+    def after_import(self, node: CoreGotoActionNode, id_mapping: Dict[str, Any]):
+        import_goto_destination(node, id_mapping)
+
+    def dispatch(
+        self,
+        automation_node: CoreGotoActionNode,
+        dispatch_context: AutomationDispatchContext,
+    ) -> DispatchResult:
+        result = super().dispatch(automation_node, dispatch_context)
+        if result.destination_service_id is None:
+            return result
+
+        if dispatch_context.simulate_until_node:
+            # A simulation goes straight to the simulated node.
+            result.destination_service_id = None
+            return result
+
+        destination = get_goto_destination(
+            automation_node.workflow, result.destination_service_id
+        )
+        try:
+            check_goto_destination(automation_node, destination)
+        except AutomationNodeMisconfiguredService as e:
+            raise ServiceImproperlyConfiguredDispatchException(str(e)) from e
+
+        if not AutomationHistoryHandler().count_jump(dispatch_context.history):
+            raise AutomationNodeRunLimitExceeded(
+                "The run was stopped because it went back to an earlier step more than "
+                f"{settings.AUTOMATION_MAX_JUMPS_PER_RUN} times."
+            )
+
+        return result
 
 
 class CoreWaitNodeType(AutomationNodeActionNodeType):

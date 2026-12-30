@@ -41,7 +41,9 @@ from jadawel.contrib.automation.nodes.constants import (
 )
 from jadawel.contrib.automation.nodes.exceptions import (
     AutomationNodeDoesNotExist,
+    AutomationNodeRunLimitExceeded,
 )
+from jadawel.contrib.automation.nodes.goto import get_goto_destination
 from jadawel.contrib.automation.nodes.models import AutomationNode
 from jadawel.contrib.automation.nodes.node_types import (
     AutomationNodeActionNodeType,
@@ -399,6 +401,8 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
 
             [n.save() for n in updated_nodes]
 
+            imported_node.get_type().after_import(imported_node, id_mapping)
+
         return imported_nodes
 
     def import_node_only(
@@ -710,6 +714,11 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
                         current_iterations=current_iterations,
                         result=result_data,
                     )
+        except AutomationNodeRunLimitExceeded as e:
+            self._handle_workflow_error(node_history, iteration_path, str(e))
+            # The next items of a loop would fail in the same way.
+            history_handler.halt_workflow_history(workflow_history, str(e))
+            return None
         except ServiceImproperlyConfiguredDispatchException as e:
             error = f"The node {node.id} is misconfigured and cannot be dispatched. {str(e)}"
             retry = self._handle_failed_attempt(
@@ -811,8 +820,15 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
         node_history.status = HistoryStatusChoices.SUCCESS
         node_history.save()
 
-        # Handle non-iterator nodes, including iterator children.
-        next_nodes = node.get_next_nodes(dispatch_result.output_uid)
+        if dispatch_result.destination_service_id is not None:
+            next_nodes = [
+                get_goto_destination(
+                    node.workflow, dispatch_result.destination_service_id
+                )
+            ]
+        else:
+            # Handle non-iterator nodes, including iterator children.
+            next_nodes = node.get_next_nodes(dispatch_result.output_uid)
         if next_nodes:
             to_chain.append(
                 group(

@@ -30,7 +30,7 @@ use it; the service's own name stays the default label on the canvas.
 | Web (starts)          | cyan    | When a web request arrives                                                        |
 | Records               | sage    | Add a row · Update a row · Find a row · Find rows · Summarise rows · Delete a row |
 | Messages              | blue    | Send an email · Post to Slack (Slack's logo)                                      |
-| Logic                 | purple  | Split into branches · Repeat for each item · Wait                                 |
+| Logic                 | purple  | Split into branches · Repeat for each item · Go back to a step · Wait             |
 | AI                    | magenta | Ask AI                                                                            |
 | Web                   | cyan    | Call a web address                                                                |
 
@@ -56,6 +56,7 @@ by purpose:
 |                      | Email when a row changes        | row changed → send an email                                |
 |                      | Email the person in charge      | row added → find a row (the linked person) → send an email |
 |                      | Follow up after a while         | row added → wait → find a row (read again) → send an email |
+|                      | Remind until it is done         | row added → wait → send an email → find a row → go back    |
 | Keep tables in order | Create a follow-up task         | row added → add a row                                      |
 |                      | Archive finished rows           | row changed → add a row (archive) → delete a row           |
 |                      | Keep a log of deleted rows      | row deleted → add a row                                    |
@@ -185,3 +186,21 @@ don't have this section: they would fail in the same way again.
 - A run may take 24 hours in all (`JADAWEL_AUTOMATION_WORKFLOW_TIMEOUT_HOURS`). A wait
   that would end later fails when it starts, and the next items of a loop don't start.
 - Testing the single step doesn't wait. Testing the whole workflow does.
+
+### Go back to a step
+
+"Go back to a step" repeats the workflow from an earlier step, always or only while a
+condition is met.
+
+- It only goes back, to a step it always comes after, in the same loop. Going forward would
+  skip steps whose result a later step needs. The trigger can't be chosen. Moving steps
+  around doesn't clear the choice: the step then shows that it needs setting up, and a run
+  fails there with a message.
+- A run goes back at most 200 times (`JADAWEL_AUTOMATION_MAX_JUMPS_PER_RUN`), all its steps
+  and all the items of its loops together. Then the run is stopped with an error, and the
+  next items of a loop don't start. The time limit of a run counts as well.
+- The next step reads the last result of a step that ran more than once. The history lists
+  every time a step ran.
+- A step that is replaced stays chosen. A step that was deleted doesn't: the run fails with
+  a message, until it is restored or another step is chosen.
+- Testing a later step goes straight to it. Testing the whole workflow goes back.

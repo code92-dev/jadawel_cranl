@@ -317,7 +317,10 @@
     "slackWriteMessageMissingIntegration": "لم يتم تحديد تكامل Slack.",
     "coreWait": "الانتظار",
     "coreWaitDescription": "انتظر قبل المتابعة.",
-    "errorWaitSecondsMissing": "عدد الثواني مفقود."
+    "errorWaitSecondsMissing": "عدد الثواني مفقود.",
+    "coreGoto": "الرجوع إلى خطوة",
+    "coreGotoDescription": "يرجع إلى خطوة سابقة ويتابع منها.",
+    "errorGotoDestinationMissing": "اختر الخطوة المطلوب الرجوع إليها."
   },
   "integrationsCommon": {
     "singleRow": "صف واحد",

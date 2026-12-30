@@ -69,6 +69,27 @@ class CoreIteratorService(Service):
     )
 
 
+class CoreGotoService(Service):
+    """
+    A service that goes back to another service, if its condition is met.
+    """
+
+    condition = FormulaField(
+        default="",
+        blank=True,
+        help_text="Goes to the destination when this formula is true. Empty means "
+        "always.",
+    )
+    destination_service = models.ForeignKey(
+        Service,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        help_text="The service to go to.",
+    )
+
+
 class CoreWaitService(Service):
     """
     A service that waits a number of seconds before the workflow goes on.

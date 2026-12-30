@@ -152,7 +152,16 @@
     "aiAgent": "AI prompt",
     "slackWriteMessageName": "Send a Slack message",
     "slackWriteMessageLabel": "Send a message to #{channel}",
-    "waitLabel": "Wait"
+    "waitLabel": "Wait",
+    "gotoLabel": "Go back to a step",
+    "gotoDestinationInvalid": "The step to go back to was deleted, or it no longer comes before this one."
+  },
+  "gotoNodeForm": {
+    "destinationLabel": "Step to go back to",
+    "destinationHelper": "The run continues from there. A run can go back {max} times at most.",
+    "destinationEmpty": "There is no step before this one to go back to.",
+    "conditionLabel": "Only when this is true",
+    "conditionHelper": "Without a condition it always goes back, until the run is stopped at the limit."
   },
   "workflowNode": {
     "actionDelete": "Delete",

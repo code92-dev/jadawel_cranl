@@ -84,6 +84,12 @@ Carried over from Baserow 2.4 (`docs/UPSTREAM_2_4_PORT.md`).
 | `JADAWEL_AUTOMATION_WORKFLOW_RESPONSE_TIMEOUT_MAX_SECONDS` | Upper bound for an HTTP trigger's "Wait for workflow response" timeout. The web request is held open while the run reaches its Response step, so a long wait ties up a web worker; and with the single Celery worker this deployment runs, a busy worker makes the caller wait or time out (`504`). Read by both the backend and the web-frontend. | `20` |
 | `JADAWEL_AUTOMATION_WAIT_MAX_SECONDS` | The longest a "Wait" step can wait, in seconds. A waiting run takes no worker. All the waits of a run also count for `JADAWEL_AUTOMATION_WORKFLOW_TIMEOUT_HOURS`, the time a whole run may take. Read by both the backend and the web-frontend. | `21600` (6 hours) |
 
+Limits of the automation steps:
+
+| Variable | Description | Default |
+|---|---|---|
+| `JADAWEL_AUTOMATION_MAX_JUMPS_PER_RUN` | How often the "Go back to a step" steps of a single run can go back, all together. After that the run is stopped with an error, so a condition that never becomes false can't keep the worker busy. Read by both the backend and the web-frontend. | `200` |
+
 ### Inbound email (the "When an email arrives" trigger)
 
 The trigger gives each workflow its own address, `<token>@<domain>`. Mail reaches

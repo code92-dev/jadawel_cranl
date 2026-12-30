@@ -50,6 +50,7 @@ class IntegrationsConfig(AppConfig):
         service_type_registry.register(SlackWriteMessageServiceType())
 
         from jadawel.contrib.integrations.core.service_types import (
+            CoreGotoServiceType,
             CoreHTTPRequestServiceType,
             CoreHTTPTriggerServiceType,
             CoreInboundEmailTriggerServiceType,
@@ -68,6 +69,7 @@ class IntegrationsConfig(AppConfig):
         service_type_registry.register(CoreInboundEmailTriggerServiceType())
         service_type_registry.register(CoreIteratorServiceType())
         service_type_registry.register(CoreWaitServiceType())
+        service_type_registry.register(CoreGotoServiceType())
         service_type_registry.register(CorePeriodicServiceType())
         service_type_registry.register(CoreResponseServiceType())
 
