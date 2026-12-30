@@ -522,7 +522,7 @@ class LocalJadawelManyRowsServiceType(LocalJadawelTableServiceType):
                     f"the same value twice. {NOTHING_SAVED}"
                 ) from exc
 
-        hidden_field_ids = get_additional_hidden_field_ids(user, table)
+        hidden_field_ids = self._get_hidden_field_ids(service)
         field_ids = {fo["field"].id for fo in model.get_field_objects()}
         used_field_names = self.get_used_field_names(service, dispatch_context)
         if used_field_names is not None:

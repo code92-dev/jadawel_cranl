@@ -23,6 +23,12 @@ class DispatchContext(RuntimeFormulaContext, ABC):
     """
     only_record_id = None
 
+    """
+    Whether nothing may be done with the account of an integration once that is
+    deactivated.
+    """
+    requires_active_account = False
+
     def __init__(
         self,
         only_record_id=None,

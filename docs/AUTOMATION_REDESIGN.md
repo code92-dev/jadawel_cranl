@@ -261,3 +261,12 @@ comes from one formula: a list of an earlier step, or a text with JSON such as
   result.
 - A workflow that starts when a row is added or changed, and saves rows in the same table,
   stops at the chain limit above.
+
+### The account a step works with
+
+- The steps that read or change a table have the rights of the user of their integration.
+  When that account is deactivated, they fail and the history says so. Choose an integration
+  of another user in these steps, and publish the workflow again. This is new for the steps
+  that existed before, and only counts for workflows, not for applications and dashboards.
+- When that user has become a guest, the steps don't return the fields hidden from guests,
+  and the rows that start a workflow don't have them either.

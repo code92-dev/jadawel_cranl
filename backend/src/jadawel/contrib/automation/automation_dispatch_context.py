@@ -17,6 +17,7 @@ from jadawel.core.services.utils import ServiceAdhocRefinements
 
 class AutomationDispatchContext(DispatchContext):
     own_properties = ["workflow", "event_payload", "history"]
+    requires_active_account = True
 
     def __init__(
         self,
