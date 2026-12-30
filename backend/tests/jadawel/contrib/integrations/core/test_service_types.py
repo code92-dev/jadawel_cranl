@@ -1,10 +1,12 @@
 from jadawel.contrib.integrations.core.service_types import (
+    CoreGotoServiceType,
     CoreHTTPRequestServiceType,
     CorePeriodicServiceType,
     CoreResponseServiceType,
     CoreRouterServiceType,
     CoreServiceType,
     CoreSMTPEmailServiceType,
+    CoreStartWorkflowServiceType,
     CoreWaitServiceType,
 )
 from jadawel.core.services.registries import DispatchTypes, service_type_registry
@@ -23,4 +25,6 @@ def test_core_service_type_dispatch_types():
         CorePeriodicServiceType.type: [DispatchTypes.EVENT],
         CoreResponseServiceType.type: [DispatchTypes.ACTION],
         CoreWaitServiceType.type: [DispatchTypes.ACTION],
+        CoreGotoServiceType.type: [DispatchTypes.ACTION],
+        CoreStartWorkflowServiceType.type: [DispatchTypes.ACTION],
     }
