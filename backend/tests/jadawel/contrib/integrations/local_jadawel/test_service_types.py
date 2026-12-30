@@ -53,6 +53,8 @@ def test_local_jadawel_service_type_dispatch_types():
         LocalJadawelUpsertRowServiceType.type: [
             DispatchTypes.ACTION,
         ],
+        "local_jadawel_create_rows": [DispatchTypes.ACTION],
+        "local_jadawel_update_rows": [DispatchTypes.ACTION],
         LocalJadawelDeleteRowServiceType.type: [
             DispatchTypes.ACTION,
         ],
