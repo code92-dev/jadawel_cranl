@@ -151,22 +151,19 @@ def test_grid_view_field_type_change(data_fixture):
 
     # Force field incompatibility for the test
     empty_count = view_aggregation_type_registry.get("empty_count")
-    empty_count.field_is_compatible = lambda _: False
+    with patch.object(empty_count, "field_is_compatible", return_value=False):
+        field_handler.update_field(
+            user=user,
+            field=field1,
+            new_type_name="boolean",
+        )
 
-    field_handler.update_field(
-        user=user,
-        field=field1,
-        new_type_name="boolean",
-    )
-
-    # We also test a field with field option but without aggregation_raw_type
-    field_handler.update_field(
-        user=user,
-        field=field2,
-        new_type_name="boolean",
-    )
-
-    empty_count.field_is_compatible = lambda _: True
+        # We also test a field with field option but without aggregation_raw_type
+        field_handler.update_field(
+            user=user,
+            field=field2,
+            new_type_name="boolean",
+        )
 
     options = grid_view.get_field_options()
     assert options[0].aggregation_raw_type == ""
