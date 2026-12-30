@@ -15,6 +15,11 @@ import pytest
 from rest_framework.status import HTTP_200_OK
 
 from arabase.mcp.page import services
+from arabase.mcp.protection.artifact_boundary import (
+    ArtifactExposureBlocked,
+    artifact_status_for_view,
+    page_runtime_access,
+)
 from arabase.mcp.protection.artifact_commands import (
     approve_artifact_draft,
     submit_mcp_page_change,
@@ -227,6 +232,32 @@ def test_get_page_view_limits_rows_to_the_approved_projection(page):
     assert set(row) == {"id", "order", "Secret", "Visible"}
     assert _is_mask_envelope(row["Secret"])
     assert row["Visible"] == "shown"
+
+
+@pytest.mark.django_db
+@database_vault
+def test_a_page_with_nothing_protected_needs_no_approval(page):
+    submit_mcp_page_change(
+        user=page.user,
+        endpoint=page.empty,
+        view=page.fresh_view(),
+        html=PAGE_V2,
+        protected_field_ids=[],
+        audience=ArtifactAudience.AUTHENTICATED,
+    )
+    status = artifact_status_for_view(page.fresh_view())
+    assert status["artifact_state"] == "not_required"
+    assert status["draft_id"] is None
+    assert page_runtime_access(page.fresh_view(), user=page.user).required is False
+
+    # As soon as something is protected the page really is blocked, and says so.
+    MCPProtectedField.objects.create(
+        policy=page.empty.arabase_protection_policy, field=page.secret
+    )
+    status = artifact_status_for_view(page.fresh_view())
+    assert status["artifact_state"] == "blocked"
+    with pytest.raises(ArtifactExposureBlocked):
+        page_runtime_access(page.fresh_view(), user=page.user)
 
 
 @pytest.mark.django_db

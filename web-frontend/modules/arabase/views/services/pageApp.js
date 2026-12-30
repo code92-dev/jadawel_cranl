@@ -16,10 +16,10 @@ export default (client, document = null) => {
     fetch(viewId) {
       return client.get(base(viewId))
     },
-    approve(viewId, { requestedVersion, contentDigest }) {
+    /** `requestDigest` names exactly what the person was shown. */
+    approve(viewId, { requestDigest }) {
       return client.post(`${base(viewId)}approve/`, {
-        requested_version: requestedVersion,
-        content_digest: contentDigest,
+        request_digest: requestDigest,
       })
     },
     withdraw(viewId) {

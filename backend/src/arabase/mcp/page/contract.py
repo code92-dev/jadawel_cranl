@@ -126,10 +126,12 @@ Send the manifest as `app` in `create_page_view` or `update_page_view`:
   request that cannot be stored comes back as `app_error`. `url` is the page's own
   full-screen address for signed-in people: give it to the user.
 - If the HTML is changed by someone without all the approved rights, or an earlier
-  revision is restored, the tables stop until a person approves again.
+  revision is restored, the tables stop until a person approves again. Switching
+  external resources on always stops them.
 - Leave `fields` out for every field the table has when it is approved. A field
   created later needs a new approval. `edit` needs `read`. There is no right to
-  delete.
+  delete. With `add` but no `read`, `create` returns only the row's id and the
+  values as you sent them, without a `version`.
 - Each person still has only their own access: the page can never do something
   the person using it, or the person who approved it, may not do themselves.
 - On a public link the page is view-only and gets `onData` only. Build it so it

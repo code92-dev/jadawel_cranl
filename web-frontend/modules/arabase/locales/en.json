@@ -305,7 +305,9 @@
     "emptyPublicDescription": "Nothing has been published here yet. Check back later.",
     "stoppedTitle": "This page was stopped",
     "stoppedDescription": "It kept trying to open another address. Reload it, or ask whoever wrote it to check its code.",
-    "stoppedReload": "Reload page"
+    "stoppedReload": "Reload page",
+    "silentTitle": "This page is not responding",
+    "silentDescription": "It may be busy, or it may have tried to open another address. Wait a moment, or reload it."
   },
   "pageApp": {
     "errors": {
@@ -367,16 +369,19 @@
     "limits": "Everyone who uses the page still gets only what they may see and do themselves. The page cannot delete rows.",
     "trustTitle": "Approve only if you trust who wrote it",
     "trust": "The page is code. It runs for everyone who opens it, and it could send what it reads to another website.",
+    "externalTitle": "External resources are switched on",
+    "external": "The page can load code and images from other websites. That makes it much easier for it to send out the data it reads.",
     "notApproved": "Not approved",
     "problems": {
-      "changed": "The page or its request changed while you were reading. Check it again.",
+      "changed": "The page, what it asks for, or the fields of a table changed while you were reading. This is how it is now: check it again before you approve.",
       "missing_rights": "You do not have all of this access yourself. Ask someone who does.",
       "stale": "This window shows an older version of the page. Reload it first, so you approve what you have seen."
     },
     "requested": {
       "mcp": "Asked by {name} through a connected assistant on {date}.",
       "sanad": "Asked by {name} through Sanad on {date}.",
-      "copy": "Copied from another page on {date}."
+      "copy": "Copied from another page on {date}.",
+      "starter": "Asked when {name} created the ready app on {date}."
     },
     "approvedBy": "Approved by {name} on {date}.",
     "someone": "someone",
@@ -439,7 +444,8 @@
       "pending_approval": "Waiting for approval",
       "approved": "Approved",
       "public_only": "Protected fields hidden",
-      "blocked": "Blocked until approval"
+      "blocked": "Blocked until approval",
+      "not_required": "Nothing to approve"
     }
   },
   "htmlPageSourceModal": {
@@ -452,7 +458,7 @@
     "rowLimitLabel": "Rows",
     "rowLimitHelp": "How many rows are handed to the page, up to 1000.",
     "externalResourcesLabel": "Allow external resources",
-    "externalResourcesWarning": "Lets the page load scripts, styles and fonts from known CDNs. Sending data out stays blocked, but an external script will see the row data on the page."
+    "externalResourcesWarning": "Lets the page load scripts, styles and fonts from known CDNs, and images from any website. An external script sees the row data on the page, and data can be sent out more easily. An interactive page has to be approved again."
   },
   "rowColoring": {
     "backgroundColorName": "Background color",

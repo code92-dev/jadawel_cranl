@@ -1,6 +1,14 @@
 <template>
   <div class="page-app-screen">
     <Toasts></Toasts>
+    <!--
+      Jadawel's own, above anything the page draws: under this address a page could
+      otherwise pass for Jadawel itself and ask for a password.
+    -->
+    <header class="page-app-screen__bar">
+      <BrandLogo></BrandLogo>
+      <span class="page-app-screen__name">{{ view.name }}</span>
+    </header>
     <p v-if="needsApproval" class="page-app-screen__notice" role="status">
       {{ $t('pageAppApproval.openToApprove') }}
       <nuxt-link :to="tableRoute" class="page-app-screen__link">
@@ -26,6 +34,7 @@ import { useRoute } from 'vue-router'
 import { createError, useAsyncData, useNuxtApp } from '#app'
 import { useHead } from '#imports'
 
+import BrandLogo from '@jadawel/modules/core/components/BrandLogo'
 import Toasts from '@jadawel/modules/core/components/toasts/Toasts'
 import HtmlPageView from '@jadawel/modules/arabase/views/components/HtmlPageView'
 import { pageRouteQuery } from '@jadawel/modules/arabase/views/utils/pageRoute'

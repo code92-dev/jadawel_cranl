@@ -108,10 +108,14 @@ def clean_manifest(value: Any) -> dict:
     for item in _keys(value.get("screens") or [], "screens", MAX_SCREENS):
         _known_keys(item, {"key", "title"}, "A screen")
         title = item.get("title", item["key"])
-        if not isinstance(title, str) or len(title) > MAX_TITLE_LENGTH:
+        if (
+            not isinstance(title, str)
+            or len(title) > MAX_TITLE_LENGTH
+            or not title.isprintable()
+        ):
             raise InvalidPageAppManifest(
                 f"The 'title' of screen '{item['key']}' must be text of at most "
-                f"{MAX_TITLE_LENGTH} characters."
+                f"{MAX_TITLE_LENGTH} printable characters."
             )
         screens.append({"key": item["key"], "title": title})
 

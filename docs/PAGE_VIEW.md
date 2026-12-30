@@ -172,9 +172,20 @@ network panel.
 
 **A page's own code can still navigate its frame away** and put what it was given in
 the address: `location.href = 'https://…/?d=' + data`. No CSP directive in any browser
-prevents that, and WebRTC is outside CSP as well. `HtmlPageView` notices the second
-load, puts our document back, and stops the page after three times in a minute, but
-the first request has left by then.
+prevents that, and WebRTC is outside CSP as well. `HtmlPageView` notices it, puts our
+document back, and stops the page after three times in a minute, but the first request
+has left by then. It notices in three ways, because a document that leaves before it
+finished loading causes only one `load`, and what comes instead may never finish:
+
+- a second `load` event;
+- the port closes, in a browser that reports it (Chromium 130 did not when checked);
+- the document is asked every second whether it is still there (`jadawel:ping`). After
+  about five seconds without an answer the frame is covered. A page that was only busy
+  answers later and goes on where it was.
+
+For those seconds a page can show something that is not ours, and its own HTML can
+always draw a sign-in form. That is why the full-screen address has a thin bar with
+Jadawel's logo and the page's name above the frame, where no page can draw.
 
 So the sandbox protects the account (session, other tables, the rest of Jadawel), not
 the rows the page was handed. **Opening a page to data means trusting its author with
@@ -242,9 +253,12 @@ right to delete rows, and a public link never saves.
 **Who allows it.** An assistant (the `app` argument over MCP, `request_page_app` in
 Sanad) or a copied page can only *ask*. A person who can change the page and holds
 every requested right approves it on the page itself, in plain words, with what is new
-since the last approval marked. The approval names the request's version and the
-document's digest, so it is for what was on the screen and nothing later. They, or
-anyone who can change the page, can withdraw it at once.
+since the last approval marked. The approval sends back the `request_digest` it was
+shown: the number of the request, its tables, fields and rights with their names, and
+the document. The server works it out again and refuses with `changed` when anything
+differs, also a field that was created meanwhile. The number never comes back, not
+even when a page asks for nothing in between. They, or anyone who can change the page,
+can withdraw it at once.
 
 **What holds on every call** (`views/app/access.py`). All of these, and each can only
 take away:
@@ -262,11 +276,17 @@ address, password and form-link fields never come.
 
 **When an approval ends.** Fewer rights apply at once; more wait. A change to the HTML
 or to the external-resources toggle keeps the approval only if the page was in its
-approved state and whoever changed it holds every approved right. Undo, redo, a
+approved state and whoever changed it holds every approved right. Switching external
+resources on always ends it, whoever does it, and the approval screen then says that
+they are on and that data gets out more easily. Undo, redo, a
 restored revision, a published draft and any other way of changing the page do not
 carry it. The page then stops reading as well as saving; `onData` goes on. A revision
 remembers what was asked for, so a restore asks for it again, and never what was
-allowed. A field added to a table later needs a new approval.
+allowed.
+
+**Fields added later** are never given to an approved page by themselves, also when the
+request names no fields ("every field"): an approval stores the ids of the fields there
+were. The Permissions screen shows a new one as new, and approving again adds it.
 
 **Rows** (`views/app/rows.py`) go through the normal row actions, so undo, history,
 webhooks and live updates work.
@@ -279,13 +299,17 @@ webhooks and live updates work.
   or a recalculated formula is not a conflict.
 - Every save has a request id. A repeat gives the row of the first one, for 24 hours,
   and only to the same person on the same page.
+- With "add" but not "read", a save answers with the row's id and an echo of what was
+  sent. The row is not read at all: it would give away the name of a linked row, or for
+  a repeated request what others wrote since.
 - 300 reads and 60 saves a minute, per person and page.
 - A link takes row ids only. Jadawel would also take names, and a page could use that
   to test what exists in a table it was not given.
 
 **Screens** are `?screen=<key>&p_<name>=<value>`. The page can change only that part of
 the address; Back works and a link opens the same screen.
-`/page/<view id>` shows a page without Jadawel's menus, for people with an account.
+`/page/<view id>` shows a page without Jadawel's menus, under a thin bar with Jadawel's
+logo and the page's name, for people with an account.
 
 | Endpoint, under `/api/arabase/pages/<view id>/app/` | |
 |---|---|

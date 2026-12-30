@@ -57,7 +57,7 @@ export const BOOTSTRAP_SCRIPT = `
   }
 
   function post(message) {
-    if (port) port.postMessage(message)
+    if (send) send(message)
   }
 
   // ----- Calls -------------------------------------------------------------
@@ -266,6 +266,10 @@ export const BOOTSTRAP_SCRIPT = `
   }
 
   var receive = {
+    // Only a document that is still there can answer, which is the point.
+    'jadawel:ping': function () {
+      post({ type: 'jadawel:pong' })
+    },
     'jadawel:data': function (message) {
       data = message.payload
       api.fields = data.fields
@@ -309,10 +313,13 @@ export const BOOTSTRAP_SCRIPT = `
     },
   }
 
-  var port = null
+  // Bound now: the page's code can replace MessagePort's methods later, and would
+  // otherwise be handed the port with the next message.
+  var send = null
   if (window.parent && window.parent !== window) {
     var channel = new MessageChannel()
-    port = channel.port1
+    var port = channel.port1
+    send = port.postMessage.bind(port)
     port.onmessage = function (event) {
       var message = event.data
       if (!message || typeof message.type !== 'string') return

@@ -42,6 +42,7 @@ function startRuntime() {
     window: fakeWindow,
     root,
     outbox,
+    port,
     ready,
     receive: (message) => port.onmessage({ data: message }),
   }
@@ -74,6 +75,16 @@ const state = (overrides = {}) => ({
 })
 
 describe('the page runtime', () => {
+  test('it answers a ping, and never hands its port to the page', () => {
+    const { outbox, port, receive } = startRuntime()
+    const taken = vi.fn()
+    // What a page's code can do to MessagePort afterwards.
+    port.postMessage = taken
+    receive({ type: 'jadawel:ping' })
+    expect(outbox).toEqual([{ type: 'jadawel:pong' }])
+    expect(taken).not.toHaveBeenCalled()
+  })
+
   test('hands over one port at once and listens to no window messages', () => {
     const { ready, window } = startRuntime()
 
