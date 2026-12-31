@@ -4,6 +4,7 @@
       v-for="field in filteredFields"
       :key="field.id"
       :field="field"
+      :read-only="!canWriteFieldValues(field)"
       :mapping="fieldMappingMap[field.id]"
       @update="updateFieldMapping(field.id, $event)"
     />
@@ -37,8 +38,15 @@ export default {
         ])
       )
     },
+    /**
+     * Jadawel fork: whoever may not write a field still sees what is written to it.
+     */
     filteredFields() {
-      return this.fields.filter((field) => this.canWriteFieldValues(field))
+      return this.fields.filter(
+        (field) =>
+          this.canWriteFieldValues(field) ||
+          this.fieldMappingMap[field.id]?.enabled
+      )
     },
   },
   methods: {
