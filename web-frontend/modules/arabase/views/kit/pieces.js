@@ -89,10 +89,14 @@ const DayBoard = ({
       : null
 
   useEffect(() => {
-    // On a phone the day is wider than the screen: start at the present.
+    // On a phone the day is wider than the screen: start at the present, or at
+    // the first one still to come when the present is outside of these hours.
     const box = scroller.current
-    if (!box || line === null || box.scrollWidth <= box.clientWidth) return
-    const place = Math.max(0, box.scrollWidth * line - box.clientWidth * 0.3)
+    if (!box || box.scrollWidth <= box.clientWidth) return
+    const open = all.filter((item) => item.state !== 'done')
+    const next = Math.min(...open.map((item) => item.begin))
+    const start = line ?? (open.length ? (next - first) / (end - first) : 0)
+    const place = Math.max(0, box.scrollWidth * start - box.clientWidth * 0.3)
     box.scrollLeft = kit.isRtl() ? -place : place
   }, [date, slots])
 

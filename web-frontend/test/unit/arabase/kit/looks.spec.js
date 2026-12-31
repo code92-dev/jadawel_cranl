@@ -241,6 +241,15 @@ describe.skipIf(!existsSync(folder))('the ready first screens', () => {
     expect(find('.jd-group button', 'Tala').className).toContain('is-away')
   })
 
+  test('bookings: the last day of a month leads to the next one', async () => {
+    vi.setSystemTime(new Date('2026-12-31T12:15'))
+    await open('bookings')
+    expect(title()).toBe('No weekend is left in this month')
+    await click(find('.jd-next button', 'Show the next month'))
+    expect(title()).toContain('is free the weekend of')
+    expect($('[data-day="2027-01-07"]')).not.toBe(null)
+  })
+
   test('bookings: two taps are a stay, a clash offers another place', async () => {
     await open('bookings')
     // As from the keyboard: a click without a pointer.
