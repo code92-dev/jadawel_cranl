@@ -40,7 +40,7 @@
       </template>
     </span>
     <Button
-      v-if="readiness.next"
+      v-if="readiness.next && !readOnly"
       type="secondary"
       size="small"
       icon="iconoir-arrow-right"
@@ -75,6 +75,11 @@ export default {
       type: [Number, String],
       required: false,
       default: null,
+    },
+    readOnly: {
+      type: Boolean,
+      required: false,
+      default: false,
     },
   },
   emits: ['select'],

@@ -214,6 +214,17 @@ $tones: (
   border-color: $palette-neutral-500;
 }
 
+// Nobody adds a step here, so the line goes on where the plus button would be. The
+// button keeps its place (32px), because the lines of the canvas are measured.
+.workflow-edge__dropzone-wrapper--read-only.workflow-edge__dropzone-wrapper--with-next::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: calc(50% - 1px);
+  block-size: 32px;
+  border-inline-start: 2px solid $palette-neutral-500;
+}
+
 .workflow-edge__label {
   border-color: $palette-neutral-300;
   background-color: $white;
