@@ -5,6 +5,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from jadawel.api.polymorphic import PolymorphicRequestSerializer, PolymorphicSerializer
+from jadawel.core.services.exceptions import ServiceTypeDoesNotExist
 from jadawel.core.services.models import Service
 from jadawel.core.services.registries import service_type_registry
 
@@ -140,6 +141,15 @@ class BasePolymorphicRequestSerializer(serializers.ModelSerializer):
 class PolymorphicServiceRequestSerializer(PolymorphicRequestSerializer):
     base_class = BasePolymorphicRequestSerializer
     registry = service_type_registry
+
+    def get_type_from_mapping(self, mapping):
+        name = mapping.get("type") if isinstance(mapping, dict) else None
+        try:
+            return self.registry.get(name if isinstance(name, str) else None)
+        except ServiceTypeDoesNotExist as e:
+            raise serializers.ValidationError(
+                {"type": ["The service type does not exist."]}, code="invalid_type"
+            ) from e
 
 
 class PublicPolymorphicServiceSerializer(PolymorphicServiceSerializer):
