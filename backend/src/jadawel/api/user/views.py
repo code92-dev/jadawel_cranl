@@ -471,7 +471,7 @@ class ChangePasswordView(APIView):
         operation_id="change_password",
         description=(
             "Changes the password of an authenticated user, but only if the old "
-            "password matches."
+            "password matches. Someone without a password sets their first one."
         ),
         responses={
             204: None,

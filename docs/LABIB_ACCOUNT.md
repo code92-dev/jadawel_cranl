@@ -45,7 +45,7 @@ A new key pair replaces the old one at once: change both servers together.
 | A Jadawel account with the same confirmed address | It is linked |
 | That account belongs to staff, has two-factor authentication, or never confirmed its address | The person signs in to it once; then it goes on by itself |
 | The browser is signed in to another account | The person chooses. Staying there leads to the consent page and links nothing |
-| None of these | A new account without a password. "Forgot password" sets one |
+| None of these | A new account without a password. The person can set one under My settings → Password, which leaves Labib connected. "Forgot password" also sets one, but signs connected apps out |
 
 A pass never links or connects the account a browser happens to be signed in to.
 Otherwise a link from a stranger, with the stranger's own pass, could open it for them.

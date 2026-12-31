@@ -546,7 +546,8 @@ class UserHandler(metaclass=jadawel_trace_methods(tracer)):
     ) -> AbstractUser:
         """
         Changes the password of the provided user if the old password matches the
-        existing one.
+        existing one. Someone who never had a password, because their account was made
+        through Labib, sets their first one: there is no old one to ask for.
 
         :param user: The user for which the password needs to be changed.
         :param old_password: The old password of the user. This must match with the
@@ -559,7 +560,8 @@ class UserHandler(metaclass=jadawel_trace_methods(tracer)):
         :return: The changed user instance.
         """
 
-        if not user.check_password(old_password):
+        is_first = not user.has_usable_password()
+        if not is_first and not user.check_password(old_password):
             raise InvalidPassword("The provided old password is incorrect.")
 
         try:
@@ -570,9 +572,14 @@ class UserHandler(metaclass=jadawel_trace_methods(tracer)):
         user.set_password(new_password)
         user.save()
 
-        self.password_changed(
-            user, ignore_web_socket_id=getattr(user, "web_socket_id", None)
-        )
+        if is_first:
+            # Nobody can have signed in with a password before, so no session has to
+            # end, and Labib stays connected.
+            self._email_password_changed(user)
+        else:
+            self.password_changed(
+                user, ignore_web_socket_id=getattr(user, "web_socket_id", None)
+            )
 
         return user
 
@@ -597,6 +604,9 @@ class UserHandler(metaclass=jadawel_trace_methods(tracer)):
             self, user=user, ignore_web_socket_id=ignore_web_socket_id
         )
 
+        self._email_password_changed(user)
+
+    def _email_password_changed(self, user: AbstractUser) -> None:
         with translation.override(user.profile.language):
             PasswordChangedEmail(user, to=[user.email]).send()
 

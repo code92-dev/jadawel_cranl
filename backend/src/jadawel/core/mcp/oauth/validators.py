@@ -220,6 +220,8 @@ class MCPOAuth2Validator(OAuth2Validator):
                 "id": endpoint.workspace_id,
                 "name": endpoint.workspace.name,
             }
+            # Labib tells someone it made an account for how to sign in to it.
+            token["account"] = {"has_password": request.user.has_usable_password()}
         # Marks the client as used, so the unused client cleanup keeps it. Only
         # bumped once an hour, so busy clients don't write on every refresh. Done
         # after saving the tokens so this, like the cleanup, locks tokens before

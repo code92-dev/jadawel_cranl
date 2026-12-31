@@ -38,6 +38,10 @@ class ArabaseConfig(AppConfig):
         # response tells the frontend which to show; creating an automation or
         # an application is refused on the server for anyone else.
         user_data_registry.register(FeatureAccessUserDataType())
+
+        from arabase.labib.user_data_types import PasswordUserDataType
+
+        user_data_registry.register(PasswordUserDataType())
         connect_feature_access_signals()
 
         from arabase.generative_ai.handler import apply_provider_policy

@@ -21,6 +21,7 @@ from jadawel.core.action.registries import action_type_registry
 from jadawel.core.mcp.models import MCPEndpoint
 from jadawel.core.mcp.registries import mcp_tool_registry
 from jadawel.core.models import Workspace
+from jadawel.core.user.utils import generate_session_tokens_for_user
 from tests.arabase.labib.helpers import PUBLIC_KEY, make_pass
 from tests.jadawel.core.mcp.oauth.helpers import (
     REDIRECT_URI,
@@ -131,6 +132,7 @@ def test_the_app_is_told_which_workspace_it_is(app, client, settings):
     workspace = app.connect().workspace
     named = {"id": workspace.id, "name": "لبيب"}
     assert app.answer["workspace"] == named
+    assert app.answer["account"] == {"has_password": False}
 
     workspace.name = "My shop"
     workspace.save()
@@ -144,6 +146,47 @@ def test_the_app_is_told_which_workspace_it_is(app, client, settings):
         },
     ).json()
     assert renewed["workspace"] == {**named, "name": "My shop"}
+
+
+def test_a_first_password_needs_no_old_one_and_keeps_labib_connected(
+    app,
+    api_client,
+    client,
+    settings,
+    mailoutbox,
+    django_capture_on_commit_callbacks,
+):
+    user = app.connect().user
+    token = generate_session_tokens_for_user(user)["access_token"]
+    url = reverse("api:user:change_password")
+    auth = {"HTTP_AUTHORIZATION": f"JWT {token}"}
+
+    def change(**body):
+        return api_client.post(url, body, format="json", **auth)
+
+    assert change(new_password="short").status_code == 400
+    mailoutbox.clear()
+    with django_capture_on_commit_callbacks(execute=True):
+        assert change(new_password="first-password-1").status_code == 204
+    assert [mail.to for mail in mailoutbox] == [[user.email]]
+    user.refresh_from_db()
+    assert user.check_password("first-password-1")
+    assert "تطبيقاتي" in str(app.call("list_databases"))
+    renewed = client.post(
+        "/oauth/token/",
+        {
+            "grant_type": "refresh_token",
+            "refresh_token": app.answer["refresh_token"],
+            "client_id": app.client_id,
+            "resource": settings.MCP_RESOURCE_URL,
+        },
+    ).json()
+    assert renewed["account"] == {"has_password": True}
+
+    # From now on the old one is asked for, like everyone else's.
+    for body in ({}, {"old_password": ""}, {"old_password": "wrong"}):
+        refused = change(new_password="second-password-1", **body)
+        assert refused.json()["error"] == "ERROR_INVALID_OLD_PASSWORD"
 
 
 def test_in_english(app):
