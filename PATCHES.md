@@ -2324,6 +2324,18 @@ gave the idea of one formula; nothing was copied.
 | `backend/src/jadawel/contrib/integrations/local_jadawel/service_types.py` | Every service that returns rows, a trigger too, leaves out the fields hidden from its authorized user, and a summary of such a field is refused | When that user had become a guest, a workflow could mail them values they may not see |
 | `backend/src/jadawel/core/services/dispatch_context.py`, `contrib/automation/automation_dispatch_context.py`, `contrib/integrations/local_jadawel/service_types.py` | `requires_active_account`: in a workflow, no table step works with the account of a deactivated user | The steps went on reading, changing and deleting rows with it |
 
+#### Fixes after the browser try-out of the new steps
+
+| file | change | reason |
+| ---- | ------ | ------ |
+| `backend/src/jadawel/contrib/automation/history/{models,handler}.py`, migration `automation/0039_history_message_details`, `api/workflows/serializers.py` | A nullable column `message_details` with the code of a message and its values, next to the English text | The history shows run errors in the language of its reader (`arabase/run_messages.py`, `runMessage` in the arabase locales); old entries and unknown codes keep the stored text |
+| `backend/src/jadawel/contrib/automation/{nodes/{handler,goto,node_types},workflows/{handler,chain,start}}.py`, `contrib/integrations/core/service_types.py`, `contrib/integrations/local_jadawel/{many_rows,service_types}.py`, `core/services/registries.py` | The errors of a run are made with `run_message()`; their English text is the same as before | Same |
+| `web-frontend/modules/automation/components/workflow/sidePanels/NodeHistory.vue`, `core/assets/scss/components/automation/workflow/node_history.scss` | The whole message is shown, in its own direction, instead of one cut line and a part to open; a step without a label has the name it has in the editor | An English text in the Arabic page lost its beginning; "Summarize field" was called something else in the editor |
+| `backend/src/jadawel/api/services/serializers.py` | A service without a known type is a validation error | The API answered 500 |
+| `backend/src/jadawel/contrib/automation/workflows/handler.py`, `api/workflows/serializers.py` | `published_trigger_type` of a workflow | The editor tells which workflows another one can start without loading their steps |
+| `web-frontend/modules/automation/nodeTypes.js`, `components/AutomationHeader.vue` | A step that starts a workflow which can't be started is in error; `canBePublished()` still allows publishing with it | It was shown as ready. Two workflows that start each other could otherwise never be published |
+| `web-frontend/modules/core/utils/plural.js`, `integrations/ai/integrationTypes.js`, `integrations/localJadawel/components/services/ServiceRefinementForms.vue`, `automation/components/workflow/sidePanels/WorkflowHistory.vue` | `countedBy()` for places that aren't components; numbers use the plural forms of the language | "30 عمليات" instead of "30 عملية" |
+
 ### Dashboard filters (docs/DASHBOARD_FILTERS.md)
 
 | File | Change | Reason |
