@@ -6,6 +6,8 @@ table, not the database listing, not the rows of a table they were never
 given, and not the schema of the table they were.
 """
 
+from unittest.mock import patch
+
 from django.shortcuts import reverse
 
 import pytest
@@ -432,6 +434,41 @@ def test_revoking_a_grant_takes_effect_immediately(api_client, data_fixture):
         api_client.get(rows_url, HTTP_AUTHORIZATION=f"JWT {guest_token}").status_code
         == HTTP_401_UNAUTHORIZED
     )
+
+
+@pytest.mark.django_db
+def test_a_guest_is_told_when_their_access_changes(
+    api_client, data_fixture, django_capture_on_commit_callbacks
+):
+    admin, token = data_fixture.create_user_and_token()
+    workspace = data_fixture.create_workspace(user=admin)
+    database = data_fixture.create_database_application(workspace=workspace)
+    table = data_fixture.create_database_table(database=database)
+    guest, _, workspace_user = make_guest(
+        data_fixture, workspace, table, TableAccessLevel.EDITOR
+    )
+
+    def told_after(tables):
+        with (
+            patch("arabase.table_access.realtime.broadcast_to_users.delay") as sent,
+            django_capture_on_commit_callbacks(execute=True),
+        ):
+            response = api_client.patch(
+                guest_url(workspace, workspace_user),
+                {"tables": tables},
+                format="json",
+                HTTP_AUTHORIZATION=f"JWT {token}",
+            )
+        assert response.status_code == HTTP_200_OK, response.json()
+        return [call.args for call in sent.call_args_list]
+
+    event = {"type": "table_access_updated", "workspace_id": workspace.id}
+    as_editor = [{"table_id": table.id, "level": "EDITOR"}]
+    as_viewer = [{"table_id": table.id, "level": "VIEWER"}]
+
+    assert told_after(as_editor) == []
+    assert told_after(as_viewer) == [([guest.id], event)]
+    assert told_after([]) == [([guest.id], event)]
 
 
 @pytest.mark.django_db

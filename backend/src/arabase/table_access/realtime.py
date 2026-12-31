@@ -21,7 +21,7 @@ from arabase.permissions.table_grants import (
 from arabase.table_access.constants import WORKSPACE_USER_PERMISSION_GUEST
 from arabase.table_access.hidden_fields import hidden_field_ids_for_guest
 from jadawel.ws.registries import PayloadRestriction
-from jadawel.ws.tasks import refresh_page_permissions
+from jadawel.ws.tasks import broadcast_to_users, refresh_page_permissions
 
 Payload = Dict[str, Any]
 
@@ -280,3 +280,10 @@ def refresh_realtime_access(user_ids: Iterable[int]) -> None:
 
     user_ids = list(user_ids)
     transaction.on_commit(lambda: refresh_page_permissions.delay(user_ids))
+
+
+def announce_table_access(workspace_id: int, user_id: int) -> None:
+    """Has the open pages of a guest load what they may do now, and ask to reload."""
+
+    payload = {"type": "table_access_updated", "workspace_id": workspace_id}
+    transaction.on_commit(lambda: broadcast_to_users.delay([user_id], payload))
