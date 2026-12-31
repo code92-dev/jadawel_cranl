@@ -8,8 +8,11 @@
       :helper-text="
         $t('startWorkflowNodeForm.workflowHelper', { max: maxRuns })
       "
-      :error="Boolean(values.workflow_id) && !target"
-      :error-message="$t('nodeType.startWorkflowNotFound')"
+      :error-message="
+        values.workflow_id && !target
+          ? $t('nodeType.startWorkflowNotFound')
+          : ''
+      "
     >
       <Dropdown v-model="values.workflow_id" fixed-items>
         <DropdownSection
