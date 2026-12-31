@@ -106,6 +106,61 @@ describe('The role of a member in the workspace settings', () => {
     expect(roles(wrapper)).toEqual(['roles.viewer.name'])
   })
 
+  const dialog = () =>
+    [...document.body.querySelectorAll('.modal__box')].find((box) =>
+      box.textContent.includes('guestRoleChangeModal.title')
+    )
+  const click = async (selector) => {
+    dialog().querySelector(selector).click()
+    // A window closes in the next task.
+    await new Promise((resolve) => setTimeout(resolve))
+    await flushPromises()
+  }
+
+  test('opens the workspace to a guest only after asking', async () => {
+    const wrapper = await mount(
+      MembersTable,
+      '/workspaces/users/workspace/1/',
+      [user(1, 'ADMIN'), user(2, 'GUEST')]
+    )
+    testApp.mock.onPatch('/workspaces/users/20/').reply(200, {})
+
+    await choose(wrapper, 1, 'roles.viewer.name')
+    expect(dialog().textContent).toContain('guestRoleChangeModal.access')
+    expect(roles(wrapper)[1]).toBe('roles.guest.name')
+    await click('.action__links a')
+    expect(dialog()).toBe(undefined)
+    expect(testApp.mock.history.patch).toHaveLength(0)
+    expect(roles(wrapper)[1]).toBe('roles.guest.name')
+
+    await choose(wrapper, 1, 'permission.member')
+    expect(testApp.mock.history.patch).toHaveLength(0)
+    await click('.button')
+    expect(testApp.mock.history.patch.map(({ data }) => data)).toEqual([
+      '{"permissions":"MEMBER"}',
+    ])
+    expect(roles(wrapper)[1]).toBe('permission.member')
+
+    // Not a guest any more, so there is nothing to ask.
+    await choose(wrapper, 1, 'roles.viewer.name')
+    expect(testApp.mock.history.patch).toHaveLength(2)
+  })
+
+  test('asks for an open invitation of a guest too', async () => {
+    const wrapper = await mount(
+      MembersInvitesTable,
+      '/workspaces/invitations/workspace/1/',
+      [{ id: 7, email: 'new@example.com', permissions: 'GUEST' }]
+    )
+    testApp.mock.onPatch('/workspaces/invitations/7/').reply(200, {})
+
+    await choose(wrapper, 0, 'permission.member')
+    expect(testApp.mock.history.patch).toHaveLength(0)
+    await click('.button')
+    expect(testApp.mock.history.patch).toHaveLength(1)
+    expect(roles(wrapper)).toEqual(['permission.member'])
+  })
+
   test('is shown by its own name', async () => {
     const wrapper = await mount(
       MembersTable,
