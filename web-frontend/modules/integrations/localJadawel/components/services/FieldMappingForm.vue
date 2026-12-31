@@ -11,14 +11,14 @@
         <InjectedFormulaInput
           :key="`${field.id} ${mapping.enabled}`"
           v-model="fieldValue"
-          :disabled="!mapping.enabled"
+          :disabled="readOnly || !mapping.enabled"
           :placeholder="placeholderForType"
         />
         <template #placeholder>
           <div class="field-mapping-form__placeholder" />
         </template>
       </InViewport>
-      <template #after-input>
+      <template v-if="!readOnly" #after-input>
         <div :ref="`editFieldMappingOpener`">
           <ButtonIcon
             type="secondary"
@@ -61,6 +61,11 @@ export default {
       type: Object,
       required: false,
       default: undefined,
+    },
+    readOnly: {
+      type: Boolean,
+      required: false,
+      default: false,
     },
   },
   emits: ['update'],
