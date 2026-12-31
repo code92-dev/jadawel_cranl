@@ -8,9 +8,9 @@ automations can go back to a step, start another workflow and add or update many
 | | |
 | --- | --- |
 | Live before, and the rollback target | `ghcr.io/code92-dev/jadawel_cranl@sha256:58fd5fe4bd23ebf7acb1a1ae10d75acd5f80fed62c18bbd513c3208336a476c6` (`2.4.0`) |
-| Commit to release | TO FILL IN |
+| Commit to release | `929433a5` |
 | Tag | `2.5.0` |
-| New image | TO FILL IN |
+| New image | `ghcr.io/code92-dev/jadawel_cranl@sha256:9613b258198e871119c0ef95cd7c52db1fdbc3d32f7244ad42b3e97606e64607` |
 
 **It changes the database**, by adding only: automation `0036` to `0039` and integrations
 `0034` to `0036`. 2.4.0 runs on the changed database.

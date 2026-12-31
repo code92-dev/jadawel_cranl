@@ -31,8 +31,8 @@ tables of `django-oauth-toolkit`. The old image runs on the changed database.
   root `Dockerfile`. Nothing to do.
 - A restart in CranL starts the new container next to the old one for about a minute, so
   2.3.29 briefly runs on the changed database. The rehearsal below covers that.
-- `JADAWEL_CADDY_TRUSTED_PROXIES=private_ranges`, then the check under "Rate limits per
-  visitor" in [DEPLOY_CRANL.md](DEPLOY_CRANL.md). Sign-in works without it.
+- `JADAWEL_CADDY_TRUSTED_PROXIES=private_ranges` and `JADAWEL_CADDY_CLIENT_IP_HEADER=X-Real-IP`
+  are set since 2026-12-31, see "Rate limits per visitor" in [DEPLOY_CRANL.md](DEPLOY_CRANL.md).
 
 ## Release
 
