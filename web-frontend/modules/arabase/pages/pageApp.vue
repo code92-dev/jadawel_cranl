@@ -35,7 +35,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount } from 'vue'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { createError, useAsyncData, useNuxtApp } from '#app'
 import { useHead } from '#imports'
@@ -44,6 +44,7 @@ import BrandLogo from '@jadawel/modules/core/components/BrandLogo'
 import Toasts from '@jadawel/modules/core/components/toasts/Toasts'
 import { isInLabib } from '@jadawel/modules/arabase/labib/inside'
 import HtmlPageView from '@jadawel/modules/arabase/views/components/HtmlPageView'
+import { followPage } from '@jadawel/modules/arabase/views/utils/livePage'
 import { pageRouteQuery } from '@jadawel/modules/arabase/views/utils/pageRoute'
 import { HtmlPageViewType } from '@jadawel/modules/arabase/views/viewTypes'
 import FieldService from '@jadawel/modules/database/services/field'
@@ -61,13 +62,12 @@ definePageMeta({
 
 const route = useRoute()
 const nuxtApp = useNuxtApp()
-const { $store } = nuxtApp
+const { $client, $realtime, $registry, $store } = nuxtApp
 const inLabib = isInLabib()
 
 const { data, error } = await useAsyncData(
   `arabase-page-app-${route.params.viewId}`,
   async () => {
-    const { $client, $registry } = nuxtApp
     const notFound = () => createError({ statusCode: 404, fatal: true })
     let view
     let fields
@@ -119,7 +119,52 @@ const tableRoute = computed(() => ({
 
 useHead(() => ({ title: view.value.name }))
 
+async function loadFeed() {
+  try {
+    await $registry
+      .get('view', view.value.type)
+      .fetch(
+        { store: $store, app: nuxtApp },
+        database.value,
+        view.value,
+        fields.value,
+        'page/'
+      )
+  } catch (e) {
+    // What is shown stays; the next change or a reload brings the rest.
+    e.handler?.handled()
+  }
+}
+
+async function loadFields() {
+  try {
+    const answer = await FieldService($client).fetchAll(view.value.table_id)
+    data.value = { ...data.value, fields: answer.data }
+  } catch (e) {
+    e.handler?.handled()
+  }
+  await loadFeed()
+}
+
+let stopFollowing = null
+
+onMounted(() => {
+  stopFollowing = followPage(
+    $realtime,
+    { viewId: view.value.id, tableId: view.value.table_id },
+    {
+      view: (values) => {
+        // The HTML, its policy and its digest come together, as they must be shown.
+        data.value = { ...data.value, view: { ...view.value, ...values } }
+      },
+      fields: loadFields,
+      rows: loadFeed,
+    }
+  )
+})
+
 onBeforeUnmount(() => {
+  stopFollowing?.()
   $store.dispatch('page/view/html_page/reset')
 })
 </script>
