@@ -1,0 +1,53 @@
+/* The kit's first look: sage neutrals and emerald. A page made while this was the
+   look keeps it (`page_app.look`), so this follows kit.css for those pages. Only
+   colours belong here. */
+:root {
+    --jd-bg: #f7f9f6;
+    --jd-surface: #fff;
+    --jd-raised: #fff;
+    --jd-sunken: #f4f7f2;
+    --jd-ink: #1e241d;
+    --jd-muted: #5c665a;
+    --jd-faint: #97a394;
+    --jd-line: #e2e9df;
+    --jd-line-strong: #b0bbad;
+    --jd-brand: #278053;
+    --jd-brand-strong: #216d46;
+    --jd-on-brand: #fff;
+    --jd-brand-soft: #e6f3ec;
+    --jd-brand-ink: #1b5a3a;
+    --jd-shadow: 0 12px 32px rgba(8, 11, 7, 0.14);
+    --jd-toast: #1e241d;
+    --jd-toast-hover: #363d34;
+    --jd-toast-line: #4d564b;
+    --jd-chart-1: #278053;
+    --jd-chart-2: #e08a1e;
+    --jd-chart-3: #3c76c7;
+    --jd-chart-4: #d2577f;
+    --jd-chart-5: #0ea3b7;
+    --jd-chart-6: #8c40bb;
+}
+
+:root[data-jd-theme='dark'] {
+    --jd-bg: #11150f;
+    --jd-surface: #191f18;
+    --jd-raised: #222921;
+    --jd-sunken: #151a14;
+    --jd-ink: #eaefe7;
+    --jd-muted: #a9b5a5;
+    --jd-faint: #7e8a7c;
+    --jd-line: #2d352b;
+    --jd-line-strong: #667063;
+    --jd-brand: #6fc095;
+    --jd-brand-strong: #8ad0aa;
+    --jd-on-brand: #0b2417;
+    --jd-brand-soft: #1d3327;
+    --jd-brand-ink: #a9dcc0;
+    --jd-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    --jd-chart-1: #45a874;
+    --jd-chart-2: #c9741f;
+    --jd-chart-3: #5190ef;
+    --jd-chart-4: #d0507f;
+    --jd-chart-5: #2bb0c2;
+    --jd-chart-6: #a56fdc;
+}

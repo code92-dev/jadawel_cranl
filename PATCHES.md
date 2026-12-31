@@ -2452,3 +2452,25 @@ gave the idea of one formula; nothing was copied.
 | `web-frontend/modules/automation/components/{AutomationWorkflowContent,workflow/WorkflowEdge}.vue` | Tells the overview and the canvas that nothing can be changed | A viewer was led to the next step to set up, and saw gaps in the lines where the plus buttons are hidden |
 | `web-frontend/modules/core/components/settings/members/Members{,Invites}Table.vue` | The title counts with `counted()` | "6 عضو" is "6 أعضاء" |
 | `web-frontend/modules/database/components/{view/grid/fields/GridViewFieldPassword,row/RowEditFieldPassword}.vue` | No link to change a read-only password | It did nothing |
+
+## Black and white by default (2026-12-31)
+
+**Context:** the default interface theme was white with green left on it (checkboxes, tabs, focus
+rings, spinners, the database icon) and sage-tinted greys. The default is now black, white and cold
+grey with touches of light blue, as Labib's own look is. Green still means "this worked" and red
+still means an error. The `$colors` map, which paints colours people chose for their data, did not
+change. The other five interface themes keep the green brand they had.
+
+Apps, pages and builder applications already made keep their colours: a page is drawn in the look
+stored with it (`PageApp.look`, migration `arabase.0029`), and a builder application holds its own
+copy of the preset.
+
+| File | Change | Reason |
+| --- | --- | --- |
+| `web-frontend/modules/core/assets/scss/colors.scss` | `$palette-brand-*` read `--jadawel-brand-*` and fall back to charcoal and light blue; cold neutrals; new `$color-active` | The green was fixed in the style sheet, so no theme could change it |
+| `web-frontend/modules/core/utils/interfaceThemes.js` | Every theme sets `--jadawel-brand-*` and `--jadawel-active`; the white one is charcoal | One place decides what a theme looks like |
+| `web-frontend/modules/core/assets/scss/abstracts/_radio.scss`, `components/{radio,chips}.scss`, `components/builder/add_element_zone.scss`, `components/views/grid.scss` | `color-mix()` in place of `rgba()`, and a drawn dot in place of an SVG address | Sass and an SVG address cannot read a CSS variable |
+| `web-frontend/modules/core/assets/scss/components/{progress,modal-progress,circle_progress_bar,switch_input}.scss` | `$color-active` in place of green | Switched on or under way is not "this worked" |
+| `web-frontend/modules/core/assets/scss/components/item_icon.scss` | The icons of items are ink on the default theme | The database icon was green |
+| `web-frontend/modules/core/assets/scss/{base,components/{app_utilities,card,dashboard,header,layout,sidebar},components/views/{gallery,grid}}.scss` | The fallbacks of the theme's variables | They must be the default theme's, or the first paint flashes |
+| `web-frontend/modules/core/assets/scss/components/sidebar.scss` | The workspace's letter is white on charcoal on the default theme | White on pale grey could not be read |

@@ -118,6 +118,13 @@ class HtmlPageViewRevision(
         ordering = ("-created_on", "-id")
 
 
+# The kit's colours a page is drawn in. A page keeps the look it was made with, so a
+# new default never repaints an app people already use.
+LOOK_MONO = "mono"
+LOOK_SAGE = "sage"
+PAGE_LOOKS = [(LOOK_MONO, "Black and white"), (LOOK_SAGE, "Sage")]
+
+
 class PageApp(CreatedAndUpdatedOnMixin, models.Model):
     """What an interactive page asks for, and what a person allowed it.
 
@@ -130,6 +137,13 @@ class PageApp(CreatedAndUpdatedOnMixin, models.Model):
 
     view = models.OneToOneField(
         HtmlPageView, on_delete=models.CASCADE, related_name="page_app"
+    )
+    look = models.CharField(
+        max_length=16,
+        choices=PAGE_LOOKS,
+        default=LOOK_MONO,
+        db_default=LOOK_MONO,
+        help_text="The kit's colours this page is drawn in.",
     )
     requested_manifest = models.JSONField()
     requested_version = models.PositiveIntegerField(default=1)

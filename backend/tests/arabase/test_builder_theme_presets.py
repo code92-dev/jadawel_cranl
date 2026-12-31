@@ -136,7 +136,7 @@ def test_the_creation_response_carries_the_new_theme(api_client, data_fixture):
     assert response.status_code == HTTP_200_OK, response.json()
     theme = response.json()["theme"]
     assert theme["primary_color"] == preset_values("jadawel")["primary_color"]
-    assert theme["page_background_color"] == "#f7f9f6ff"
+    assert theme["page_background_color"] == "#f4f5f6ff"
 
 
 @pytest.mark.django_db

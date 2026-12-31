@@ -36,26 +36,26 @@ LANGUAGES = ("ar", "en")
 # All are light: elements keep the colours they were given one by one (a white
 # card is white on any theme), so a dark page would strand them.
 PALETTES = {
-    # The product's own sage, as on the dashboards.
+    # The product's own look: black, white and cold grey, with a light blue second.
     "jadawel": {
-        "primary": "#278053",
-        "primary_hover": "#216d46",
-        "primary_active": "#1b5a3a",
+        "primary": "#2e3136",
+        "primary_hover": "#1b1d20",
+        "primary_active": "#08090b",
         "on_primary": "#ffffff",
-        "secondary": "#3c76c7",
-        "border": "#d3dbcf",
+        "secondary": "#3f97d3",
+        "border": "#d3d7db",
         "success": "#1f8a4c",
         "warning": "#e8a317",
         "error": "#d93c2f",
-        "page": "#f7f9f6",
+        "page": "#f4f5f6",
         "surface": "#ffffff",
-        "ink": "#080b07",
-        "text": "#1e241d",
-        "muted": "#667063",
-        "subtle": "#f4f7f2",
-        "line": "#eaefe7",
-        "field": "#d3dbcf",
-        "header_text": "#4d564b",
+        "ink": "#08090b",
+        "text": "#1b1d20",
+        "muted": "#5f666e",
+        "subtle": "#f7f8f9",
+        "line": "#eaecee",
+        "field": "#d3d7db",
+        "header_text": "#484d54",
     },
     # The logo's blue, for apps that should read as Jadawel's brand.
     "ocean": {
@@ -140,6 +140,27 @@ PALETTES = {
         "line": "#e4e7ec",
         "field": "#cfd5dd",
         "header_text": "#3f4854",
+    },
+    # The green that was the product's own look before.
+    "sage": {
+        "primary": "#278053",
+        "primary_hover": "#216d46",
+        "primary_active": "#1b5a3a",
+        "on_primary": "#ffffff",
+        "secondary": "#3c76c7",
+        "border": "#d3dbcf",
+        "success": "#1f8a4c",
+        "warning": "#e8a317",
+        "error": "#d93c2f",
+        "page": "#f7f9f6",
+        "surface": "#ffffff",
+        "ink": "#080b07",
+        "text": "#1e241d",
+        "muted": "#667063",
+        "subtle": "#f4f7f2",
+        "line": "#eaefe7",
+        "field": "#d3dbcf",
+        "header_text": "#4d564b",
     },
 }
 

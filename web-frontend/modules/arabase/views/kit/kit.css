@@ -1,35 +1,42 @@
 /* stylelint-disable no-descending-specificity */
 
-/* The kit's look: Jadawel's sage neutrals and emerald, ruled like a ledger.
+/* The kit's look: black, white and cold grey with touches of light blue, ruled
+   like a ledger. sage.css puts the first look back for the pages made with it.
    Phone first. Logical sides only, so one sheet serves both directions. */
 :root {
     color-scheme: light;
 
-    --jd-bg: #f7f9f6;
+    --jd-bg: #f4f5f6;
     --jd-surface: #fff;
     --jd-raised: #fff;
-    --jd-sunken: #f4f7f2;
-    --jd-ink: #1e241d;
-    --jd-muted: #5c665a;
-    --jd-faint: #97a394;
-    --jd-line: #e2e9df;
-    --jd-line-strong: #b0bbad;
-    --jd-brand: #278053;
-    --jd-brand-strong: #216d46;
+    --jd-sunken: #f4f5f6;
+    --jd-ink: #17191c;
+    --jd-muted: #5a6068;
+    --jd-faint: #969da5;
+    --jd-line: #e1e4e7;
+    --jd-line-strong: #a6acb3;
+    --jd-brand: #17191c;
+    --jd-brand-strong: #33373c;
     --jd-on-brand: #fff;
-    --jd-brand-soft: #e6f3ec;
-    --jd-brand-ink: #1b5a3a;
+    --jd-brand-soft: #e2f1fb;
+    --jd-brand-ink: #0c2c42;
+    --jd-good: #278053;
+    --jd-good-soft: #e6f3ec;
+    --jd-good-ink: #1b5a3a;
     --jd-danger: #b23f30;
     --jd-danger-soft: #fff2f0;
     --jd-warning: #b28b30;
     --jd-warning-soft: #fffbf0;
-    --jd-shadow: 0 12px 32px rgba(8, 11, 7, 0.14);
-    --jd-chart-1: #278053;
-    --jd-chart-2: #e08a1e;
-    --jd-chart-3: #3c76c7;
-    --jd-chart-4: #d2577f;
-    --jd-chart-5: #0ea3b7;
-    --jd-chart-6: #8c40bb;
+    --jd-shadow: 0 12px 32px rgba(8, 9, 11, 0.14);
+    --jd-toast: #1b1d20;
+    --jd-toast-hover: #33373c;
+    --jd-toast-line: #484d54;
+    --jd-chart-1: #2e3136;
+    --jd-chart-2: #3f97d3;
+    --jd-chart-3: #969da5;
+    --jd-chart-4: #6b73c9;
+    --jd-chart-5: #1f8f96;
+    --jd-chart-6: #2f6293;
     --jd-radius: 8px;
     --jd-font:
         'IBM Plex Sans Arabic', inter, system-ui, -apple-system, 'Segoe UI',
@@ -39,31 +46,34 @@
 :root[data-jd-theme='dark'] {
     color-scheme: dark;
 
-    --jd-bg: #11150f;
-    --jd-surface: #191f18;
-    --jd-raised: #222921;
-    --jd-sunken: #151a14;
-    --jd-ink: #eaefe7;
-    --jd-muted: #a9b5a5;
-    --jd-faint: #7e8a7c;
-    --jd-line: #2d352b;
-    --jd-line-strong: #667063;
-    --jd-brand: #6fc095;
-    --jd-brand-strong: #8ad0aa;
-    --jd-on-brand: #0b2417;
-    --jd-brand-soft: #1d3327;
-    --jd-brand-ink: #a9dcc0;
+    --jd-bg: #131517;
+    --jd-surface: #1d2023;
+    --jd-raised: #25292d;
+    --jd-sunken: #181b1e;
+    --jd-ink: #f2f4f6;
+    --jd-muted: #a4abb3;
+    --jd-faint: #7b828a;
+    --jd-line: #2f3438;
+    --jd-line-strong: #656d75;
+    --jd-brand: #f2f4f6;
+    --jd-brand-strong: #fff;
+    --jd-on-brand: #17191c;
+    --jd-brand-soft: #22394a;
+    --jd-brand-ink: #e2f1fb;
+    --jd-good: #6fc095;
+    --jd-good-soft: #1d3327;
+    --jd-good-ink: #a9dcc0;
     --jd-danger: #ff9c8f;
     --jd-danger-soft: #38201c;
     --jd-warning: #e5b33d;
     --jd-warning-soft: #322a16;
     --jd-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
-    --jd-chart-1: #45a874;
-    --jd-chart-2: #c9741f;
-    --jd-chart-3: #5190ef;
-    --jd-chart-4: #d0507f;
-    --jd-chart-5: #2bb0c2;
-    --jd-chart-6: #a56fdc;
+    --jd-chart-1: #e1e4e7;
+    --jd-chart-2: #63aee0;
+    --jd-chart-3: #7b848d;
+    --jd-chart-4: #9aa0ea;
+    --jd-chart-5: #4fb5b8;
+    --jd-chart-6: #4d86bd;
 }
 
 .jd-root,
@@ -536,7 +546,7 @@ button.jd-stat:hover {
     block-size: 8px;
     margin-inline-end: 7px;
     border-radius: 2px;
-    background: var(--jd-brand);
+    background: var(--jd-good);
 }
 
 .jd-stat--warning .jd-stat__label::before {
@@ -615,7 +625,7 @@ button.jd-stat:hover {
 
 .jd-notice--good {
     border-color: transparent;
-    background: var(--jd-brand-soft);
+    background: var(--jd-good-soft);
 }
 
 .jd-notice--danger > .jd-icon {
@@ -644,7 +654,7 @@ button.jd-stat:hover {
 }
 
 .jd-badge {
-    --hue: #97a394;
+    --hue: #969da5;
 
     display: inline-block;
     max-inline-size: 100%;
@@ -701,7 +711,7 @@ button.jd-stat:hover {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    color: var(--jd-brand-ink);
+    color: var(--jd-good-ink);
 }
 
 .jd-details {
@@ -981,7 +991,7 @@ tr.is-open:hover {
 .jd-tabs button[aria-pressed='true'] {
     background: var(--jd-raised);
     font-weight: 600;
-    box-shadow: 0 1px 2px rgba(8, 11, 7, 0.12);
+    box-shadow: 0 1px 2px rgba(8, 9, 11, 0.12);
 }
 
 .jd-tabs button:focus-visible {
@@ -1328,7 +1338,7 @@ textarea.jd-input {
 }
 
 .jd-dialog::backdrop {
-    background: rgba(8, 11, 7, 0.45);
+    background: rgba(8, 9, 11, 0.45);
 }
 
 .jd-dialog__box {
@@ -1414,10 +1424,10 @@ textarea.jd-input {
     padding: 4px 14px;
     padding-inline-end: 4px;
     border-radius: var(--jd-radius);
-    background: #1e241d;
-    color: #f4f7f2;
+    background: var(--jd-toast);
+    color: #f4f5f6;
     box-shadow:
-        0 0 0 1px #4d564b,
+        0 0 0 1px var(--jd-toast-line),
         var(--jd-shadow);
 }
 
@@ -1436,7 +1446,7 @@ textarea.jd-input {
 }
 
 .jd-toast .jd-icon-button:hover {
-    background: #363d34;
+    background: var(--jd-toast-hover);
 }
 
 /* --- charts ---------------------------------------------------------------- */

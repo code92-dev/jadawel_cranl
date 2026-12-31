@@ -10,9 +10,8 @@ like a canvas.
 It follows the Jadawel identity's rules for data graphics (the
 `jadawel-visual-identity` skill): one accent highlights, mint/amber/coral are for
 state only, labels and units stay visible, no 3D or decorative gradients, and a
-state is never shown by colour alone. The accent is the product's own — the sage
-brand green, which a workspace theme can change — so dashboards match the rest
-of the app.
+state is never shown by colour alone. The accent is the interface theme's own
+(charcoal in the default one), so dashboards match the rest of the app.
 
 ## The canvas
 

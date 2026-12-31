@@ -197,7 +197,7 @@ export default {
 }
 .organizations-page__eyebrow {
   margin: 0;
-  color: var(--jadawel-primary-500, #278053);
+  color: var(--jadawel-primary-500, #2e3136);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -206,9 +206,9 @@ export default {
 .organizations-page__card {
   margin-block: 20px;
   padding: 20px;
-  border: 1px solid var(--jadawel-border-color, #e0f1e7);
+  border: 1px solid var(--jadawel-border-color, #dfe1e4);
   border-radius: 12px;
-  background: var(--jadawel-raised-background, #fbfdfb);
+  background: var(--jadawel-raised-background, #fff);
   box-shadow: 0 8px 24px rgb(20 65 42 / 6%);
 }
 .organizations-page__list {
@@ -223,7 +223,7 @@ export default {
   gap: 12px;
   flex-wrap: wrap;
   padding: 14px;
-  border: 1px solid var(--jadawel-border-color, #e0f1e7);
+  border: 1px solid var(--jadawel-border-color, #dfe1e4);
   border-radius: 8px;
 }
 .organizations-page__identity {
@@ -246,7 +246,7 @@ export default {
 }
 .organizations-page__list a {
   font-weight: 700;
-  color: var(--jadawel-primary-500, #278053);
+  color: var(--jadawel-primary-500, #2e3136);
 }
 
 @media (max-width: 640px) {

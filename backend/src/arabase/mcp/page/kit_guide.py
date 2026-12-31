@@ -170,9 +170,10 @@ Four rules that keep an app working:
 - Show add and edit buttons only when `table.can.add` / `table.can.edit`.
 - Your own CSS comes after the kit's and wins. Use its colours so dark mode keeps
   working: `var(--jd-ink)`, `--jd-muted`, `--jd-bg`, `--jd-surface`, `--jd-line`,
-  `--jd-brand`, `--jd-brand-soft`, `--jd-danger`, `--jd-warning`. To give the app
-  another brand colour, set `--jd-brand`, `--jd-brand-strong`, `--jd-brand-soft`,
-  `--jd-brand-ink` and `--jd-chart-1` on `:root`, and again on
-  `:root[data-jd-theme='dark']`.
+  `--jd-brand`, `--jd-brand-soft`, `--jd-good`, `--jd-danger`, `--jd-warning`. A new
+  app is black, white and grey with touches of light blue: leave it so unless the
+  person asks for a colour. To give the app another brand colour, set `--jd-brand`,
+  `--jd-brand-strong`, `--jd-brand-soft`, `--jd-brand-ink` and `--jd-chart-1` on
+  `:root`, and again on `:root[data-jd-theme='dark']`.
 - There is no way to delete a row. A status such as "Cancelled" does that job.
 """

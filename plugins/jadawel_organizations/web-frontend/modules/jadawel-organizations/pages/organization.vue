@@ -865,7 +865,7 @@ export default {
   max-inline-size: 1120px;
   margin-inline: auto;
   padding: 32px;
-  background: var(--jadawel-content-background, #fcfdfc);
+  background: var(--jadawel-content-background, #fff);
 }
 
 .organization-page__tabs {
@@ -873,7 +873,7 @@ export default {
   gap: 8px;
   flex-wrap: wrap;
   margin-block: 24px;
-  border-block-end: 1px solid var(--jadawel-border-color, #e0f1e7);
+  border-block-end: 1px solid var(--jadawel-border-color, #dfe1e4);
 }
 
 .organization-page__tabs button {
@@ -887,8 +887,8 @@ export default {
 }
 
 .organization-page__tabs button.is-selected {
-  border-block-end-color: var(--jadawel-primary-500, #278053);
-  color: var(--jadawel-primary-500, #278053);
+  border-block-end-color: var(--jadawel-primary-500, #2e3136);
+  color: var(--jadawel-primary-500, #2e3136);
   font-weight: 700;
 }
 .organization-page__progress {
@@ -898,10 +898,10 @@ export default {
 
 .organization-page section {
   margin-block: 32px;
-  border: 1px solid var(--jadawel-border-color, #e0f1e7);
+  border: 1px solid var(--jadawel-border-color, #dfe1e4);
   border-radius: 8px;
   padding: 20px;
-  background: var(--jadawel-raised-background, #fbfdfb);
+  background: var(--jadawel-raised-background, #fff);
 }
 
 .organization-page form {
@@ -934,10 +934,10 @@ export default {
   box-sizing: border-box;
   min-block-size: 36px;
   inline-size: 100%;
-  border: 1px solid var(--jadawel-border-color, #e0f1e7);
+  border: 1px solid var(--jadawel-border-color, #dfe1e4);
   border-radius: 6px;
   padding: 8px 10px;
-  background: var(--jadawel-raised-background, #fbfdfb);
+  background: var(--jadawel-raised-background, #fff);
   color: inherit;
   font: inherit;
 }
@@ -945,9 +945,9 @@ export default {
 .organization-page input:focus,
 .organization-page select:focus,
 .organization-page textarea:focus {
-  border-color: var(--jadawel-primary-500, #278053);
+  border-color: var(--jadawel-primary-500, #2e3136);
   outline: 2px solid
-    color-mix(in srgb, var(--jadawel-primary-500, #278053) 28%, transparent);
+    color-mix(in srgb, var(--jadawel-primary-500, #2e3136) 28%, transparent);
   outline-offset: 1px;
 }
 
@@ -960,10 +960,10 @@ export default {
 }
 
 .workspace-preview {
-  border: 1px solid var(--jadawel-border-color, #e0f1e7);
+  border: 1px solid var(--jadawel-border-color, #dfe1e4);
   padding: 16px;
   margin-block: 16px;
-  background: var(--jadawel-header-background, #f0f7f3);
+  background: var(--jadawel-header-background, #f4f5f6);
 }
 
 .workspace-assignments {

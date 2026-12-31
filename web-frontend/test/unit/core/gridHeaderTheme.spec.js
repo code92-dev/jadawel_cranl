@@ -46,10 +46,10 @@ describe('interface theme styling', () => {
     // The fallbacks are the white theme's, because white is the default one
     // the document falls back to when the custom properties are not set.
     expect(columnRules).toMatch(
-      /background-color:\s*var\(--jadawel-header-background,\s*#f5f6f7\)/
+      /background-color:\s*var\(--jadawel-header-background,\s*#f4f5f6\)/
     )
     expect(columnRules).toMatch(
-      /border-inline-end-color:\s*var\(--jadawel-border-color,\s*#e7e9ec\)/
+      /border-inline-end-color:\s*var\(--jadawel-border-color,\s*#dfe1e4\)/
     )
     expect(columnRules).not.toMatch(
       /(?:background-color|border-inline-end-color):\s*\$palette-neutral-/

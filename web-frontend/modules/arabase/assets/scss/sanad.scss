@@ -15,27 +15,27 @@
 
 .sanad {
   --sanad-surface: var(--jadawel-content-background, #fff);
-  --sanad-accent: var(--jadawel-primary-500, #69717d);
-  --sanad-accent-strong: var(--jadawel-primary-700, #434a53);
-  --sanad-accent-bright: var(--jadawel-primary-400, #c4c8ce);
+  --sanad-accent: var(--jadawel-primary-500, #2e3136);
+  --sanad-accent-strong: var(--jadawel-primary-700, #1b1d20);
+  --sanad-accent-bright: var(--jadawel-primary-400, #3f97d3);
   --sanad-tint: color-mix(
     in srgb,
-    var(--jadawel-primary-300, #e7e9ec) 32%,
+    var(--jadawel-primary-300, #bfe0f7) 32%,
     var(--sanad-surface)
   );
   --sanad-tint-strong: color-mix(
     in srgb,
-    var(--jadawel-primary-300, #e7e9ec) 62%,
+    var(--jadawel-primary-300, #bfe0f7) 62%,
     var(--sanad-surface)
   );
   --sanad-line: color-mix(
     in srgb,
-    var(--jadawel-primary-300, #e7e9ec) 85%,
-    var(--jadawel-primary-500, #69717d)
+    var(--jadawel-primary-300, #bfe0f7) 85%,
+    var(--jadawel-primary-500, #2e3136)
   );
   --sanad-line-soft: color-mix(
     in srgb,
-    var(--jadawel-primary-300, #e7e9ec) 55%,
+    var(--jadawel-primary-300, #bfe0f7) 55%,
     var(--sanad-surface)
   );
   --sanad-ink: #1d2228;

@@ -30,6 +30,7 @@ from arabase.views.app.handler import PageAppHandler
 from arabase.views.app.manifest import clean_manifest
 from arabase.views.handler import HtmlPageRevisionHandler
 from arabase.views.models import HtmlPageView, PageApp, PageAppWrite
+from arabase.views.view_types import HtmlPageViewType
 from jadawel.contrib.database.fields.handler import FieldHandler
 from jadawel.contrib.database.rows.handler import RowHandler
 from jadawel.contrib.database.search.handler import SearchHandler
@@ -1024,7 +1025,7 @@ def test_a_visitor_cannot_use_the_app(approved):
     )
     assert info.status_code == 200
     page_app = info.json()["view"]["page_app"]
-    assert set(page_app) == {"enabled", "kit", "revision", "content_digest"}
+    assert set(page_app) == {"enabled", "kit", "look", "revision", "content_digest"}
     assert "rights" not in str(info.json())
 
 
@@ -1223,6 +1224,35 @@ def test_a_file_comes_without_its_address(shop, data_fixture):
 # -- copies and old data ------------------------------------------------------------
 
 
+def test_a_page_keeps_the_look_it_was_made_with(shop):
+    """A new default colour never repaints an app people already use."""
+
+    handler = PageAppHandler()
+    manifest = {**shop.manifest(), "kit": True}
+    page_app = handler.request(shop.admin, shop.view, manifest, "mcp")
+    assert page_app.look == "mono"
+
+    PageApp.objects.update(look="sage")
+    assert handler.request(shop.admin, shop.view, manifest, "mcp").look == "sage"
+    copy = ViewHandler().duplicate_view(shop.admin, shop.view)
+    assert PageApp.objects.get(view_id=copy.id).look == "sage"
+
+
+def test_an_export_from_before_there_were_looks_stays_sage(shop):
+    manifest = {**shop.manifest(), "kit": True}
+    PageAppHandler().request(shop.admin, shop.view, manifest, "mcp")
+    export = HtmlPageViewType.export_serialized
+
+    def old_export(*args, **kwargs):
+        serialized = export(*args, **kwargs)
+        assert serialized.pop("page_app_look") == "mono"
+        return serialized
+
+    with patch.object(HtmlPageViewType, "export_serialized", old_export):
+        copy = ViewHandler().duplicate_view(shop.admin, shop.view)
+    assert PageApp.objects.get(view_id=copy.id).look == "sage"
+
+
 def test_a_copy_asks_but_is_not_approved(approved):
     copy = ViewHandler().duplicate_view(approved.admin, approved.view)
     page_app = PageApp.objects.get(view_id=copy.id)
@@ -1300,7 +1330,7 @@ def test_an_edit_over_mcp_reaches_open_windows(approved, view_updates):
     assert page_app["content_digest"] == approved.digest()
     assert page_app["revision"] == PageApp.objects.get().revision
     # What it asks for and who approved it stays behind the page's own address.
-    assert set(page_app) == {"enabled", "kit", "revision", "content_digest"}
+    assert set(page_app) == {"enabled", "kit", "look", "revision", "content_digest"}
     assert "filters" not in payload["view"]
 
 

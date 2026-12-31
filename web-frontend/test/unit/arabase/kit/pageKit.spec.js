@@ -4,6 +4,14 @@ import { getPageKitScript } from '@jadawel/modules/arabase/views/utils/pageKit'
 import textsSource from '@jadawel/modules/arabase/views/kit/texts.js?raw'
 import { createMockJadawel } from './mockJadawel'
 
+// The test build leaves style sheets empty.
+vi.mock('@jadawel/modules/arabase/views/kit/kit.css?raw', () => ({
+  default: ':root { --jd-brand: #17191c; }',
+}))
+vi.mock('@jadawel/modules/arabase/views/kit/sage.css?raw', () => ({
+  default: ':root { --jd-brand: #278053; }',
+}))
+
 const STATUS = [
   { id: 1, value: 'Sent', color: 'light-blue' },
   { id: 2, value: 'Paid', color: 'green' },
@@ -99,6 +107,20 @@ afterEach(() => {
 })
 
 describe('the kit script', () => {
+  test('a page made with the first look keeps it, and any other is black and white', () => {
+    const mono = getPageKitScript()
+    const sage = getPageKitScript('sage')
+
+    expect(getPageKitScript('mono')).toBe(mono)
+    expect(getPageKitScript('constructor')).toBe(mono)
+    expect(mono).not.toContain('--jd-brand:#278053')
+    // The last rule wins, so the first look comes after the kit's own.
+    expect(sage.lastIndexOf('--jd-brand:#278053')).toBeGreaterThan(
+      sage.indexOf('--jd-brand:#17191c')
+    )
+    expect(sage.length).toBeLessThan(120000)
+  })
+
   test('can sit in an inline script and needs neither network nor storage', () => {
     const script = getPageKitScript()
     expect(script).not.toMatch(/<\/script/i)

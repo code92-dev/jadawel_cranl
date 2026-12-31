@@ -3,25 +3,24 @@
 $white: #fff;
 $black: #000;
 
-// Neutrals carry a slight sage cast so surfaces sit with the brand instead of
-// reading as cold grey next to it. The steps keep their original lightness, so
-// every existing contrast pairing in the app holds.
+// Neutrals are cold and nearly colourless, as Labib's are. The steps keep the
+// lightness they always had, so every existing contrast pairing in the app holds.
 $palette-neutral-0: $white !default;
-$palette-neutral-25: #fafbf9 !default;
-$palette-neutral-50: #f7f9f6 !default;
-$palette-neutral-100: #f4f7f2 !default;
-$palette-neutral-200: #eaefe7 !default;
-$palette-neutral-300: #e2e9df !default;
-$palette-neutral-400: #d3dbcf !default;
-$palette-neutral-500: #c7d0c4 !default;
-$palette-neutral-600: #b0bbad !default;
-$palette-neutral-700: #97a394 !default;
-$palette-neutral-800: #7e8a7c !default;
-$palette-neutral-900: #667063 !default;
-$palette-neutral-1000: #4d564b !default;
-$palette-neutral-1100: #363d34 !default;
-$palette-neutral-1200: #1e241d !default;
-$palette-neutral-1300: #080b07 !default;
+$palette-neutral-25: #fafafb !default;
+$palette-neutral-50: #f7f8f9 !default;
+$palette-neutral-100: #f4f5f6 !default;
+$palette-neutral-200: #eaecee !default;
+$palette-neutral-300: #e1e4e7 !default;
+$palette-neutral-400: #d3d7db !default;
+$palette-neutral-500: #c5cad0 !default;
+$palette-neutral-600: #aeb4bb !default;
+$palette-neutral-700: #969da5 !default;
+$palette-neutral-800: #7b828a !default;
+$palette-neutral-900: #5f666e !default;
+$palette-neutral-1000: #484d54 !default;
+$palette-neutral-1100: #33373c !default;
+$palette-neutral-1200: #1b1d20 !default;
+$palette-neutral-1300: #08090b !default;
 
 $palette-blue-50: #f0f4fc !default;
 $palette-blue-100: #dae4fd !default;
@@ -36,28 +35,26 @@ $palette-blue-900: #1d508b !default;
 $palette-blue-1000: #124377 !default;
 $palette-blue-1100: #083663 !default;
 
-// Jadawel brand — a calm sage/emerald. This is the accent the whole interface
-// leans on. It is deliberately a scale of its own rather than a retuned
-// $palette-green-*, because that green is a user-selectable value stored in the
-// database (select options, view colors); changing it would repaint data people
-// already picked.
-// -500 is the step that carries white text (primary buttons, avatars, the
-// active nav marker), so it is pinned dark enough to clear WCAG AA 4.5:1
-// against white — measured 4.88:1. A lighter, more saturated green reads
-// closer to the reference but only reaches 3.93:1, which fails on every
-// button label in the product.
-$palette-brand-50: #f0f7f3 !default;
-$palette-brand-100: #dbeee3 !default;
-$palette-brand-200: #b5dcc5 !default;
-$palette-brand-300: #8ac5a3 !default;
-$palette-brand-400: #55a97d !default;
-$palette-brand-500: #278053 !default;
-$palette-brand-600: #216d46 !default;
-$palette-brand-700: #1b5a3a !default;
-$palette-brand-800: #15472e !default;
-$palette-brand-900: #103522 !default;
-$palette-brand-1000: #0b2417 !default;
-$palette-brand-1100: #06170e !default;
+// Jadawel brand: Labib's charcoal for what a person presses (-500 and up) and a
+// light blue for what is chosen or under way (-50 to -400). It is a scale of its
+// own rather than a retuned $palette-blue-* or $palette-green-*, because those are
+// user-selectable values stored in the database (select options, view colors);
+// changing them would repaint data people already picked.
+// Each step is a variable: a person who picked another interface theme keeps the
+// brand that came with it (`utils/interfaceThemes.js`). Sass colour functions
+// cannot read a variable, so tint these with `color-mix()`.
+$palette-brand-50: var(--jadawel-brand-50, #eef6fc) !default;
+$palette-brand-100: var(--jadawel-brand-100, #d5eafa) !default;
+$palette-brand-200: var(--jadawel-brand-200, #bfe0f7) !default;
+$palette-brand-300: var(--jadawel-brand-300, #aad8f7) !default;
+$palette-brand-400: var(--jadawel-brand-400, #3f97d3) !default;
+$palette-brand-500: var(--jadawel-brand-500, #2e3136) !default;
+$palette-brand-600: var(--jadawel-brand-600, #24272b) !default;
+$palette-brand-700: var(--jadawel-brand-700, #1b1d20) !default;
+$palette-brand-800: var(--jadawel-brand-800, #14161a) !default;
+$palette-brand-900: var(--jadawel-brand-900, #101215) !default;
+$palette-brand-1000: var(--jadawel-brand-1000, #0c0e10) !default;
+$palette-brand-1100: var(--jadawel-brand-1100, #08090a) !default;
 
 $palette-green-50: #ecfcf1 !default;
 $palette-green-100: #d0f6dc !default;
@@ -142,8 +139,8 @@ $palette-purple-1100: #46205e !default;
 // map allows us to easily tweak them without having to do a massive search and replace.
 // Once we're sure about the changes, we can do a search and replace, replace the old
 // ones for the correct new ones, and then remove these.
-// The interface accent. Points at the brand scale, not at blue — this is what
-// turns buttons, links, active nav, focus rings and progress markers green.
+// The interface accent. Points at the brand scale: this is what colours buttons,
+// links, active nav, focus rings and progress markers.
 // The $colors map further down deliberately does NOT read these tokens.
 $color-primary-100: var(--jadawel-primary-100, #{$palette-brand-50}) !default;
 $color-primary-200: var(--jadawel-primary-200, #{$palette-brand-100}) !default;
@@ -154,6 +151,10 @@ $color-primary-600: var(--jadawel-primary-600, #{$palette-brand-700}) !default;
 $color-primary-700: var(--jadawel-primary-700, #{$palette-brand-800}) !default;
 $color-primary-800: var(--jadawel-primary-800, #{$palette-brand-900}) !default;
 $color-primary-900: var(--jadawel-primary-900, #{$palette-brand-1100}) !default;
+
+// What is switched on or filling up. Not success, which stays green.
+$color-active: var(--jadawel-active, #2e3136) !default;
+$color-active-hover: var(--jadawel-active-hover, #1b1d20) !default;
 
 $color-neutral-10: $palette-neutral-25 !default;
 $color-neutral-50: $palette-neutral-25 !default;
@@ -227,7 +228,7 @@ $color-cyan-400: $palette-cyan-400 !default;
 // the database when someone picks a colour for a select option, a view or a
 // calendar label. So this map reads raw $palette-* values and never the
 // semantic $color-* tokens — otherwise restyling the interface (repointing
-// $color-primary-* at the brand green, tinting the neutrals) would silently
+// $color-primary-* at the brand, tinting the neutrals) would silently
 // repaint colours people already chose, and a field labelled "blue" would come
 // back green. The greys are frozen to their pre-sage hex for the same reason.
 $colors: (

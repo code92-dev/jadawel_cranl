@@ -370,8 +370,8 @@
 // not retain the white-on-colour styling used by the other themes.
 [data-interface-theme='white'] {
   .header {
-    background-color: var(--jadawel-header-background, #f5f6f7);
-    border-block-end-color: var(--jadawel-border-color, #e7e9ec);
+    background-color: var(--jadawel-header-background, #f4f5f6);
+    border-block-end-color: var(--jadawel-border-color, #dfe1e4);
     color: $palette-neutral-1200;
   }
 

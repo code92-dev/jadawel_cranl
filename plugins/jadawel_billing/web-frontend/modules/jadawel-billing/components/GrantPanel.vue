@@ -289,7 +289,7 @@ export default {
 
 <style scoped>
 .billing-grant {
-  border-block: 1px solid var(--jadawel-border-color, #e0f1e7);
+  border-block: 1px solid var(--jadawel-border-color, #dfe1e4);
   padding-block: 24px;
 }
 .billing-grant form {

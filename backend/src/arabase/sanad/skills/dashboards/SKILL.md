@@ -247,7 +247,7 @@ it in your plan; name helpers clearly ("Month", "Is overdue").
    distribution chart from a continuous number.
 6. **Comparison series.** Two series on one bar chart — planned vs actual,
    budget vs spent (sum of each) — show variance at a glance. Label each, and
-   colour the actual strongly and the plan muted (`#97a394`).
+   colour the actual strongly and the plan muted (`#969da5`).
 7. **Parts over time.** An `area` chart with `stacked` and one series per
    part (a boolean or select turned into sums by helper formulas) shows the
    total and its make-up at once.

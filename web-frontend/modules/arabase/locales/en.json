@@ -916,7 +916,11 @@
     "presets": {
       "jadawel": {
         "name": "Jadawel",
-        "description": "Sage green on a quiet page, like the dashboards."
+        "description": "Black, white and grey with a little light blue, like the dashboards."
+      },
+      "sage": {
+        "name": "Sage",
+        "description": "Quiet green on a light page."
       },
       "ocean": {
         "name": "Ocean",

@@ -12,7 +12,14 @@ from arabase.api.html_page.serializers import HtmlPageViewFieldOptionsSerializer
 from arabase.views.constants import MAX_HTML_LENGTH, MAX_ROW_LIMIT
 from arabase.views.csp import build_page_csp
 from arabase.views.exceptions import HtmlPageTooLarge
-from arabase.views.models import HtmlPageView, HtmlPageViewFieldOptions, PageApp
+from arabase.views.models import (
+    LOOK_MONO,
+    LOOK_SAGE,
+    PAGE_LOOKS,
+    HtmlPageView,
+    HtmlPageViewFieldOptions,
+    PageApp,
+)
 from jadawel.contrib.database.table.models import Table
 from jadawel.contrib.database.views.models import View
 from jadawel.contrib.database.views.registries import ViewType
@@ -60,6 +67,7 @@ class PageAppField(serializers.Field):
         return {
             "enabled": True,
             "kit": page_app.requested_manifest["kit"],
+            "look": page_app.look,
             "revision": page_app.revision,
             "content_digest": view_digest(value),
         }
@@ -202,8 +210,9 @@ class HtmlPageViewType(ViewType):
             html_page, import_export_config, cache, files_zip, storage
         )
 
-        from arabase.views.app.access import get_requested_manifest
+        from arabase.views.app.access import get_page_app
 
+        page_app = get_page_app(html_page)
         serialized["html"] = html_page.html
         serialized["allow_external_resources"] = html_page.allow_external_resources
         serialized["row_limit"] = html_page.row_limit
@@ -218,7 +227,8 @@ class HtmlPageViewType(ViewType):
         ]
         # What the page asks for, never what it was allowed: a copy is another
         # page, and somebody has to approve it there.
-        serialized["page_app"] = get_requested_manifest(html_page)
+        serialized["page_app"] = page_app.requested_manifest if page_app else None
+        serialized["page_app_look"] = page_app.look if page_app else None
 
         return serialized
 
@@ -235,6 +245,8 @@ class HtmlPageViewType(ViewType):
         serialized_copy = serialized_values.copy()
         field_options = serialized_copy.pop("field_options", [])
         app_manifest = serialized_copy.pop("page_app", None)
+        # An export without a look is from before there was a second one.
+        look = serialized_copy.pop("page_app_look", None) or LOOK_SAGE
 
         html_page_view = super().import_serialized(
             table,
@@ -261,12 +273,16 @@ class HtmlPageViewType(ViewType):
                 mapping[field_option_id] = field_option_object.id
 
             if app_manifest:
-                self._import_page_app(html_page_view, app_manifest, id_mapping)
+                self._import_page_app(html_page_view, app_manifest, look, id_mapping)
 
         return html_page_view
 
     def _import_page_app(
-        self, view: HtmlPageView, manifest: dict, id_mapping: Dict[str, Any]
+        self,
+        view: HtmlPageView,
+        manifest: dict,
+        look: str,
+        id_mapping: Dict[str, Any],
     ) -> None:
         """Ask again in the copy, for the copied tables and fields.
 
@@ -302,6 +318,7 @@ class HtmlPageViewType(ViewType):
             tables.append(entry)
         PageApp.objects.create(
             view=view,
+            look=look if look in dict(PAGE_LOOKS) else LOOK_MONO,
             requested_manifest={**manifest, "tables": tables},
             requested_at=timezone.now(),
             requested_via="copy",

@@ -153,7 +153,7 @@ Set the theme once, before content; never style elements one by one when the
 theme can do it. A new app already starts from the **Jadawel** preset, aligned
 for the language of the person who created it — the same look as Jadawel's
 dashboards: white cards and tables on a quiet page, 8 px buttons and inputs,
-12 px tables and images, a clear type scale, the sage accent for actions.
+12 px tables and images, a clear type scale, charcoal for actions with touches of light blue.
 
 **Start from a preset** with `update_app_theme(preset=…, content_language=…)`;
 it sets colours, fonts, buttons, links, inputs, tables, images, alignment and
@@ -162,7 +162,8 @@ direction in one call. Then change only what the brief needs with `settings`
 
 | Preset | Look | Use for |
 |---|---|---|
-| `jadawel` | sage green on a quiet page (the default) | internal tools, anything that should feel like Jadawel |
+| `jadawel` | black, white and cold grey with light blue (the default) | internal tools, anything that should feel like Jadawel |
+| `sage` | sage green on a quiet page | apps that should stay green |
 | `ocean` | the Jadawel logo blue | product and brand-facing apps |
 | `heritage` | deep green and gold on warm paper | government and public services, formal requests |
 | `sand` | terracotta and teal on sand | community, hospitality, people-facing apps |

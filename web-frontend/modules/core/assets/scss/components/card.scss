@@ -17,7 +17,7 @@
 .card {
   position: relative;
   background-color: var(--jadawel-raised-background, #fff);
-  border: solid 1px var(--jadawel-border-color, #e7e9ec);
+  border: solid 1px var(--jadawel-border-color, #dfe1e4);
 
   @include elevation($elevation-low);
   @include rounded($rounded-md);
