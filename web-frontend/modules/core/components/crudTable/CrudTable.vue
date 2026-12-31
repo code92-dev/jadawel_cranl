@@ -98,7 +98,7 @@
                     :is="col.cellComponent"
                     :row="row"
                     :column="col"
-                    v-on="$attrs"
+                    v-bind="cellListeners"
                     @row-context="(payload) => $emit('row-context', payload)"
                     @row-update="updateRow"
                     @row-delete="deleteRow"
@@ -240,6 +240,16 @@ export default {
     }
   },
   computed: {
+    /**
+     * The listeners placed on this component, which don't belong to an event of its own.
+     * They are in the attributes under the name of their prop, such as
+     * `onEditRoleContext`, so they must be bound like props to arrive.
+     */
+    cellListeners() {
+      return Object.fromEntries(
+        Object.entries(this.$attrs).filter(([name]) => /^on[A-Z]/.test(name))
+      )
+    },
     hasEmptySlot() {
       return !!this.$slots.empty
     },

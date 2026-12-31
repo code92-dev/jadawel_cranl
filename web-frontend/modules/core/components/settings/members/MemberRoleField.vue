@@ -11,6 +11,8 @@
 </template>
 
 <script>
+import { getRoleTranslations } from '@jadawel/modules/core/store/workspace'
+
 export default {
   name: 'MemberRoleField',
   props: {
@@ -38,9 +40,15 @@ export default {
     },
   },
   methods: {
+    /**
+     * A role that can't be chosen here, such as the one of a table guest, is not in the
+     * list. The permission manager that enforces it knows its name.
+     */
     roleName(roles, row) {
-      const permissions = row.permissions === 'ADMIN' ? 'ADMIN' : 'MEMBER'
-      const role = roles.find((r) => r.uid === permissions)
+      const role =
+        roles.find((r) => r.uid === row.permissions) ||
+        getRoleTranslations(this.$registry)[row.permissions] ||
+        roles.find((r) => r.uid === 'MEMBER')
       return role?.name || ''
     },
     onClick(event) {

@@ -2401,3 +2401,5 @@ gave the idea of one formula; nothing was copied.
 | `web-frontend/modules/database/components/settings/{APIToken,APITokenForm,APITokenSettings}.vue` | A viewer's token can be read and deleted; no new one in that workspace | Same |
 | `web-frontend/modules/database/components/view/grid/GridView.vue` | `canUpdateRows()`, also asked before the delete key clears the selected cells | Only pasting asked |
 | `web-frontend/modules/database/pages/form.vue` | A refused edit row link says so | It showed a bare error |
+| `web-frontend/modules/core/components/crudTable/CrudTable.vue` | Passes its listeners on with `v-bind` | `v-on="$attrs"` does nothing in Vue 3, so nobody could change the role of a member or an invitation |
+| `web-frontend/modules/core/components/settings/members/MemberRoleField.vue` | Shows the role's own name | Viewers and guests were listed as members |
