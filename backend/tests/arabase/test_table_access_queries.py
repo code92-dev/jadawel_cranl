@@ -255,8 +255,8 @@ def test_the_hook_after_a_check_hides_the_same_fields_from_the_cache(
             context=table,
         )
         # Role and grants come from the check's cache; only the table's link
-        # fields and its dependency graph are read.
-        with django_assert_num_queries(2):
+        # fields, its dependency graph and its edit row fields are read.
+        with django_assert_num_queries(3):
             hidden = hidden_field_ids_for_guest(guest, table)
 
     assert hidden == guest_with_links["hidden"]
