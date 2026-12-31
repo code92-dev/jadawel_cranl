@@ -135,6 +135,22 @@ def may_write_by_form(user: AbstractUser, table) -> bool:
     )
 
 
+def may_edit_row_by_form(user: AbstractUser, form) -> bool:
+    """
+    Fork hook: the edit link of a row works for everyone who has it. A plugin says no
+    for someone signed in who may not change that row, or not all the form has of it.
+    See PATCHES.md.
+    """
+
+    from jadawel.core.registries import plugin_registry
+
+    return all(
+        plugin.may_edit_row_by_form(user, form)
+        for plugin in plugin_registry.registry.values()
+        if hasattr(plugin, "may_edit_row_by_form")
+    )
+
+
 def get_hidden_field_ids_for_table_user(
     user: AbstractUser, table
 ) -> Optional[Set[int]]:

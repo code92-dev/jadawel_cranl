@@ -1,14 +1,15 @@
-"""Takes the edit link of a row out of what a viewer is sent, wherever it comes from.
+"""Takes the edit link of a row out of what is sent to somebody who may not have it.
 
-`edit_row_links.py` leaves the field out where a table is read for the viewer. A data
+`edit_row_links.py` decides who that is: a workspace viewer, and a table guest for whom
+the link would do more than they may. It leaves the field out where a table is read. A data
 source of a page or a dashboard, a step of an automation and an AI answer read the same
 table as somebody else, or did so yesterday and kept the result. These places don't know
 who will look at it, so the link is taken out at the way out: of every answer of the API
 (`EditLinkMiddleware`), every realtime message and every result of an assistant's tool.
 
 A link is recognised by its signed token, not by the field it came from, so it is also
-found in a text it was copied into. Only links into a workspace where the person has the
-Viewer role are taken out: anyone else gets everything as it is.
+found in a text it was copied into. Only links into a workspace where the person has one
+of these roles are taken out: anyone else gets everything as it is.
 """
 
 import json
@@ -17,9 +18,14 @@ from typing import Any, Dict, Optional, Set
 
 from django.contrib.auth import get_user_model
 
-from arabase.permissions.viewer_role import viewer_workspace_ids
+from arabase.permissions.edit_row_links import is_edit_link_out_of_reach
+from arabase.permissions.viewer_role import WORKSPACE_USER_PERMISSION_VIEWER
+from arabase.table_access.constants import WORKSPACE_USER_PERMISSION_GUEST
+from jadawel.core.cache import local_cache
+from jadawel.core.models import WorkspaceUser
 
 FIELD_TYPE = "form_view_edit_row"
+RESTRICTED_ROLES = (WORKSPACE_USER_PERMISSION_VIEWER, WORKSPACE_USER_PERMISSION_GUEST)
 
 # The token is the JSON `{"view_slug": …` in base64, or compressed first when that is
 # shorter, and a signature of 27 characters.
@@ -44,9 +50,14 @@ class EditLinkFilter:
     """What has to go for one person. It looks everything up once."""
 
     def __init__(self, user: Any):
+        self.user = user
         # A visitor and a user of a published application have no role in a workspace.
         self.workspace_ids: Set[int] = (
-            viewer_workspace_ids(user.id)
+            set(
+                WorkspaceUser.objects.filter(
+                    user_id=user.id, permissions__in=RESTRICTED_ROLES
+                ).values_list("workspace_id", flat=True)
+            )
             if isinstance(user, get_user_model())
             else set()
         )
@@ -101,7 +112,7 @@ class EditLinkFilter:
         from jadawel.contrib.database.fields.utils.row_edit import (
             verify_and_decode_edit_token,
         )
-        from jadawel.contrib.database.views.models import View
+        from jadawel.contrib.database.views.models import FormView
 
         payload = verify_and_decode_edit_token(token)
         slug = payload.get("view_slug") if isinstance(payload, dict) else None
@@ -109,9 +120,16 @@ class EditLinkFilter:
             return False
         if slug not in self._forms:
             # A form in the trash can come back, and its links with it.
-            self._forms[slug] = View.objects_and_trash.filter(
-                slug=slug, table__database__workspace_id__in=self.workspace_ids
-            ).exists()
+            form = (
+                FormView.objects_and_trash.filter(
+                    slug=slug, table__database__workspace_id__in=self.workspace_ids
+                )
+                .select_related("table__database")
+                .first()
+            )
+            self._forms[slug] = form is not None and is_edit_link_out_of_reach(
+                self.user, form.table, form
+            )
         return self._forms[slug]
 
     def _is_hidden_field(self, value: dict) -> bool:
@@ -131,9 +149,16 @@ class EditLinkFilter:
         if not isinstance(field_id, int):
             return False
         if field_id not in self._fields:
-            self._fields[field_id] = FormViewEditRowField.objects_and_trash.filter(
-                id=field_id, table__database__workspace_id__in=self.workspace_ids
-            ).exists()
+            field = (
+                FormViewEditRowField.objects_and_trash.filter(
+                    id=field_id, table__database__workspace_id__in=self.workspace_ids
+                )
+                .select_related("table__database", "form_view__table__database")
+                .first()
+            )
+            self._fields[field_id] = field is not None and is_edit_link_out_of_reach(
+                self.user, field.table, field.form_view
+            )
         return self._fields[field_id]
 
 
@@ -144,7 +169,9 @@ def without_edit_links(user: Any, value: Any) -> Any:
 
 
 def realtime_message_without_edit_links(user: Any, message: str) -> str:
-    return EditLinkFilter(user).clean_json(message)
+    # There is no request here whose end empties the cache of the roles.
+    with local_cache.context():
+        return EditLinkFilter(user).clean_json(message)
 
 
 class EditLinkMiddleware:

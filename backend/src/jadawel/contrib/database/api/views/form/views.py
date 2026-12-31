@@ -31,6 +31,7 @@ from jadawel.contrib.database.api.views.errors import (
 )
 from jadawel.contrib.database.api.views.utils import (
     get_public_view_authorization_token,
+    may_edit_row_by_form,
     may_write_by_form,
 )
 from jadawel.contrib.database.fields.exceptions import FieldDataConstraintException
@@ -98,10 +99,10 @@ def get_form_to_fill_in(request: Request, slug: str) -> FormView:
 def raise_if_may_not_edit_row(request: Request, form: FormView) -> None:
     """
     Fork: the link of a row works for everyone who has it, except for someone who is
-    signed in and may only read the table. See PATCHES.md.
+    signed in and may not do as much without it. See PATCHES.md.
     """
 
-    if not may_write_by_form(request.user, form.table):
+    if not may_edit_row_by_form(request.user, form):
         raise PermissionDenied(request.user)
 
 

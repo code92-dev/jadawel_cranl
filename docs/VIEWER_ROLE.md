@@ -54,8 +54,12 @@ and for settings that belong to one of them.
    the last test and the history of an automation, notifications, what Sanad answered, and
    a link that somebody pasted into a cell or a page.
 
+The same two steps hold for a table guest for whom the link would do more than they may:
+one who only reads, and an editor when the form asks for a field that is hidden from them
+(docs/TABLE_LEVEL_ACCESS_PLAN.md).
+
 A link is recognised by its signed token. Only links into a workspace where the person is
-a Viewer are taken out. A new endpoint needs nothing for this, but an address that serves
+a Viewer or such a guest are taken out. A new endpoint needs nothing for this, but an address that serves
 a file outside of the API does.
 
 A visitor of a published page, a shared dashboard or a shared view who isn't signed in
@@ -84,7 +88,7 @@ gets what its author put there, a link included. So does a Viewer who opens it s
 - An email an automation or a form sends has what its author put in, also for a Viewer.
 - A Viewer keeps what they saw or downloaded in an earlier role. A new link for the form
   (changing its address) ends all the links of its rows.
-- A Viewer who also has an editor grant on a table is a Viewer. The grant does nothing
-  until the role changes.
+- A Viewer who also has an editor grant on a table is a Viewer, also for the edit link. The
+  grant does nothing until the role changes.
 - A table guest at the Viewer level is another role with its own rules
   (docs/TABLE_LEVEL_ACCESS_PLAN.md).

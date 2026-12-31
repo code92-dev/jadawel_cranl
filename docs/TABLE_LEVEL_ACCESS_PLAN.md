@@ -253,6 +253,27 @@ first (packet 5) rather than guess:
 Until the spike lands, treat linked-field hiding as unimplemented and do **not**
 ship guest access for tables with outbound link, lookup or formula fields.
 
+### The edit link of a row
+
+A `form_view_edit_row` field shows a signed link that opens its row in a form. It reads
+and changes that row for anyone who has it, signed in or not, so it goes round the level
+of a guest and the hidden fields. What a guest gets of it:
+
+| Guest | Sees the link | Can use one they know, while signed in |
+| ----- | ------------- | -------------------------------------- |
+| Viewer of the table | No | No |
+| Editor of the table | Yes, unless its form asks for a field hidden from them | The same |
+| Without a grant on the table | No | No |
+
+`arabase/table_access/hidden_fields.py` decides it. The field is then hidden like any
+other hidden field: in lists, views, the row window, search and realtime events. A link
+that reaches the guest another way, such as pasted into a cell, is taken out by the filter
+in `docs/VIEWER_ROLE.md`. A guest who only reads also fills in only the forms that are
+shared, like a workspace viewer.
+
+A table with such a field has a hidden field for them, so the public address of its views
+isn't shown to them either.
+
 ## Interactions and risks
 
 - **Organization-managed workspaces reject this flow today.**
