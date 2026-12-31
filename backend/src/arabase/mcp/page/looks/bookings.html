@@ -39,6 +39,7 @@ const Month = () => {
   const days = Array.from({ length: Number(lastOf(month).slice(8)) - 1 }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`)
   const after = (date) => `${month}-${String(Number(date.slice(8)) + 1).padStart(2, '0')}`
   const free = days.find((date) => date >= today() && weekday(date) === 4 && !taken(place.id, date, after(date)))
+  const ends = days.some((date) => date >= today() && weekday(date) === 4)
   const guest = mine.find((row) => row.id === picked)
   const other = stay && !stay.free && places.rows.find((row) => row.id !== place.id && stay.from >= today() && !taken(row.id, stay.from, stay.to))
   const suggest = () => setStay({ from: free, to: after(free), nights: 2, free: true, total: price(free) + price(after(free)) })
@@ -46,7 +47,8 @@ const Month = () => {
     board.add({ Guest: name, Place: [place.id], From: stay.from, To: stay.to, Status: 'Booked' }, tr(`حجزت ${place.values.Name} باسم ${name}`, `Booked ${place.values.Name} for ${name}`), { Status: 'Cancelled' })
     setStay(null)
   }
-  return h(Screen, { title: free ? tr(`${place.values.Name} فارغ نهاية أسبوع ${fmt.day(free)}`, `${place.values.Name} is free the weekend of ${fmt.day(free)}`) : tr(`نهايات الأسبوع محجوزة في ${place.values.Name}`, `${place.values.Name} has no free weekend this month`) },
+  return h(Screen, { title: free ? tr(`${place.values.Name} فارغ نهاية أسبوع ${fmt.day(free)}`, `${place.values.Name} is free the weekend of ${fmt.day(free)}`)
+    : !ends ? tr('لم تبق نهاية أسبوع في هذا الشهر', 'No weekend is left in this month') : tr(`نهايات الأسبوع محجوزة في ${place.values.Name}`, `${place.values.Name} has no free weekend this month`) },
     places.rows.length > 1 && h(Pills, { label: tr('المكان', 'Place'), options: places.rows.map((row) => ({ value: row.id, label: row.values.Name })), value: place.id, onChange: (id) => { choose(id); pick(null); if (stay) setStay({ ...stay, free: !taken(id, stay.from, stay.to) }) } }),
     h(MonthBoard, {
       month, price, value: stay, selected: picked,
@@ -58,7 +60,8 @@ const Month = () => {
     guest ? h(NextStep, { key: guest.id, title: guest.values.Guest, text: span(guest.values.From, guest.values.To) },
       table.can.edit && h(Button, { onClick: () => { pick(null); board.change(guest, { Status: 'Cancelled' }, tr(`ألغيت حجز ${guest.values.Guest}`, `Cancelled ${guest.values.Guest}`)) } }, tr('ألغ الحجز', 'Cancel booking')))
       : !stay ? h(NextStep, { key: 'none', text: table.can.add ? tr('اسحب على الأيام لتحجز.', 'Drag over the nights to book.') : '' },
-        free && table.can.add && h(Button, { onClick: suggest }, tr('اختر أقرب نهاية أسبوع', 'Choose the next free weekend')))
+        free && table.can.add && h(Button, { onClick: suggest }, tr('اختر أقرب نهاية أسبوع', 'Choose the next free weekend')),
+        !ends && month >= today().slice(0, 7) && h(Button, { onClick: () => setMonth(edge(month, true).slice(0, 7)) }, tr('اعرض الشهر التالي', 'Show the next month')))
         : !stay.free ? h(NextStep, { key: 'clash', title: tr('هذه الليالي محجوزة.', 'Those nights are taken.') },
           other && h(Button, { kind: 'primary', onClick: () => { choose(other.id); setStay({ ...stay, free: true }) } }, tr(`${other.values.Name} فارغ، اعرضه`, `${other.values.Name} is free, show it`)))
           : h(NextStep, { key: 'stay', title: fmt.money(stay.total, undefined, 0), text: `${nights(stay.nights)}${tr('، ', ', ')}${span(stay.from, stay.to)}` },

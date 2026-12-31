@@ -388,8 +388,10 @@ the page's own (`HtmlPageViewHeader.vue`); Share is core's `ShareViewLink`. Two 
 An interactive page can ask for a component kit (`"kit": true` in its settings).
 `getPageKitScript()` in `views/utils/pageKit.js` joins the files of `views/kit/`
 and Preact (MIT, vendored in `views/kit/vendor/`) into one script that is put in
-the page's `<head>` after the runtime. It is about 110 KB of text, loaded only for
-pages that use it and not counted in the page's 512 KB.
+the page's `<head>` after the runtime. It is about 160 KB of text, loaded only for
+pages that use it and not counted in the page's 512 KB. For a new page
+`getPageKitFonts()` puts IBM Plex Sans Arabic in front of it as `data:` URIs, since
+the frame may load nothing itself; without them the page keeps the system's font.
 
 - Each file in `views/kit/` is the body of a function with one parameter, `kit`.
   It is read as text, so it cannot import anything, and its comments must stand
@@ -400,9 +402,18 @@ pages that use it and not counted in the page's 512 KB.
   keeps the look, and no tool can change it.
 - The kit's words are in `texts.js`, not in the locale files: the sealed frame
   cannot reach the app's messages. A test keeps the two languages in step.
-- There is no `<form>` anywhere. The frame has no `allow-forms`, and then a browser
+- There is no `<form>` anywhere (`QuickAdd` is one line and its button). The frame has no `allow-forms`, and then a browser
   never fires `submit`, without an error a person would see.
 - `test/unit/arabase/kit/mockJadawel.js` stands in for the runtime in tests.
+- `pieces.js` has the seven main pieces of a first screen (the day, tickets, shelf,
+  building, amounts, people, month) and `live.js` what they stand on: `useBoard`
+  shows a change at once, saves it and offers undo. Their colours are roles
+  (`--jd-need`, `--jd-now`), so they follow every look.
+- `colors.css` has the cold colours an app may ask for with `AppShell { color }`.
+  The default stays black, white and light blue.
+- `mcp/page/looks/` has a whole ready page for each piece, with its tables in
+  `looks.json`. An assistant gets one from `get_page_view` with `look`.
+  `looks.spec.js` runs all of them in both languages.
 - The guide an assistant reads is `mcp/page/kit_guide.py`; a test runs its example.
 
 ### The first app
