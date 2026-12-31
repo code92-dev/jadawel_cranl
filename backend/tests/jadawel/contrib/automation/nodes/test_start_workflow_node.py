@@ -593,3 +593,36 @@ def test_undo_puts_the_workflow_back(data_fixture):
     clear_local()
     ActionHandler.redo(user, [scope], session_id)
     assert target_of(node) is None
+
+
+@pytest.mark.django_db
+def test_two_workflows_that_start_each_other_stop_after_30_runs(
+    data_fixture, settings, django_capture_on_commit_callbacks
+):
+    # The default, whatever this environment has.
+    settings.AUTOMATION_MAX_CHAIN_LENGTH = base_settings.AUTOMATION_MAX_CHAIN_LENGTH
+    settings.AUTOMATION_WORKFLOW_RATE_LIMITS = ()
+    data = create_starting_workflow(data_fixture)
+    ping, automation = data["target"], data["target"].automation
+    pong = data_fixture.create_automation_workflow(
+        data["user"], automation=automation, trigger_type="http_trigger", name="Pong"
+    )
+    add_start_node(data_fixture, pong, ping)
+    publish(pong)
+    add_start_node(data_fixture, ping, pong)
+    publish(ping)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        history = run_source(data_fixture, data)
+
+    assert history.status == "success"
+    runs = AutomationWorkflowHistory.objects.exclude(id=history.id).order_by("id")
+    # The source is the first of the 30.
+    assert [run.chain_depth for run in runs] == list(range(1, 30))
+    assert [run.original_workflow_id for run in runs] == ([ping.id, pong.id] * 15)[:29]
+    assert [run.status for run in runs] == ["success"] * 28 + ["error"]
+    details = {"code": "chain_too_long", "values": {"count": 30}}
+    assert runs.last().message_details == details
+    assert runs.last().halted
+    # Only the first of the two makes rows, also in its last run, before it fails.
+    assert data["table"].get_model().objects.count() == 15

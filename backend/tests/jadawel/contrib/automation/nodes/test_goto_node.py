@@ -1,6 +1,7 @@
 import pytest
 
 from jadawel.config.celery import clear_local
+from jadawel.contrib.automation.history.handler import AutomationHistoryHandler
 from jadawel.contrib.automation.history.models import (
     AutomationNodeHistory,
     AutomationNodeResult,
@@ -14,6 +15,7 @@ from jadawel.contrib.automation.workflows.handler import AutomationWorkflowHandl
 from jadawel.core.trash.handler import TrashHandler
 from tests.jadawel.contrib.automation.nodes.test_node_dispatch_async import (
     create_workflow,
+    create_workflow_history,
 )
 from tests.jadawel.contrib.automation.nodes.test_wait_node import (
     add_wait_node,
@@ -321,3 +323,79 @@ def test_each_time_a_step_ran_is_in_the_history(data_fixture):
         for history in AutomationNodeHistory.objects.order_by("id")
     ]
     assert types[1:] == ["local_jadawel_create_row", "goto"] * 2
+
+
+@pytest.mark.django_db
+def test_goes_back_in_every_iteration_of_a_loop(data_fixture):
+    data = data_fixture.iterator_graph_fixture()
+    workflow, child = data["workflow"], data["iterator_child_1_node"]
+    data["workflow_history"] = create_workflow_history(
+        data_fixture, workflow, data["trigger_table_fields"]
+    )
+    # True once for each of the two items.
+    first_rows = " + ".join(
+        f"if(get('previous_node.{child.id}.id') = {number}, 1, 0)" for number in [1, 3]
+    )
+    goto_node = add_goto_node(
+        data_fixture,
+        workflow,
+        data["iterator_child_2_node"],
+        child,
+        f"({first_rows}) = 1",
+    )
+
+    history = run(data)
+
+    assert (history.status, history.message) == ("success", "")
+    assert history.jump_count == 2
+    # Both steps in the loop ran twice for each item, the one after the loop once.
+    assert loop_rows(data) == [4, 4, 1]
+    entries = history.node_histories.filter(node=goto_node).order_by("id")
+    assert [
+        (entry.iteration_path, entry.node_results.get().result["went_back"])
+        for entry in entries
+    ] == [("0", True), ("0", False), ("1", True), ("1", False)]
+
+
+@pytest.mark.django_db
+def test_waits_again_each_time_a_run_goes_back(data_fixture):
+    data = create_goto_workflow(data_fixture)
+    wait_node = add_wait_node(data_fixture, data["workflow"], data["action_node"])
+    set_goto(data["goto_node"], data["action_node"], until_row(data, 3))
+    rows_at_wait = []
+
+    def on_wait(node_history_id):
+        rows_at_wait.append(row_count(data))
+        end_wait(node_history_id)
+
+    history = run(data, on_wait=on_wait)
+
+    assert (history.status, history.message) == ("success", "")
+    assert history.jump_count == 2
+    # Create a row, wait, go back: three times.
+    assert rows_at_wait == [1, 2, 3]
+    waits = history.node_histories.filter(node=wait_node)
+    assert [wait.status for wait in waits] == ["success"] * 3
+    assert not waits.filter(resume_state__isnull=False).exists()
+
+
+@pytest.mark.django_db
+def test_a_wait_after_going_back_can_be_cancelled(data_fixture):
+    data = create_goto_workflow(data_fixture)
+    add_wait_node(data_fixture, data["workflow"], data["action_node"])
+    set_goto(data["goto_node"], data["action_node"], until_row(data, 3))
+    history = data["workflow_history"]
+    waits = []
+
+    def on_wait(node_history_id):
+        waits.append(node_history_id)
+        if len(waits) == 2:
+            clear_local()
+            AutomationHistoryHandler().request_workflow_history_cancellation(
+                history, data["user"]
+            )
+        end_wait(node_history_id)
+
+    assert run(data, on_wait=on_wait).status == "cancelled"
+    assert (len(waits), row_count(data)) == (2, 2)
+    assert history.message_details["code"] == "cancelled_by"
