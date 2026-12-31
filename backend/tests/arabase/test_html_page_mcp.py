@@ -7,9 +7,15 @@ reach across into another of the same user's workspaces — plus the revision
 history that makes an AI's overwrite recoverable.
 """
 
+import re
+from typing import get_args
+
 import pytest
 
 from arabase.mcp.page import services
+from arabase.mcp.page.kit_guide import KIT_GUIDE
+from arabase.mcp.page.looks import get_look, look_names
+from arabase.mcp.page.schemas import GetPageViewInput
 from arabase.views.constants import MAX_ROW_LIMIT
 from arabase.views.exceptions import (
     HtmlPageViewDoesNotExist,
@@ -23,6 +29,8 @@ from jadawel.core.exceptions import PermissionException
 from jadawel.core.mcp.registries import mcp_tool_registry
 
 PAGE_V1 = "<!doctype html><body><h1>v1</h1></body>"
+# In the tables for a person's own use; the first screen does without them.
+UNUSED = {"Phone", "Note"}
 PAGE_V2 = "<!doctype html><body><h1>v2</h1></body>"
 
 
@@ -258,3 +266,37 @@ def _new_page(user, workspace, table, name="Report"):
         user, table, HtmlPageViewType.type, name=name, html=PAGE_V1
     )
     return view.id
+
+
+@pytest.mark.django_db
+def test_a_ready_first_screen_comes_only_when_asked(workspace_table):
+    user, workspace, table, endpoint = workspace_table
+    page = services.create_page_view(
+        user, workspace, table.id, "Report", None, endpoint=endpoint
+    )
+
+    plain = services.get_page_view(user, workspace, page["view_id"], endpoint=endpoint)
+    ready = services.get_page_view(
+        user, workspace, page["view_id"], endpoint=endpoint, look="clinic"
+    )
+
+    assert "look" not in plain
+    assert ready["look"]["html"].startswith("<!doctype html>")
+    assert ready["look"]["app"]["kit"] is True
+
+
+def test_every_ready_screen_is_offered_and_uses_only_its_own_tables():
+    offered = get_args(get_args(GetPageViewInput.model_fields["look"].annotation)[0])
+    assert list(offered) == look_names()
+
+    for name in look_names():
+        look = get_look(name)
+        keys = {table["key"] for table in look["tables"]}
+        assert set(re.findall(r"useTable\('(\w+)'\)", look["html"])) <= keys
+        for table in look["tables"]:
+            # The first field names the row; a link shows it without saying so.
+            for field in table["fields"][1:]:
+                assert field["name"] in look["html"] or field["name"] in UNUSED
+                assert field.get("linkTable", table["key"]) in keys
+        # The kit's guide names each of them.
+        assert f"| {name} |" in KIT_GUIDE

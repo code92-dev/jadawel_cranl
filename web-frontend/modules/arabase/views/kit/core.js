@@ -55,9 +55,10 @@ const formatCompact = (value) => {
   if (!unit) return short
   return isArabic() ? `${short} ${kit.say(unit)}` : short + kit.say(unit)
 }
-const formatMoney = (value, currency) => {
+/** Two decimals, or `decimals` of them: 0 suits a large figure. */
+const formatMoney = (value, currency, decimals = 2) => {
   if (value === null || value === undefined || value === '') return ''
-  const amount = formatNumber(value, 2)
+  const amount = formatNumber(value, decimals)
   const name = currency || tr('ر.س', 'SAR')
   return isArabic() ? `${amount} ${name}` : `${name} ${amount}`
 }
@@ -87,6 +88,16 @@ const formatMonth = (value, short) => {
   const [year, month] = String(value || '').split('-')
   const name = kit.say('months').split(' ')[Number(month) - 1]
   return name ? (short ? name : `${name} ${year}`) : ''
+}
+/** A date as people say it: `14 يناير`, and with `weekday` `الخميس 14 يناير`. */
+const formatDay = (value, weekday) => {
+  const parts = dateParts(value)
+  if (!parts) return ''
+  const day = `${Number(parts.d)} ${formatMonth(`${parts.y}-${parts.m}`, true)}`
+  const name = kit.say('weekdays').split(' ')[
+    new Date(parts.y, parts.m - 1, parts.d).getDay()
+  ]
+  return weekday ? `${name} ${day}` : day
 }
 /** Today, or `days` from today, as `YYYY-MM-DD` in the person's time zone. */
 const today = (days = 0) => {
@@ -122,6 +133,7 @@ const fmt = {
   money: formatMoney,
   date: formatDate,
   month: formatMonth,
+  day: formatDay,
   text: toText,
 }
 

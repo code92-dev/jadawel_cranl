@@ -1,0 +1,1610 @@
+/* stylelint-disable no-descending-specificity */
+
+/* The special pieces and the simple frame. Colour has one meaning everywhere:
+   `need` waits for the person, `now` is happening or chosen, the rest is grey. */
+:root {
+    --jd-need: var(--jd-ink);
+    --jd-need-ink: var(--jd-surface);
+    --jd-now: #aad8f7;
+    --jd-now-ink: #0c2c42;
+    --jd-soft: #e9ebee;
+    --jd-soft-ink: #2a2e33;
+    --jd-off: #f4f5f6;
+    --jd-off-ink: #5f656d;
+    --jd-sum: #d5eafa;
+    --jd-sum-strong: #bfe0f7;
+    --jd-taken: #d9dde1;
+    --jd-taken-ink: #3d434a;
+    --jd-glass: #e9ebee;
+    --jd-stock: #5d656e;
+    --jd-way: #d0e7f8;
+    --jd-wall: #d5d9dd;
+    --jd-roof: #bcc2c8;
+    --jd-frame: #fff;
+    --jd-pane: #f1f3f4;
+    --jd-pane-ink: #5a6068;
+    --jd-late-0: #d3d7db;
+    --jd-late-1: #8b929a;
+    --jd-late-2: var(--jd-ink);
+}
+
+:root[data-jd-theme='dark'] {
+    --jd-need-ink: #262624;
+    --jd-now: #8fcaf0;
+    --jd-now-ink: #0a2434;
+    --jd-soft: #43433d;
+    --jd-soft-ink: #eceae2;
+    --jd-off: #2a2a28;
+    --jd-off-ink: #a3a198;
+    --jd-sum: #2b3d49;
+    --jd-sum-strong: #35505f;
+    --jd-taken: #4d4d46;
+    --jd-taken-ink: #eceae2;
+    --jd-glass: #3a3a36;
+    --jd-stock: #a09e95;
+    --jd-way: #46687e;
+    --jd-wall: #3a3a36;
+    --jd-roof: #4d4d46;
+    --jd-frame: #5c5b54;
+    --jd-pane: #2a2a28;
+    --jd-pane-ink: #b0aea5;
+    --jd-late-0: #504f48;
+    --jd-late-1: #98968c;
+}
+
+/* --- the simple frame ------------------------------------------------------ */
+.jd-root button {
+    touch-action: manipulation;
+}
+
+.jd-root :where(ol) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.is-simple .jd-shell__page {
+    max-inline-size: 1060px;
+    gap: 16px;
+    padding: 10px 16px 92px;
+}
+
+.jd-top {
+    position: relative;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    min-block-size: 44px;
+}
+
+.jd-top__name {
+    flex: 1;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    min-inline-size: 0;
+    font-weight: 600;
+}
+
+.jd-logo {
+    inline-size: auto;
+    block-size: 28px;
+    max-inline-size: 120px;
+    object-fit: contain;
+    vertical-align: middle;
+}
+
+.jd-shell__name .jd-logo {
+    display: block;
+    margin-block-end: 8px;
+}
+
+.is-simple.has-accent .jd-top__name::before {
+    content: '';
+    flex: none;
+    inline-size: 10px;
+    block-size: 10px;
+    border-radius: 50%;
+    background: var(--jd-accent);
+}
+
+.is-simple.has-accent .jd-top__name:has(.jd-logo)::before {
+    content: none;
+}
+
+.has-accent .jd-menu nav [aria-current],
+.has-accent .jd-shell__side nav [aria-current] {
+    box-shadow: inset 0 -2px var(--jd-accent);
+}
+
+.is-simple .jd-screen h1 {
+    font-size: 27px;
+}
+
+.jd-menu > nav {
+    position: absolute;
+    z-index: 8;
+    inset-block-start: 100%;
+    inset-inline-end: 0;
+    flex-direction: column;
+    min-inline-size: 200px;
+    padding: 6px;
+    border: 1px solid var(--jd-line);
+    border-radius: 14px;
+    background: var(--jd-raised);
+    box-shadow: var(--jd-shadow);
+}
+
+.jd-shell .jd-menu > nav button {
+    flex: none;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    min-block-size: 44px;
+    padding: 8px 12px;
+    border-radius: var(--jd-radius);
+    font-size: 15px;
+    color: var(--jd-ink);
+    box-shadow: none;
+}
+
+.jd-shell .jd-menu > nav button:hover {
+    background: var(--jd-sunken);
+}
+
+.jd-shell .jd-menu > nav button[aria-current] {
+    background: var(--jd-brand-soft);
+    color: var(--jd-brand-ink);
+}
+
+/* --- undo, the next step, choices ----------------------------------------- */
+.jd-undo {
+    position: fixed;
+    z-index: 9;
+    inset-inline: 12px;
+    inset-block-end: calc(16px + env(safe-area-inset-bottom));
+    display: grid;
+    justify-items: center;
+    pointer-events: none;
+}
+
+.jd-shell:not(.is-simple) ~ .jd-undo {
+    inset-block-end: calc(72px + env(safe-area-inset-bottom));
+}
+
+.jd-undo p {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 4px 18px;
+    padding-inline-end: 6px;
+    border-radius: 24px;
+    background: var(--jd-ink);
+    color: var(--jd-surface);
+    box-shadow: var(--jd-shadow);
+    pointer-events: auto;
+    animation: jd-up 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.jd-undo button {
+    flex: none;
+    min-block-size: 44px;
+    padding: 0 12px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    cursor: pointer;
+}
+
+.jd-root .jd-undo button:focus-visible {
+    outline-color: var(--jd-surface);
+}
+
+@keyframes jd-up {
+    from {
+        translate: 0 20px;
+        opacity: 0;
+    }
+}
+
+@keyframes jd-in {
+    from {
+        translate: 0 8px;
+        opacity: 0;
+    }
+}
+
+.jd-next {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    min-block-size: 52px;
+    animation: jd-in 0.25s;
+}
+
+.jd-next p {
+    flex: 1 1 100%;
+    color: var(--jd-muted);
+    font-size: 16px;
+}
+
+.jd-next p b {
+    color: var(--jd-ink);
+    font-weight: 600;
+}
+
+.jd-next .jd-input {
+    flex: 1 1 140px;
+}
+
+.jd-next .jd-button {
+    flex: 1 1 auto;
+}
+
+.jd-pills {
+    display: flex;
+    gap: 4px;
+    max-inline-size: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.jd-pills button {
+    flex: none;
+    min-block-size: 44px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 22px;
+    background: none;
+    color: var(--jd-muted);
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.jd-pills button:hover {
+    background: var(--jd-soft);
+    color: var(--jd-soft-ink);
+}
+
+.jd-root .jd-pills button[aria-pressed='true'] {
+    background: var(--jd-brand);
+    color: var(--jd-on-brand);
+}
+
+.jd-pills.is-small {
+    gap: 20px;
+}
+
+.jd-pills.is-small button {
+    padding: 0;
+    border-radius: 0;
+}
+
+.jd-root .jd-pills.is-small button[aria-pressed='true'] {
+    background: none;
+    color: var(--jd-ink);
+    font-weight: 600;
+    box-shadow: inset 0 -3px var(--jd-now);
+}
+
+/* --- the day --------------------------------------------------------------- */
+.jd-day {
+    --slot: 46px;
+    --name: 0px;
+
+    border-radius: 18px;
+    background: var(--jd-surface);
+}
+
+.jd-day.is-dragging {
+    user-select: none;
+}
+
+.jd-day__scroll {
+    overflow-x: auto;
+    padding: 12px;
+    scrollbar-width: thin;
+}
+
+.jd-day__board {
+    position: relative;
+    min-inline-size: calc(var(--name) + var(--slots) * var(--slot));
+}
+
+.jd-day__hours {
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    margin-inline-start: var(--name);
+    color: var(--jd-muted);
+    font-size: 14px;
+}
+
+.jd-day__lane {
+    padding-block: 8px;
+}
+
+.jd-day__lane + .jd-day__lane {
+    border-block-start: 1px solid var(--jd-line);
+}
+
+.jd-day__name {
+    position: sticky;
+    z-index: 3;
+    inset-inline-start: 0;
+    inline-size: max-content;
+    max-inline-size: 100%;
+    margin-block-end: 6px;
+    background: var(--jd-surface);
+    color: var(--jd-muted);
+    font-size: 14px;
+}
+
+.jd-day__name b {
+    margin-inline-end: 6px;
+    color: var(--jd-ink);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.jd-day__lane ol {
+    display: grid;
+    grid-template-columns: repeat(var(--slots), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--tracks), 56px);
+    row-gap: 4px;
+}
+
+.jd-day__lane li {
+    grid-row: var(--track, 1);
+    grid-column: var(--at) / span var(--long);
+    min-inline-size: 0;
+    padding-inline-end: 4px;
+}
+
+.jd-day__lane li > button {
+    inline-size: 100%;
+    block-size: 100%;
+    padding: 2px 8px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--jd-soft);
+    color: var(--jd-soft-ink);
+    line-height: 1.45;
+    text-align: start;
+    overflow: hidden;
+    cursor: pointer;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.jd-day__lane li > button :is(b, span) {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.jd-day__lane li > button b {
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.jd-day__lane li > button span {
+    font-size: 12px;
+}
+
+.jd-day__lane .is-short > button {
+    padding-inline: 5px;
+}
+
+.jd-day__lane .is-short > button span {
+    display: none;
+}
+
+.jd-day__lane .jd-day__gap > button {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    background: none;
+    color: var(--jd-line-strong);
+}
+
+.jd-day__lane .jd-day__gap > button:hover {
+    background: var(--jd-soft);
+    color: var(--jd-soft-ink);
+}
+
+.jd-day__item {
+    position: relative;
+    z-index: 2;
+}
+
+.jd-day__item.can-move > button {
+    cursor: grab;
+}
+
+.jd-day__lane .is-open > button {
+    background: var(--jd-surface);
+    color: var(--jd-ink);
+    box-shadow: inset 0 0 0 2px var(--jd-ink);
+}
+
+.jd-day__lane .is-need > button {
+    background: var(--jd-need);
+    color: var(--jd-need-ink);
+}
+
+.jd-day__lane .is-now > button {
+    background: var(--jd-now);
+    color: var(--jd-now-ink);
+}
+
+.jd-day__lane .is-done > button {
+    background: var(--jd-off);
+    color: var(--jd-off-ink);
+}
+
+.jd-root .jd-day__item > button[aria-pressed='true'] {
+    outline: 3px solid var(--jd-ink);
+    outline-offset: -1px;
+}
+
+.jd-day__item.is-held {
+    z-index: 5;
+}
+
+.jd-day__item.is-held > button {
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.25);
+    cursor: grabbing;
+}
+
+.jd-day__target {
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    margin-inline-end: 4px;
+    border-radius: 12px;
+    background: var(--jd-soft);
+    color: var(--jd-soft-ink);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: inset 0 0 0 2px var(--jd-ink);
+}
+
+.jd-day__now {
+    position: absolute;
+    z-index: 1;
+    inset-block: 26px 0;
+    inset-inline-start: calc(var(--name) + (100% - var(--name)) * var(--part));
+    inline-size: 2px;
+    background: var(--jd-ink);
+    pointer-events: none;
+}
+
+.jd-day__now::before {
+    content: '';
+    position: absolute;
+    inset-block-start: -6px;
+    inset-inline-start: -4px;
+    inline-size: 10px;
+    block-size: 10px;
+    border-radius: 50%;
+    background: inherit;
+}
+
+/* --- orders ---------------------------------------------------------------- */
+.jd-sums {
+    display: flex;
+    gap: 10px;
+    margin-inline: -16px;
+    padding-inline: 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.jd-sums button {
+    flex: none;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 4px 14px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--jd-sum);
+    color: var(--jd-brand-ink);
+    font-size: 17px;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+        background 0.15s,
+        scale 0.15s;
+}
+
+.jd-sums button:hover {
+    background: var(--jd-sum-strong);
+}
+
+.jd-sums button:active {
+    scale: 0.96;
+}
+
+.jd-sums b {
+    font-size: 25px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.jd-root :is(.jd-sums, .jd-wall, .jd-group) button:disabled {
+    cursor: default;
+}
+
+.jd-wall {
+    position: relative;
+    display: grid;
+    gap: 22px;
+}
+
+.jd-tickets {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+    align-items: start;
+}
+
+/* The torn edge of a kitchen slip. */
+.jd-ticket {
+    padding: 10px 8px 24px;
+    border-start-start-radius: 12px;
+    border-start-end-radius: 12px;
+    background: var(--jd-surface);
+    mask: conic-gradient(
+            from -45deg at bottom,
+            #0000,
+            #000 1deg 89deg,
+            #0000 90deg
+        )
+        50% 100% / 20px 100%;
+    transition: opacity 0.2s;
+}
+
+.jd-ticket header {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 8px 4px;
+}
+
+.jd-ticket h2 {
+    font-size: 19px;
+}
+
+.jd-ticket header span {
+    flex: none;
+    color: var(--jd-muted);
+}
+
+.jd-ticket.is-late header span {
+    padding: 0 10px;
+    border-radius: 8px;
+    background: var(--jd-need);
+    color: var(--jd-need-ink);
+}
+
+.jd-ticket li button {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    inline-size: 100%;
+    min-block-size: 44px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    font-size: 16px;
+    text-align: start;
+    cursor: pointer;
+}
+
+.jd-ticket li b {
+    min-inline-size: 1em;
+    font-weight: 600;
+}
+
+.jd-ticket li button:is(:hover:enabled, .is-hot) {
+    background: var(--jd-soft);
+    color: var(--jd-soft-ink);
+}
+
+.jd-root .jd-ticket li button[aria-pressed='true'] {
+    color: var(--jd-off-ink);
+    text-decoration: line-through;
+}
+
+.has-hot .jd-ticket:not(.is-hot) {
+    opacity: 0.45;
+}
+
+.jd-ready {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    padding-block-start: 16px;
+    border-block-start: 2px solid var(--jd-ink);
+}
+
+.jd-ready h2 {
+    margin-inline-end: 6px;
+    font-size: 17px;
+}
+
+.jd-root .jd-ready button {
+    min-block-size: 48px;
+    padding: 4px 18px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--jd-now);
+    color: var(--jd-now-ink);
+    font-size: 17px;
+    cursor: pointer;
+}
+
+/* --- stock ----------------------------------------------------------------- */
+.jd-shelf {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+    gap: 14px 12px;
+}
+
+.jd-jar {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    padding: 0 0 12px;
+    border: 0;
+    border-block-end: 2px solid var(--jd-ink);
+    background: none;
+    line-height: 1.5;
+    cursor: pointer;
+}
+
+.jd-root .jd-jar {
+    color: var(--jd-muted);
+}
+
+.jd-jar b {
+    margin-block-start: 8px;
+    color: var(--jd-ink);
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.jd-jar__order {
+    display: grid;
+    place-items: center;
+    min-block-size: 32px;
+    font-weight: 600;
+}
+
+.jd-jar__glass {
+    position: relative;
+    inline-size: 100%;
+    max-inline-size: 118px;
+    block-size: 128px;
+    border-radius: 12px;
+    background: var(--jd-glass);
+    overflow: hidden;
+}
+
+.jd-jar i {
+    position: absolute;
+    inset: auto 0 0;
+    transition: block-size 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.jd-jar .is-new {
+    background: var(--jd-now);
+    transition-duration: 0.12s;
+}
+
+.jd-jar .is-way {
+    background: var(--jd-way);
+}
+
+.jd-jar .is-left {
+    background: var(--jd-stock);
+}
+
+.jd-jar.is-low .jd-jar__days {
+    color: var(--jd-ink);
+    font-weight: 600;
+}
+
+.jd-jar.is-off {
+    opacity: 0.6;
+}
+
+.jd-order {
+    display: grid;
+    gap: 10px;
+}
+
+.jd-order label {
+    display: grid;
+    gap: 2px;
+    font-size: 18px;
+}
+
+.jd-order label b {
+    font-weight: 600;
+}
+
+.jd-order .jd-button {
+    min-block-size: 52px;
+    font-size: 16px;
+}
+
+.jd-order input {
+    appearance: none;
+    inline-size: 100%;
+    block-size: 44px;
+    margin: 0;
+    background:
+        linear-gradient(var(--jd-ink), var(--jd-ink)) 0 50% / var(--part) 8px
+            no-repeat,
+        linear-gradient(var(--jd-line), var(--jd-line)) 50% / 100% 8px no-repeat;
+    cursor: pointer;
+}
+
+[dir='rtl'] .jd-order input {
+    background-position:
+        100% 50%,
+        50% 50%;
+}
+
+.jd-order input::-webkit-slider-thumb {
+    appearance: none;
+    inline-size: 34px;
+    block-size: 34px;
+    border: 4px solid var(--jd-ink);
+    border-radius: 50%;
+    background: var(--jd-now);
+}
+
+.jd-order input::-moz-range-thumb {
+    inline-size: 26px;
+    block-size: 26px;
+    border: 4px solid var(--jd-ink);
+    border-radius: 50%;
+    background: var(--jd-now);
+}
+
+/* --- a building ------------------------------------------------------------ */
+.jd-site {
+    display: grid;
+    gap: 16px;
+}
+
+.jd-front {
+    padding: 12px 12px 0;
+    border-block-start: 9px solid var(--jd-roof);
+    border-start-start-radius: 12px;
+    border-start-end-radius: 12px;
+    background: var(--jd-wall);
+}
+
+.jd-front__floor {
+    display: grid;
+    grid-template-columns: repeat(var(--units), minmax(0, 1fr));
+    gap: 9px;
+    margin-block-end: 8px;
+}
+
+.jd-window {
+    min-inline-size: 0;
+    block-size: 46px;
+    padding: 0 2px;
+    border: 3px solid var(--jd-frame);
+    border-block-end-width: 6px;
+    border-radius: 7px;
+    background: var(--jd-pane);
+    font-size: 13px;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+        background 0.4s,
+        scale 0.15s;
+}
+
+.jd-root .jd-window {
+    color: var(--jd-pane-ink);
+}
+
+.jd-window:hover {
+    scale: 1.05;
+}
+
+.jd-root .jd-window.is-need {
+    background: var(--jd-need);
+    color: var(--jd-need-ink);
+    font-weight: 600;
+}
+
+.jd-root .jd-window.is-now {
+    background: var(--jd-now);
+    color: var(--jd-now-ink);
+    font-weight: 600;
+}
+
+.jd-root .jd-window[aria-pressed='true'] {
+    outline: 4px solid var(--jd-ink);
+    outline-offset: 1px;
+}
+
+.jd-front__door {
+    display: grid;
+    place-items: end center;
+    block-size: 30px;
+    margin-inline: -12px;
+    background: var(--jd-roof);
+}
+
+.jd-front__door i {
+    inline-size: 56px;
+    block-size: 25px;
+    border: 3px solid var(--jd-frame);
+    border-block-end: 0;
+    border-start-start-radius: 4px;
+    border-start-end-radius: 4px;
+    background: var(--jd-pane);
+}
+
+.jd-site__side {
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    justify-items: start;
+    min-block-size: 170px;
+    animation: jd-in 0.3s;
+}
+
+.jd-site__side h2 {
+    font-size: 23px;
+}
+
+.jd-site__side p {
+    color: var(--jd-muted);
+    font-size: 16px;
+}
+
+/* --- money owed ------------------------------------------------------------ */
+.jd-amounts {
+    display: flex;
+    gap: 3px;
+    block-size: 44px;
+    padding-block-start: 7px;
+    box-sizing: content-box;
+}
+
+.jd-amounts > * {
+    flex: 0 1 0;
+    min-inline-size: 3px;
+    padding: 0;
+    border: 0;
+    background: var(--jd-late-0);
+    cursor: pointer;
+    transition:
+        flex-grow 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
+        translate 0.2s;
+}
+
+.jd-amounts > .is-1 {
+    background: var(--jd-late-1);
+}
+
+.jd-amounts > .is-2 {
+    background: var(--jd-late-2);
+}
+
+.jd-amounts > :first-child {
+    border-start-start-radius: 10px;
+    border-end-start-radius: 10px;
+}
+
+.jd-amounts > :last-child {
+    border-start-end-radius: 10px;
+    border-end-end-radius: 10px;
+}
+
+.jd-amounts > button:is(:hover, .is-on) {
+    translate: 0 -7px;
+}
+
+.jd-root .jd-owed {
+    position: relative;
+    border-radius: 16px;
+    background: var(--jd-surface);
+    overflow: hidden;
+}
+
+.jd-owed > li {
+    padding-inline: 16px;
+    background: var(--jd-surface);
+}
+
+.jd-owed > li + li {
+    border-block-start: 1px solid var(--jd-line);
+}
+
+.jd-owed__head {
+    display: grid;
+    grid-template-columns: 10px minmax(0, 1fr) auto;
+    gap: 0 12px;
+    align-items: center;
+    inline-size: 100%;
+    min-block-size: 58px;
+    padding: 8px 0;
+    border: 0;
+    background: none;
+    font-size: 16px;
+    text-align: start;
+    cursor: pointer;
+}
+
+.jd-owed__head i {
+    inline-size: 10px;
+    block-size: 10px;
+    background: var(--jd-late-0);
+}
+
+.is-1 .jd-owed__head i {
+    background: var(--jd-late-1);
+}
+
+.is-2 .jd-owed__head i {
+    background: var(--jd-late-2);
+}
+
+.jd-owed__head b {
+    font-weight: 500;
+}
+
+.jd-owed__head span {
+    grid-row: 2;
+    grid-column: 2;
+    color: var(--jd-muted);
+    font-size: 14px;
+}
+
+.is-2 .jd-owed__head span {
+    color: var(--jd-ink);
+    font-weight: 600;
+}
+
+.jd-owed__head strong {
+    font-size: 18px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.jd-owed__head:hover b {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 6px;
+}
+
+.jd-owed__body {
+    display: grid;
+    gap: 14px;
+    padding: 2px 0 20px;
+    animation: jd-in 0.3s;
+}
+
+.jd-owed__body blockquote {
+    max-inline-size: 60ch;
+    margin: 0;
+    font-size: 17px;
+    line-height: 1.9;
+}
+
+.jd-figure {
+    display: block;
+    color: var(--jd-ink);
+    font-size: 48px;
+    font-weight: 600;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+}
+
+/* --- who is here ------------------------------------------------------------ */
+.jd-groups {
+    display: grid;
+    gap: 12px;
+}
+
+.jd-group {
+    padding: 14px 10px 12px;
+    border-radius: 26px;
+    background: var(--jd-group, var(--jd-surface));
+}
+
+.jd-group h2 {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-block-end: 8px;
+    padding-inline: 10px;
+    font-size: 19px;
+}
+
+.jd-group h2 span {
+    color: var(--jd-muted);
+    font-size: 15px;
+    font-weight: 500;
+}
+
+.jd-group ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
+    gap: 6px 2px;
+}
+
+.jd-group li button {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    inline-size: 100%;
+    min-block-size: 82px;
+    padding: 2px 0 0;
+    border: 0;
+    background: none;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.35;
+    cursor: pointer;
+}
+
+.jd-group li button > span {
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.jd-group li i {
+    display: grid;
+    place-items: center;
+    inline-size: 50px;
+    block-size: 50px;
+    margin-block-end: 4px;
+    border-radius: 50%;
+    font-size: 21px;
+    font-style: normal;
+    font-weight: 600;
+    line-height: 1;
+    transition:
+        background 0.25s,
+        scale 0.2s;
+}
+
+.jd-group button:hover:enabled i {
+    scale: 1.07;
+}
+
+.jd-group .is-in i {
+    background: var(--jd-person, var(--jd-now));
+    color: var(--jd-person-ink, var(--jd-now-ink));
+    animation: jd-pop 0.35s;
+}
+
+.jd-group .is-away i {
+    color: var(--jd-muted);
+    box-shadow: inset 0 0 0 2px var(--jd-line-strong);
+}
+
+.jd-group .is-gone i {
+    background: var(--jd-need);
+    color: var(--jd-need-ink);
+}
+
+.jd-group .is-on i {
+    outline: 4px solid var(--jd-ink);
+}
+
+.jd-group small {
+    color: var(--jd-muted);
+    font-size: 12px;
+}
+
+@keyframes jd-pop {
+    40% {
+        scale: 1.18;
+    }
+}
+
+/* --- a month --------------------------------------------------------------- */
+.jd-month > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-block-size: 44px;
+    margin-block-end: 8px;
+}
+
+.jd-month h2 {
+    font-size: 18px;
+}
+
+.jd-month__days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px 0;
+    user-select: none;
+}
+
+.jd-month__days > span {
+    padding-block-end: 2px;
+    color: var(--jd-muted);
+    font-size: 13px;
+    text-align: center;
+}
+
+.jd-month__days > button {
+    --cell: var(--jd-surface);
+    --round: 12px;
+    --space: 4px;
+
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    min-inline-size: 0;
+    block-size: 56px;
+    padding: 0;
+    padding-inline-end: var(--space);
+    border: 0;
+    background: none;
+    line-height: 1.35;
+    cursor: pointer;
+    touch-action: pan-y;
+}
+
+.jd-month__days > button::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    inset-inline-end: var(--space);
+    border-radius: var(--round);
+    background: var(--cell);
+}
+
+.jd-month__days > button:has(.jd-month__who) {
+    z-index: 1;
+}
+
+.jd-root .jd-month__days > button:focus-visible {
+    outline: 0;
+}
+
+.jd-month__days > button:focus-visible::before {
+    outline: 3px solid var(--jd-ink);
+    outline-offset: 1px;
+}
+
+.jd-month__days b {
+    font-size: 16px;
+    font-weight: 500;
+}
+
+.jd-month__days small {
+    color: var(--jd-muted);
+    font-size: 11px;
+}
+
+.jd-month__days > .is-today b {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+}
+
+.jd-month__days > button:disabled {
+    --cell: transparent;
+
+    color: var(--jd-muted);
+    cursor: default;
+}
+
+.jd-month__days > button:hover:enabled:not(.is-taken, .is-chosen) {
+    --cell: var(--jd-soft);
+}
+
+.jd-month__days > :is(.is-taken, .is-chosen)::before {
+    inset-inline-end: -1px;
+    border-radius: 0;
+}
+
+.jd-month__days > .is-first::before {
+    border-start-start-radius: var(--round);
+    border-end-start-radius: var(--round);
+}
+
+.jd-month__days > .is-last::before {
+    inset-inline-end: var(--space);
+    border-start-end-radius: var(--round);
+    border-end-end-radius: var(--round);
+}
+
+.jd-month__days > .is-taken {
+    --cell: var(--jd-taken);
+
+    align-content: start;
+    padding-block-start: 5px;
+}
+
+.jd-root .jd-month__days > .is-taken {
+    color: var(--jd-taken-ink);
+}
+
+.jd-month__days > .is-taken b {
+    font-size: 13px;
+}
+
+.jd-month__days > .is-taken.is-open {
+    --cell: var(--jd-need);
+}
+
+.jd-root .jd-month__days > .is-taken.is-open {
+    color: var(--jd-need-ink);
+}
+
+.jd-month__who {
+    position: absolute;
+    z-index: 2;
+    inset-block-start: 26px;
+    inset-inline-start: 0;
+    inline-size: calc(var(--wide) * 100% - var(--space));
+    padding-inline: 5px;
+    font-size: 12px;
+    font-weight: 500;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.jd-month__days > .is-chosen {
+    --cell: var(--jd-now);
+}
+
+.jd-root .jd-month__days > .is-chosen,
+.jd-root .jd-month__days > .is-chosen small {
+    color: var(--jd-now-ink);
+}
+
+.jd-month__days > .is-chosen.is-clash {
+    --cell: var(--jd-soft);
+}
+
+.jd-root .jd-month__days > .is-chosen.is-clash,
+.jd-root .jd-month__days > .is-clash small {
+    color: var(--jd-soft-ink);
+}
+
+.jd-month__days > .is-taken.is-clash {
+    --cell: var(--jd-taken);
+}
+
+/* --- a wide screen --------------------------------------------------------- */
+@media (min-width: 760px) {
+    .is-simple .jd-shell__page {
+        gap: 22px;
+        padding: 22px 32px 92px;
+    }
+
+    .is-simple .jd-screen h1 {
+        font-size: 38px;
+    }
+
+    .jd-shell:not(.is-simple) ~ .jd-undo {
+        inset-block-end: 16px;
+    }
+
+    .jd-next p {
+        flex: 1 1 240px;
+        font-size: 17px;
+    }
+
+    .jd-next .jd-input {
+        flex: 0 1 200px;
+    }
+
+    .jd-next .jd-button {
+        flex: none;
+        min-block-size: 44px;
+        padding-inline: 20px;
+    }
+
+    .jd-pills {
+        gap: 8px;
+    }
+
+    .jd-pills button {
+        padding: 0 20px;
+        font-size: 16px;
+    }
+
+    .jd-day {
+        --slot: 62px;
+        --name: 118px;
+
+        border-radius: 24px;
+    }
+
+    .jd-day__scroll {
+        padding: 16px 24px 18px;
+    }
+
+    .jd-day__lane {
+        display: grid;
+        grid-template-columns: var(--name) minmax(0, 1fr);
+        align-items: center;
+        padding-block: 10px;
+    }
+
+    .jd-day__name {
+        align-self: stretch;
+        align-content: center;
+        inline-size: auto;
+        margin: 0;
+        padding-inline-end: 10px;
+    }
+
+    .jd-day__name :is(b, span) {
+        display: block;
+        margin: 0;
+    }
+
+    .jd-day__name b {
+        font-size: 16px;
+    }
+
+    .jd-day__lane ol {
+        grid-template-rows: repeat(var(--tracks), 68px);
+    }
+
+    .jd-day__lane li > button {
+        padding: 4px 12px;
+        border-radius: 14px;
+    }
+
+    .jd-day__lane li > button b {
+        font-size: 16px;
+    }
+
+    .jd-day__lane .is-short > button {
+        padding-inline: 6px;
+    }
+
+    .jd-day__lane .is-short > button b {
+        font-size: 14px;
+    }
+
+    .jd-sums {
+        flex-wrap: wrap;
+        margin: 0;
+        padding: 0;
+    }
+
+    .jd-sums button {
+        padding: 6px 20px;
+        font-size: 19px;
+    }
+
+    .jd-sums b {
+        font-size: 32px;
+        line-height: 1.4;
+    }
+
+    .jd-tickets {
+        grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+        gap: 16px;
+    }
+
+    .jd-ticket h2 {
+        font-size: 25px;
+    }
+
+    .jd-shelf {
+        grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+        gap: 20px;
+    }
+
+    .jd-jar__glass {
+        block-size: 240px;
+    }
+
+    .jd-order {
+        display: flex;
+        gap: 36px;
+        align-items: center;
+    }
+
+    .jd-order label {
+        flex: 1;
+    }
+
+    .jd-order .jd-button {
+        min-inline-size: 270px;
+    }
+
+    .jd-site {
+        grid-template-columns: minmax(0, 520px) minmax(0, 1fr);
+        gap: 56px;
+        align-items: center;
+    }
+
+    .jd-front {
+        padding: 18px 18px 0;
+        border-block-start-width: 12px;
+    }
+
+    .jd-front__floor {
+        gap: 14px;
+        margin-block-end: 13px;
+    }
+
+    .jd-window {
+        block-size: 56px;
+        border-width: 4px;
+        border-block-end-width: 9px;
+        font-size: 14px;
+    }
+
+    .jd-front__door {
+        block-size: 44px;
+        margin-inline: -18px;
+    }
+
+    .jd-front__door i {
+        inline-size: 70px;
+        block-size: 36px;
+    }
+
+    .jd-site__side {
+        gap: 12px;
+        align-content: center;
+        min-block-size: 210px;
+    }
+
+    .jd-site__side h2 {
+        font-size: 30px;
+    }
+
+    .jd-site__side p {
+        max-inline-size: 30ch;
+        font-size: 18px;
+    }
+
+    .jd-site__side .jd-button {
+        min-block-size: 50px;
+        padding-inline: 28px;
+        font-size: 17px;
+    }
+
+    .jd-amounts {
+        block-size: 52px;
+    }
+
+    .jd-owed__head {
+        grid-template-columns: 12px minmax(0, 1fr) auto minmax(96px, auto);
+        gap: 0 14px;
+        font-size: 17px;
+    }
+
+    .jd-owed__head span {
+        grid-row: auto;
+        grid-column: auto;
+        font-size: 15px;
+    }
+
+    .jd-owed__head strong {
+        text-align: end;
+    }
+
+    .jd-owed__body {
+        padding-inline: 26px;
+    }
+
+    .jd-figure {
+        font-size: 72px;
+    }
+
+    .jd-groups {
+        grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+        gap: 20px;
+    }
+
+    .jd-group {
+        padding: 22px 16px 20px;
+        border-radius: 36px;
+    }
+
+    .jd-group h2 {
+        font-size: 23px;
+    }
+
+    .jd-group ul {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px 4px;
+    }
+
+    .jd-group li button {
+        min-block-size: 114px;
+        font-size: 16px;
+    }
+
+    .jd-group li i {
+        inline-size: 68px;
+        block-size: 68px;
+        font-size: 28px;
+    }
+
+    .jd-group small {
+        font-size: 13px;
+    }
+
+    .jd-month__days {
+        gap: 6px 0;
+    }
+
+    .jd-month__days > button {
+        --round: 18px;
+        --space: 6px;
+
+        block-size: 66px;
+    }
+
+    .jd-month__days > span {
+        font-size: 14px;
+    }
+
+    .jd-month__days b {
+        font-size: 20px;
+    }
+
+    .jd-month__days small {
+        font-size: 13px;
+    }
+
+    .jd-month__days > .is-taken b {
+        font-size: 15px;
+    }
+
+    .jd-month__who {
+        inset-block-start: 32px;
+        padding-inline: 12px;
+        font-size: 15px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .jd-undo p,
+    .jd-next,
+    .jd-site__side,
+    .jd-owed__body,
+    .jd-group .is-in i {
+        animation: none;
+    }
+}

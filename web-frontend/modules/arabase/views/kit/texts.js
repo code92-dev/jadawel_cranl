@@ -91,6 +91,7 @@ kit.texts = {
     thousand: 'ألف',
     million: 'مليون',
     billion: 'مليار',
+    weekdays: 'الأحد الاثنين الثلاثاء الأربعاء الخميس الجمعة السبت',
     months:
       'يناير فبراير مارس أبريل مايو يونيو يوليو أغسطس سبتمبر أكتوبر نوفمبر ديسمبر',
   },
@@ -184,6 +185,7 @@ kit.texts = {
     thousand: 'K',
     million: 'M',
     billion: 'B',
+    weekdays: 'Sunday Monday Tuesday Wednesday Thursday Friday Saturday',
     months: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec',
   },
 }

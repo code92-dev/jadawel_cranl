@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 APP_DESCRIPTION = (
@@ -30,6 +32,27 @@ class GetPageViewInput(BaseModel):
         description=(
             "Include a small sample of the view's rows so you can see the real "
             "shape of the data before writing code against it."
+        ),
+    )
+    look: (
+        Literal[
+            "clinic",
+            "restaurant",
+            "shop",
+            "building",
+            "invoices",
+            "nursery",
+            "bookings",
+        ]
+        | None
+    ) = Field(
+        None,
+        description=(
+            "For a new app: also return a ready first screen to start from, with the "
+            "tables it needs. clinic: a day of visits by person. restaurant: orders "
+            "being made. shop: stock and how long it lasts. building: units and "
+            "their repairs. invoices: money owed. nursery: who is here. bookings: "
+            "places by night."
         ),
     )
 

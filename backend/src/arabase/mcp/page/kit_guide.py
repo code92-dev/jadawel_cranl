@@ -163,17 +163,72 @@ Four rules that keep an app working:
 - Icons: home, users, receipt, table, chart, calendar, box, check, close, plus,
   search, filter, edit, alert, lock, phone, mail, settings, up, down, back, next.
 
+### A first screen made for the work
+
+Four figures and a chart fit every business, so they fit none. When the work is one
+of these, start from its ready screen: call `get_page_view` again with `look`, and it
+also returns the whole page and the tables it needs.
+
+| `look` | Main piece | The work |
+|---|---|---|
+| clinic | `DayBoard` | people come at a time to somebody |
+| restaurant | `TicketWall` | orders are made now |
+| shop | `StockShelf` | things run out and are ordered again |
+| building | `BuildingFront` | many like units, each fine or in need |
+| invoices | `AmountBar` | money is waited for |
+| nursery | `PeopleRings` | who is here |
+| bookings | `MonthBoard` | places are taken for days |
+
+What they share, for any first screen: one live sentence as the title ("Hind is with
+Dr. Reem now"), one main piece that this work looks at all day, one thing done on it
+by touch, undo after every change, and the rest behind the small menu
+(`AppShell { simple: true }`). Test it: if the screen still fits after changing the
+name of the business, it is too general. In colour, black waits for the person, light
+blue is happening now or chosen, grey is the rest.
+
+- `useBoard(table, query)` → `{ rows, change, add, … }`: like `useRows` with `all`,
+  for a screen changed by touch. `change(row or rows, values, text)` shows at once,
+  saves, and offers undo with `text` ("Moved Hind to 1:30"). `add(values, text,
+  { Status: 'Cancelled' })`: undo writes the last part, as rows are not deleted.
+- `DayBoard { lanes: [{ id, name, note }], items: [{ id, lane, start, minutes, title,
+  note, state, fixed }], date, from, to, step, selected, onPick(item),
+  onAdd({ lane, start, at }), onMove(item, { lane, start, at }) }`: `state` is open,
+  set, need, now or done; `at` is for a date-and-time field.
+- `TicketWall { tickets: [{ id, title, minutes, late, items: [{ id, name, count, done
+  }] }], onDone(name, [{ ticket, item }]), onItem(ticket, item), onServe(ticket) }`.
+- `StockShelf { items: [{ id, name, left, perDay, onWay, price }], cover, low,
+  orderLabel, onOrder([{ item, count }], total) }`.
+- `BuildingFront { floors: [{ id, units: [{ id, label, text, state, note }] }],
+  selected, onPick(unit) }`, with what the chosen unit needs as children.
+- `AmountBar { items: [{ id, title, amount, note, level }], selected, onPick(item or
+  null) }`; `level` 0 to 2, and a function as its child draws the open one.
+- `PeopleRings { groups: [{ id, name, people: [{ id, name, state, note, disabled }] }],
+  selected, onTap(person) }`; `state` is in, away or gone.
+- `MonthBoard { month, bookings: [{ id, from, to, title }], price(date), value,
+  selected, onChange({ from, to, nights, free, total }), onPick, onMonth }`; `to` is
+  the last night.
+- `NextStep { title, text }` holds one or two buttons, or `QuickAdd { label, button,
+  onSave(text) }` for one name. A `<form>` never submits in this frame. `Pills { label,
+  options, value, onChange, small }`. `Count { value, format }` runs to its number.
+  `useNow()` is the hour, 13.5. `undoable(text, run, back)` for anything else.
+- `plural(3, ['موعد', 'موعدان', 'مواعيد', 'موعد'], ['visit', 'visits'])`,
+  `clock('13:30')`, `fmt.day(date, weekday)` ("14 January"), `fmt.money(v, undefined,
+  0)` without decimals, `copyText(text)` for a message the person sends themselves.
+- Leave a handler out (`onMove: table.can.edit && …`) and that part is view-only.
+
 ### Making it good
 
-- One primary button per screen. The first screen answers the person's daily
-  question: two to four figures, one chart, one list.
+- One primary button per screen. When no main piece fits, the first screen has two to
+  four figures, one chart and one list.
 - Show add and edit buttons only when `table.can.add` / `table.can.edit`.
 - Your own CSS comes after the kit's and wins. Use its colours so dark mode keeps
   working: `var(--jd-ink)`, `--jd-muted`, `--jd-bg`, `--jd-surface`, `--jd-line`,
   `--jd-brand`, `--jd-brand-soft`, `--jd-good`, `--jd-danger`, `--jd-warning`. A new
   app is black, white and grey with touches of light blue: leave it so unless the
-  person asks for a colour. To give the app another brand colour, set `--jd-brand`,
-  `--jd-brand-strong`, `--jd-brand-soft`, `--jd-brand-ink` and `--jd-chart-1` on
-  `:root`, and again on `:root[data-jd-theme='dark']`.
+  person asks for a colour or gives a logo. Then use `AppShell { color }` with ocean,
+  teal, sky, cobalt, indigo or navy, the nearest one: each is checked in light and
+  dark. No warm colours: a red or orange logo stays small, as
+  `AppShell { logo: 'data:…', accent: '#d8432e' }` on the default. An app that is
+  already in use keeps the colours it has.
 - There is no way to delete a row. A status such as "Cancelled" does that job.
 """

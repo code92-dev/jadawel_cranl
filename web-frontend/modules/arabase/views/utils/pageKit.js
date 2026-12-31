@@ -12,6 +12,8 @@ import preactSource from '@jadawel/modules/arabase/views/kit/vendor/preact-10.29
 import hooksSource from '@jadawel/modules/arabase/views/kit/vendor/preact-hooks-10.29.8.js.txt?raw'
 import preactLicense from '@jadawel/modules/arabase/views/kit/vendor/preact-LICENSE.txt?raw'
 import styles from '@jadawel/modules/arabase/views/kit/kit.css?raw'
+import pieceStyles from '@jadawel/modules/arabase/views/kit/pieces.css?raw'
+import colors from '@jadawel/modules/arabase/views/kit/colors.css?raw'
 import sage from '@jadawel/modules/arabase/views/kit/sage.css?raw'
 import texts from '@jadawel/modules/arabase/views/kit/texts.js?raw'
 import core from '@jadawel/modules/arabase/views/kit/core.js?raw'
@@ -22,9 +24,14 @@ import form from '@jadawel/modules/arabase/views/kit/form.js?raw'
 import table from '@jadawel/modules/arabase/views/kit/table.js?raw'
 import chart from '@jadawel/modules/arabase/views/kit/chart.js?raw'
 import shell from '@jadawel/modules/arabase/views/kit/shell.js?raw'
+import live from '@jadawel/modules/arabase/views/kit/live.js?raw'
+import pieces from '@jadawel/modules/arabase/views/kit/pieces.js?raw'
 
 // Order matters: each part may use what the parts before it put on `kit`.
-const PARTS = [texts, core, data, elements, inputs, form, table, chart, shell]
+const PARTS = [
+  ...[texts, core, data, elements, inputs, form, table, chart, shell],
+  ...[live, pieces],
+]
 
 /** Give a UMD bundle the `module`/`exports` it looks for, and take the result. */
 const asModule = (source, name) => `
@@ -69,7 +76,7 @@ export function getPageKitScript(look = 'mono') {
     scripts[name] = `/* Contains Preact 10.29.8.\n${preactLicense.trim()}\n*/
 (function () {
 if (!window.jadawel || window.jadawel.ui) return
-var kit = { jadawel: window.jadawel, styles: ${JSON.stringify(compactStyles(styles + LOOKS[name]))}, ui: {} }
+var kit = { jadawel: window.jadawel, styles: (window.jadawel.kitFonts || '') + ${JSON.stringify(compactStyles(styles + pieceStyles + colors + LOOKS[name]))}, ui: {} }
 ${asModule(preactSource, 'preact')}
 ${asModule(hooksSource, 'hooks')}
 ${PARTS.map((part) => `;(function (kit) {\n${compact(part)}\n})(kit)`).join('\n')}
@@ -78,4 +85,49 @@ window.jadawel.ui = kit.ui
 `
   }
   return scripts[name]
+}
+
+// The face the app itself uses, for Arabic and Latin. The frame can fetch nothing
+// and only takes a font as `data:`, so it travels with the page.
+const FONT = 'IBM Plex Sans Arabic'
+const FONT_WEIGHTS = [400, 500, 600]
+const FONT_TIME = 2500
+let fonts = null
+
+const asDataUri = (blob) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(blob)
+  })
+const readFont = async (weight) => {
+  const answer = await fetch(
+    `/fonts/ibm-plex-sans-arabic/ibm-plex-sans-arabic-${weight}.woff2`
+  )
+  if (!answer.ok) throw new Error(`font ${answer.status}`)
+  const source = await asDataUri(await answer.blob())
+  return `@font-face{font-family:'${FONT}';font-weight:${weight};src:url(${source}) format('woff2')}`
+}
+
+/**
+ * A script that gives the kit its font, to be placed before the kit's own. Pages
+ * with the first look keep the fonts of the reader's device, as they always had.
+ * Slow or missing fonts are no reason to hold a page back: then it is empty.
+ */
+export async function getPageKitFonts(look) {
+  if (Object.hasOwn(LOOKS, look) && look !== 'mono') return ''
+  fonts = fonts || Promise.all(FONT_WEIGHTS.map(readFont))
+  try {
+    const faces = await Promise.race([
+      fonts,
+      new Promise((resolve, reject) =>
+        setTimeout(() => reject(new Error('slow')), FONT_TIME)
+      ),
+    ])
+    return `window.jadawel.kitFonts = ${JSON.stringify(faces.join(''))};\n`
+  } catch (error) {
+    if (error.message !== 'slow') fonts = null
+    return ''
+  }
 }

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body>
+<div id="app"></div>
+<script>
+const { h, render, useTable, useBoard, num, tr, fmt, plural,
+  AppShell, Screen, StockShelf, Table, ErrorNotice, Loading, EmptyState } = jadawel.ui
+
+const Shelf = () => {
+  const table = useTable('products')
+  const board = useBoard(table)
+  if (board.error) return h(ErrorNotice, { error: board.error, onRetry: board.reload })
+  if (board.loading && !board.rows.length) return h(Loading)
+  if (!board.rows.length) return h(EmptyState, { icon: 'box', title: tr('الرف فارغ', 'The shelf is empty'), text: tr('أضف أصنافك وما تبيعه كل يوم.', 'Add your products and what you sell each day.') })
+
+  const lasts = (row) => { const daily = num(row.values['Sold per day']); return daily ? Math.floor((num(row.values.Left) + num(row.values['On the way'])) / daily) : Infinity }
+  const worst = [...board.rows].sort((a, b) => lasts(a) - lasts(b))   // the shortest first
+  const left = lasts(worst[0])
+  const name = worst[0].values.Name
+  const title = left < 1 ? tr(`نفد: ${name}`, `Out of stock: ${name}`)
+    : left < 8 ? tr(`${name} يكفي ${plural(left, ['يوم واحد', 'يومين', 'أيام', 'يوم'], [])}`, `${name}: ${plural(left, [], ['day', 'days'])} left`)
+      : tr('الرف يكفي أسبوع وأكثر', 'The shelf lasts a week or more')
+  return h(Screen, { title },
+    h(StockShelf, {
+      items: worst.slice(0, 12).map((row) => ({ id: row.id, row, name: row.values.Name, left: row.values.Left, perDay: row.values['Sold per day'], onWay: row.values['On the way'], price: row.values.Price })),
+      onOrder: table.can.edit && ((lines, total) => {
+        const count = Object.fromEntries(lines.map((line) => [line.item.id, line.count]))
+        return board.change(lines.map((line) => line.item.row), (row) => ({ 'On the way': num(row.values['On the way']) + count[row.id] }),
+          tr(`سجلت الطلب، ${fmt.money(total, undefined, 0)}`, `Order noted, ${fmt.money(total, undefined, 0)}`))
+      }),
+    }))
+}
+const All = () => h(Screen, { title: tr('كل الأصناف', 'All products') },
+  h(Table, { table: useTable('products'), columns: ['Name', 'Left', 'On the way', 'Price'] }))
+
+render(h(AppShell, { title: tr('المتجر', 'Shop'), simple: true, screens: [
+  { key: 'home', title: tr('الرف', 'The shelf'), icon: 'home', view: Shelf },
+  { key: 'all', title: tr('كل الأصناف', 'All products'), icon: 'box', view: All },
+] }))
+</script>
+</body>
+</html>

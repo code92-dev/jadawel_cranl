@@ -45,6 +45,7 @@ class GetPageViewMcpTool(MCPTool):
             args.view_id,
             args.include_rows,
             endpoint=endpoint,
+            look=args.look,
         )
 
 

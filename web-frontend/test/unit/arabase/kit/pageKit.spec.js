@@ -118,7 +118,7 @@ describe('the kit script', () => {
     expect(sage.lastIndexOf('--jd-brand:#278053')).toBeGreaterThan(
       sage.indexOf('--jd-brand:#17191c')
     )
-    expect(sage.length).toBeLessThan(120000)
+    expect(sage.length).toBeLessThan(170000)
   })
 
   test('can sit in an inline script and needs neither network nor storage', () => {
@@ -129,7 +129,7 @@ describe('the kit script', () => {
     )
     expect(script).toContain('Copyright (c) 2015-present Jason Miller')
     // It travels with every page that uses it.
-    expect(script.length).toBeLessThan(120000)
+    expect(script.length).toBeLessThan(170000)
   })
 
   test('has every text in both languages, with the same placeholders', () => {
