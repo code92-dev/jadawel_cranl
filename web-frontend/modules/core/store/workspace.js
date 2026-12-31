@@ -431,19 +431,39 @@ export const actions = {
    * Forcefully updates a workspace user in the list of workspace's users
    * and updates workspace's permissions attr if the workspace user is the
    * same as the current user.
+   *
+   * When that user has another role now, what is open takes over the new permissions.
+   * The data on the screen can still be the old one, a field that is hidden from the
+   * new role for example, so the user is also asked to reload the page.
    */
-  forceUpdateWorkspaceUser(
-    { commit, rootGetters },
+  async forceUpdateWorkspaceUser(
+    { commit, dispatch, getters, rootGetters },
     { workspaceId, id, values }
   ) {
     commit('UPDATE_WORKSPACE_USER', { workspaceId, id, values })
     const userId = rootGetters['auth/getUserId']
 
-    if (values.user_id === userId) {
-      commit('UPDATE_ITEM', {
-        id: workspaceId,
-        values: { permissions: values.permissions },
-      })
+    if (values.user_id !== userId) {
+      return
+    }
+
+    const workspace = getters.get(workspaceId)
+    const hasNewRole =
+      workspace?._?.permissionsLoaded &&
+      workspace.permissions !== values.permissions
+    if (hasNewRole) {
+      try {
+        await dispatch('forceFetchPermissions', workspace)
+      } catch {
+        // Reloading the page gets them.
+      }
+    }
+    commit('UPDATE_ITEM', {
+      id: workspaceId,
+      values: { permissions: values.permissions },
+    })
+    if (hasNewRole && workspace._.selected) {
+      dispatch('toast/setPermissionsUpdated', true, { root: true })
     }
   },
   /**

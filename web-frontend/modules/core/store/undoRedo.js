@@ -96,6 +96,8 @@ export const actions = {
         [UNDO_REDO_RESULT_CODES.NOTHING_TO_DO]: nothingToDoToastState,
         [UNDO_REDO_RESULT_CODES.SKIPPED_DUE_TO_ERROR]:
           skippedDueToErrorToastState,
+        [UNDO_REDO_RESULT_CODES.PERMISSION_DENIED]:
+          UNDO_REDO_STATES.PERMISSION_DENIED,
       }
       await dispatch(
         'toast/setUndoRedoState',

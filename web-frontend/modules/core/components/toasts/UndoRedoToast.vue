@@ -75,6 +75,12 @@ export default {
             title: this.$t('undoRedoToast.failed'),
             content: this.$t('undoRedoToast.skippingRedoDueToError'),
           })
+        case UNDO_REDO_STATES.PERMISSION_DENIED:
+          return base({
+            icon: 'iconoir-exclamation',
+            title: this.$t('undoRedoToast.failed'),
+            content: this.$t('undoRedoToast.permissionDenied'),
+          })
         default:
           return base()
       }

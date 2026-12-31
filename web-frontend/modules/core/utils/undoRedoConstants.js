@@ -17,6 +17,8 @@ export const UNDO_REDO_STATES = {
   ERROR_WITH_UNDO: 'ERROR_WITH_UNDO',
   // Something went wrong whilst redoing and so the redo was skipped over
   ERROR_WITH_REDO: 'ERROR_WITH_REDO',
+  // The undo or redo was skipped because the user has no right to do it (anymore)
+  PERMISSION_DENIED: 'PERMISSION_DENIED',
   // There is no recent undo/redo action
   HIDDEN: 'HIDDEN',
 }
@@ -79,4 +81,5 @@ export const UNDO_REDO_RESULT_CODES = {
   NOTHING_TO_DO: 'NOTHING_TO_DO',
   SUCCESS: 'SUCCESS',
   SKIPPED_DUE_TO_ERROR: 'SKIPPED_DUE_TO_ERROR',
+  PERMISSION_DENIED: 'PERMISSION_DENIED',
 }

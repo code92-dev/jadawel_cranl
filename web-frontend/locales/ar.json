@@ -283,6 +283,8 @@
     "userNotInWorkspaceDescription": "لا يمكن إكمال الإجراء لأنك لست عضوًا في مساحة العمل ذات الصلة.",
     "invalidWorkspacePermissionsTitle": "الإجراء غير مسموح به.",
     "invalidWorkspacePermissionsDescription": "لا يمكن إكمال الإجراء لأنه ليس لديك الأذونات الصحيحة لمساحة العمل ذات الصلة.",
+    "permissionDeniedTitle": "الإجراء غير مسموح به.",
+    "permissionDeniedDescription": "ليس لديك إذن للقيام بهذا. يمكن لأحد مسؤولي مساحة العمل تغيير ذلك.",
     "tableDoesNotExistTitle": "الجدول غير موجود.",
     "tableDoesNotExistDescription": "لا يمكن إكمال الإجراء لأن الجدول المرتبط لم يعد موجودًا.",
     "rowDoesNotExistTitle": "الصف غير موجود.",

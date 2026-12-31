@@ -10,7 +10,7 @@ from django.db.models import Q
 from loguru import logger
 from opentelemetry import trace
 
-from jadawel.core.exceptions import LockConflict
+from jadawel.core.exceptions import LockConflict, PermissionException
 from jadawel.core.telemetry.utils import jadawel_trace, jadawel_trace_methods
 
 from .models import Action
@@ -128,6 +128,7 @@ class ActionHandler(metaclass=jadawel_trace_methods(tracer)):
 
         undone_at = datetime.now(tz=timezone.utc)
         action_being_undone_ids = [action.id for action in actions_being_undone]
+        permission_denied = False
         try:
             # Wrap all the action group to ensure any errors get rolled back.
             with transaction.atomic():
@@ -135,7 +136,8 @@ class ActionHandler(metaclass=jadawel_trace_methods(tracer)):
                     cls._undo_action(user, action, undone_at)
         except LockConflict:
             raise
-        except Exception:
+        except Exception as exc:
+            permission_denied = isinstance(exc, PermissionException)
             # if any single action fails, rollback and set the same error for all.
             tb = traceback.format_exc()
             if action.action_group is not None:
@@ -149,6 +151,8 @@ class ActionHandler(metaclass=jadawel_trace_methods(tracer)):
 
         # refresh actions from db to ensure everything is updated
         actions = list(Action.objects.filter(pk__in=action_being_undone_ids))
+        for action in actions:
+            action.permission_denied = permission_denied
         cls.send_action_done_signal_for_actions(user, actions, ActionCommandType.UNDO)
         return actions
 
@@ -214,6 +218,7 @@ class ActionHandler(metaclass=jadawel_trace_methods(tracer)):
         if not actions_being_redone:
             return []
 
+        permission_denied = False
         normal_action_happened_since_undo = (
             Action.objects.filter(
                 user=user,
@@ -245,7 +250,8 @@ class ActionHandler(metaclass=jadawel_trace_methods(tracer)):
                         cls._redo_action(user, action)
             except LockConflict:
                 raise
-            except Exception:
+            except Exception as exc:
+                permission_denied = isinstance(exc, PermissionException)
                 # if just one action fails, rollback and set the same error for all.
                 tb = traceback.format_exc()
                 if latest_undone_action.action_group is not None:
@@ -263,6 +269,8 @@ class ActionHandler(metaclass=jadawel_trace_methods(tracer)):
                 "created_on", "id"
             )
         )
+        for action in actions:
+            action.permission_denied = permission_denied
         cls.send_action_done_signal_for_actions(user, actions, ActionCommandType.REDO)
         return actions
 

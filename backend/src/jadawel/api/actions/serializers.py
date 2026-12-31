@@ -74,14 +74,16 @@ class UndoRedoResultCodeField(serializers.Field):
     NOTHING_TO_DO = "NOTHING_TO_DO"
     SUCCESS = "SUCCESS"
     SKIPPED_DUE_TO_ERROR = "SKIPPED_DUE_TO_ERROR"
+    PERMISSION_DENIED = "PERMISSION_DENIED"
 
     def __init__(self, *args, **kwargs):
         kwargs["help_text"] = (
             "Indicates the result of the undo/redo operation. Will be "
             f"'{self.SUCCESS}' on success, '{self.NOTHING_TO_DO}' when "
-            "there is no action to undo/redo and "
+            "there is no action to undo/redo, "
+            f"'{self.PERMISSION_DENIED}' when the user may not do it anymore and "
             f"'{self.SKIPPED_DUE_TO_ERROR}' when the undo/redo failed due "
-            "to a conflict or error and was skipped over."
+            "to a conflict or error. In both cases it was skipped over."
         )
         super().__init__(*args, **kwargs)
 
@@ -91,6 +93,8 @@ class UndoRedoResultCodeField(serializers.Field):
     def to_representation(self, actions):
         if not actions:
             return self.NOTHING_TO_DO
+        if actions[0].permission_denied:
+            return self.PERMISSION_DENIED
         if actions[0].has_error():
             return self.SKIPPED_DUE_TO_ERROR
         else:

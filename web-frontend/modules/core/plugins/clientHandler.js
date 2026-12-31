@@ -29,6 +29,10 @@ export class ClientErrorMap {
         $i18n.t('clientHandler.invalidWorkspacePermissionsTitle'),
         $i18n.t('clientHandler.invalidWorkspacePermissionsDescription')
       ),
+      PERMISSION_DENIED: new ResponseErrorMessage(
+        $i18n.t('clientHandler.permissionDeniedTitle'),
+        $i18n.t('clientHandler.permissionDeniedDescription')
+      ),
       // @TODO move these errors to the module.
       ERROR_TABLE_DOES_NOT_EXIST: new ResponseErrorMessage(
         $i18n.t('clientHandler.tableDoesNotExistTitle'),

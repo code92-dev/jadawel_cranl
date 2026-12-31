@@ -24,6 +24,9 @@ class Action(CreatedAndUpdatedOnMixin, models.Model):
     error = models.TextField(null=True, blank=True)
     action_group = models.UUIDField(null=True, blank=True, db_index=True)
 
+    # Set by the `ActionHandler` when `error` is that the user may not undo or redo it.
+    permission_denied = False
+
     def is_undone(self) -> bool:
         return self.undone_at is not None
 
