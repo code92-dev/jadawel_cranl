@@ -6,13 +6,31 @@ const { h, Fragment } = preact
 const { useState, useEffect, useRef } = hooks
 const { Icon, IconButton, Notice, Loading, Boundary, Toaster } = kit
 
+// Named in colors.css. Another name leaves the default.
+const COLORS = ['ocean', 'teal', 'sky', 'cobalt', 'indigo', 'navy']
+
 /**
  * `{ title, screens, theme }`. A screen is `{ key, title, icon, view }`, where
  * `view` is a component that receives `{ params }`. The first screen is where the
  * app starts; `nav: false` keeps a screen out of the menu and `parent` names the
  * menu entry it belongs to. `theme` is auto (default), light or dark.
+ *
+ * `simple` puts the name in one quiet line above and the other screens behind one
+ * small button, for an app whose first screen is one main piece; `note` is a few
+ * words at the end of that line. `color` is one of the kit's cold colours, `logo`
+ * a `data:` picture and `accent` a logo's own colour for small touches.
  */
-const AppShell = ({ title, screens, theme = 'auto', children }) => {
+const AppShell = ({
+  title,
+  screens,
+  theme = 'auto',
+  simple,
+  note,
+  color,
+  logo,
+  accent,
+  children,
+}) => {
   const app = kit.useApp()
   const { screen, params } = kit.useRoute()
   const content = useRef(null)
@@ -28,6 +46,13 @@ const AppShell = ({ title, screens, theme = 'auto', children }) => {
     kit.setTheme(theme === 'auto' ? dark : theme === 'dark')
   }, [theme, dark])
   useEffect(() => {
+    const html = document.documentElement
+    if (COLORS.includes(color)) html.dataset.jdColor = color
+    else delete html.dataset.jdColor
+    if (accent) html.style.setProperty('--jd-accent', accent)
+    else html.style.removeProperty('--jd-accent')
+  }, [color, accent])
+  useEffect(() => {
     document.title = [current.title, name].filter(Boolean).join(' · ')
     // A new screen starts at its top, and a screen reader starts reading there.
     if (started.current && content.current) {
@@ -38,9 +63,26 @@ const AppShell = ({ title, screens, theme = 'auto', children }) => {
     started.current = true
   }, [address])
 
+  const mark = [
+    logo && h('img', { key: 'logo', class: 'jd-logo', src: logo, alt: '' }),
+    name,
+  ]
+  const entries = menu.map((item) =>
+    h(
+      'button',
+      {
+        key: item.key,
+        type: 'button',
+        'aria-current': item.key === marked ? 'page' : undefined,
+        onClick: () => kit.go(item.key),
+      },
+      h(Icon, { name: item.icon || 'table' }),
+      h('span', null, item.title)
+    )
+  )
   return h(
     'div',
-    { class: 'jd-shell' },
+    { class: cx('jd-shell', simple && 'is-simple', accent && 'has-accent') },
     h(
       'a',
       {
@@ -53,36 +95,29 @@ const AppShell = ({ title, screens, theme = 'auto', children }) => {
       },
       say('skip')
     ),
-    h(
-      'aside',
-      { class: 'jd-shell__side' },
-      h('p', { class: 'jd-shell__name' }, name),
-      menu.length > 1 &&
-        h(
-          'nav',
-          { 'aria-label': say('navigation') },
-          menu.map((item) =>
-            h(
-              'button',
-              {
-                key: item.key,
-                type: 'button',
-                'aria-current': item.key === marked ? 'page' : undefined,
-                onClick: () => kit.go(item.key),
-              },
-              h(Icon, { name: item.icon || 'table' }),
-              h('span', null, item.title)
-            )
-          )
-        ),
-      app.user && h('p', { class: 'jd-shell__user' }, app.user.name)
-    ),
+    !simple &&
+      h(
+        'aside',
+        { class: 'jd-shell__side' },
+        h('p', { class: 'jd-shell__name' }, mark),
+        menu.length > 1 &&
+          h('nav', { 'aria-label': say('navigation') }, entries),
+        app.user && h('p', { class: 'jd-shell__user' }, app.user.name)
+      ),
     h(
       'main',
       { ref: content, class: 'jd-shell__main', tabIndex: -1 },
       h(
         'div',
         { class: 'jd-shell__page' },
+        simple &&
+          h(
+            'header',
+            { class: 'jd-top' },
+            h('p', { class: 'jd-top__name' }, mark),
+            note && h('p', { class: 'jd-muted' }, note),
+            menu.length > 1 && h(Menu, { key: address }, entries)
+          ),
         // When nothing can be read either, the screen itself says why.
         app.canSave === false &&
           !kit.BLOCKING.includes(app.reason) &&
@@ -94,6 +129,37 @@ const AppShell = ({ title, screens, theme = 'auto', children }) => {
         )
       )
     )
+  )
+}
+
+/** The other screens behind one button. A new screen draws it anew, so closed. */
+const Menu = ({ children }) => {
+  const [open, setOpen] = useState(false)
+  const box = useRef(null)
+  useEffect(() => {
+    if (!open) return undefined
+    const close = (event) => {
+      if (event.key === 'Escape') box.current.querySelector('button').focus()
+      else if (event.key || box.current.contains(event.target)) return
+      setOpen(false)
+    }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('keydown', close)
+    }
+  }, [open])
+  return h(
+    'div',
+    { class: 'jd-menu', ref: box },
+    h(IconButton, {
+      icon: 'menu',
+      label: say('navigation'),
+      'aria-expanded': String(open),
+      onClick: () => setOpen(!open),
+    }),
+    open && h('nav', { 'aria-label': say('navigation') }, children)
   )
 }
 
@@ -150,6 +216,7 @@ const Root = ({ children }) => {
       : state.error
         ? h(kit.ErrorNotice, { error: state.error })
         : h(Boundary, null, children),
+    kit.UndoBar && h(kit.UndoBar, null),
     h(Toaster, null)
   )
 }

@@ -1,0 +1,98 @@
+/* The cold colours an app can ask for with `AppShell { color }`. Each is one hue;
+   every other colour follows from it, so all of them keep the same contrast. The
+   dark keeps the kit's own surfaces and takes the hue's light side. */
+[data-jd-color='ocean'] {
+    --tint: #0b6480;
+    --tint-light: #7fcbe3;
+}
+
+[data-jd-color='teal'] {
+    --tint: #0f655d;
+    --tint-light: #7fd6cb;
+}
+
+[data-jd-color='sky'] {
+    --tint: #2b50c8;
+    --tint-light: #a8d4ff;
+}
+
+[data-jd-color='cobalt'] {
+    --tint: #1f3fe0;
+    --tint-light: #a3b8ff;
+}
+
+[data-jd-color='indigo'] {
+    --tint: #3a3f9c;
+    --tint-light: #b8bdf6;
+}
+
+[data-jd-color='navy'] {
+    --tint: #1d3f5a;
+    --tint-light: #9cc7e6;
+}
+
+:root[data-jd-color] {
+    --jd-bg: color-mix(in srgb, var(--tint) 8%, #fff);
+    --jd-sunken: color-mix(in srgb, var(--tint) 7%, #fff);
+    --jd-ink: color-mix(in srgb, var(--tint) 24%, #0b0e13);
+    --jd-muted: color-mix(in srgb, var(--tint) 25%, #50565f);
+    --jd-line: color-mix(in srgb, var(--tint) 15%, #fff);
+    --jd-line-strong: color-mix(in srgb, var(--tint) 38%, #c4c9d0);
+    --jd-brand: var(--tint);
+    --jd-brand-strong: color-mix(in srgb, var(--tint) 82%, #000);
+    --jd-brand-soft: color-mix(in srgb, var(--tint) 13%, #fff);
+    --jd-brand-ink: color-mix(in srgb, var(--tint) 70%, #000);
+    --jd-chart-1: var(--tint);
+    --jd-now: var(--tint-light);
+    --jd-now-ink: color-mix(in srgb, var(--tint) 45%, #000);
+    --jd-soft: color-mix(in srgb, var(--tint) 13%, #fff);
+    --jd-soft-ink: color-mix(in srgb, var(--tint) 45%, #000);
+    --jd-off: color-mix(in srgb, var(--tint) 5%, #fff);
+    --jd-off-ink: color-mix(in srgb, var(--tint) 20%, #596069);
+    --jd-sum: color-mix(in srgb, var(--tint-light) 45%, #fff);
+    --jd-sum-strong: color-mix(in srgb, var(--tint-light) 70%, #fff);
+    --jd-taken: color-mix(in srgb, var(--tint) 24%, #fff);
+    --jd-taken-ink: var(--jd-ink);
+    --jd-glass: color-mix(in srgb, var(--tint) 13%, #fff);
+    --jd-stock: var(--tint);
+    --jd-way: color-mix(in srgb, var(--tint-light) 50%, #fff);
+    --jd-wall: color-mix(in srgb, var(--tint) 26%, #fff);
+    --jd-roof: color-mix(in srgb, var(--tint) 42%, #fff);
+    --jd-pane: color-mix(in srgb, var(--tint) 6%, #fff);
+    --jd-pane-ink: var(--jd-muted);
+    --jd-late-0: color-mix(in srgb, var(--tint) 20%, #fff);
+    --jd-late-1: color-mix(in srgb, var(--tint) 52%, #fff);
+}
+
+:root[data-jd-color][data-jd-theme='dark'] {
+    --jd-bg: #262624;
+    --jd-sunken: #2a2a28;
+    --jd-ink: #eceae2;
+    --jd-muted: #b0aea5;
+    --jd-line: #43433d;
+    --jd-line-strong: #8a8880;
+    --jd-brand: var(--tint-light);
+    --jd-brand-strong: color-mix(in srgb, var(--tint-light) 80%, #fff);
+    --jd-on-brand: #14202a;
+    --jd-brand-soft: color-mix(in srgb, var(--tint-light) 22%, #30302e);
+    --jd-brand-ink: color-mix(in srgb, var(--tint-light) 45%, #fff);
+    --jd-chart-1: var(--tint-light);
+    --jd-now-ink: #14202a;
+    --jd-soft: #43433d;
+    --jd-soft-ink: #eceae2;
+    --jd-off: #2a2a28;
+    --jd-off-ink: #a3a198;
+    --jd-sum: color-mix(in srgb, var(--tint-light) 22%, #30302e);
+    --jd-sum-strong: color-mix(in srgb, var(--tint-light) 34%, #30302e);
+    --jd-taken: color-mix(in srgb, var(--tint-light) 30%, #30302e);
+    --jd-taken-ink: #f4f2ea;
+    --jd-glass: #3a3a36;
+    --jd-stock: color-mix(in srgb, var(--tint-light) 62%, #30302e);
+    --jd-way: color-mix(in srgb, var(--tint-light) 34%, #30302e);
+    --jd-wall: #3a3a36;
+    --jd-roof: #4d4d46;
+    --jd-pane: #2a2a28;
+    --jd-pane-ink: #b0aea5;
+    --jd-late-0: #504f48;
+    --jd-late-1: #98968c;
+}

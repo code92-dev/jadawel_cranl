@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body>
+<div id="app"></div>
+<script>
+const { h, render, useTable, useBoard, useRows, useNow, today, tr, fmt, plural,
+  AppShell, Screen, TicketWall, Table, ErrorNotice, Loading } = jadawel.ui
+
+const LATE = 20   // minutes
+const Kitchen = () => {
+  const orderTable = useTable('orders')
+  const orders = useBoard(orderTable, { filters: [{ field: 'Status', op: 'equal', value: 'Open' }], sort: [{ field: 'Placed', dir: 'asc' }] })
+  const table = useTable('order_items')
+  // Only the last days: a table of order lines grows without end.
+  const items = useBoard(table, { filters: [{ field: 'Added', op: 'higher_than', value: today(-2) }] })
+  useNow()        // the minutes move while the page is open
+  const error = orders.error || items.error
+  if (error) return h(ErrorNotice, { error, onRetry: () => { orders.reload(); items.reload() } })
+  if (orders.loading && !orders.rows.length) return h(Loading)
+
+  const tickets = orders.rows.filter((row) => row.values.Status?.value === 'Open').map((row) => {
+    const minutes = Math.max(0, Math.round((Date.now() - new Date(row.values.Placed)) / 60000))
+    return { id: row.id, row, title: row.values.Number, minutes, late: minutes > LATE,
+      items: items.rows.filter((one) => one.values.Order?.some((link) => link.id === row.id))
+        .map((one) => ({ id: one.id, row: one, name: one.values.Dish, count: one.values.Count, done: one.values.Done })) }
+  }).filter((ticket) => ticket.items.length)
+  const waiting = tickets.filter((ticket) => ticket.items.some((item) => !item.done))
+  const title = waiting.length
+    ? tr(`${waiting[0].title} تنتظر منذ ${plural(waiting[0].minutes, ['دقيقة', 'دقيقتين', 'دقائق', 'دقيقة'], [])}`,
+      `${waiting[0].title} has waited ${plural(waiting[0].minutes, [], ['minute', 'minutes'])}`)
+    : tr('المطبخ فارغ، خذ نفسا', 'The kitchen is clear, take a breath')
+  return h(Screen, { title },
+    h(TicketWall, {
+      tickets,
+      onDone: table.can.edit && ((name, entries) => items.change(entries.map((one) => one.item.row), { Done: true }, tr(`انتهى ${name} لكل الطلبات`, `${name} done for every order`))),
+      onItem: table.can.edit && ((ticket, item) => items.change(item.row, { Done: !item.done }, `${item.name}${tr('، ', ', ')}${ticket.title}`)),
+      onServe: orderTable.can.edit && ((ticket) => orders.change(ticket.row, { Status: 'Served' }, tr(`قدمت ${ticket.title}`, `Served ${ticket.title}`))),
+    }))
+}
+const All = () => h(Screen, { title: tr('كل الطلبات', 'All orders') },
+  h(Table, { table: useTable('orders'), columns: ['Number', 'Placed', 'Status'], filters: ['Status', 'Placed'], sort: [{ field: 'Placed', dir: 'desc' }] }))
+
+render(h(AppShell, { title: tr('المطبخ', 'Kitchen'), simple: true, note: fmt.day(today(), true), screens: [
+  { key: 'home', title: tr('الآن', 'Now'), icon: 'home', view: Kitchen },
+  { key: 'all', title: tr('كل الطلبات', 'All orders'), icon: 'receipt', view: All },
+] }))
+</script>
+</body>
+</html>

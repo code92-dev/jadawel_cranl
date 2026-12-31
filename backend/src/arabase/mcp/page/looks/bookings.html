@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body>
+<div id="app"></div>
+<script>
+const { h, render, useState, useTable, useBoard, useRows, num, today, tr, fmt, plural,
+  AppShell, Screen, MonthBoard, Pills, NextStep, QuickAdd, Table, Button, ErrorNotice, Loading, EmptyState } = jadawel.ui
+
+const weekday = (date) => { const [y, m, d] = date.split('-').map(Number); return new Date(y, m - 1, d).getDay() }
+const weekend = (date) => [4, 5].includes(weekday(date))       // Thursday and Friday nights
+const lastOf = (month) => { const [y, m] = month.split('-').map(Number); return `${month}-${new Date(y, m, 0).getDate()}` }
+// The day before a month starts, and the day after it ends.
+const edge = (month, end) => { const [y, m] = month.split('-').map(Number); const d = end ? new Date(y, m, 1) : new Date(y, m - 1, 0); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+const nights = (count) => plural(count, ['ليلة واحدة', 'ليلتان', 'ليال', 'ليلة'], ['night', 'nights'])
+const span = (from, to) => from === to ? fmt.day(from, true) : tr(`من ${fmt.day(from, true)} إلى ${fmt.day(to, true)}`, `${fmt.day(from, true)} to ${fmt.day(to, true)}`)
+
+const Month = () => {
+  const table = useTable('bookings')
+  const places = useRows(useTable('places'), { all: true })
+  const [month, setMonth] = useState(today().slice(0, 7))
+  const board = useBoard(table, { filters: [
+    { field: 'From', op: 'lower_than', value: edge(month, true) }, { field: 'To', op: 'higher_than', value: edge(month) },
+  ] })
+  const [chosen, choose] = useState(null)      // a place's id
+  const [stay, setStay] = useState(null)       // the nights under the finger
+  const [picked, pick] = useState(null)        // a booking's id
+  const error = places.error || board.error
+  if (error) return h(ErrorNotice, { error, onRetry: () => { places.reload(); board.reload() } })
+  if (places.loading && !places.rows.length) return h(Loading)
+  if (!places.rows.length) return h(EmptyState, { icon: 'home', title: tr('أضف أماكنك أولا', 'Add your places first'), text: tr('اسم كل مكان وسعر ليلته.', "Each place's name and nightly price.") })
+
+  const place = places.rows.find((row) => row.id === chosen) || places.rows[0]
+  const at = (row, id) => row.values.Place?.some((link) => link.id === id)
+  const booked = board.rows.filter((row) => row.values.Status?.value === 'Booked')
+  const mine = booked.filter((row) => at(row, place.id))
+  const taken = (id, from, to) => booked.some((row) => at(row, id) && row.values.From <= to && row.values.To >= from)
+  const price = (date) => num(place.values[weekend(date) ? 'Weekend price' : 'Weekday price'])
+  const days = Array.from({ length: Number(lastOf(month).slice(8)) - 1 }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`)
+  const after = (date) => `${month}-${String(Number(date.slice(8)) + 1).padStart(2, '0')}`
+  const free = days.find((date) => date >= today() && weekday(date) === 4 && !taken(place.id, date, after(date)))
+  const guest = mine.find((row) => row.id === picked)
+  const other = stay && !stay.free && places.rows.find((row) => row.id !== place.id && stay.from >= today() && !taken(row.id, stay.from, stay.to))
+  const suggest = () => setStay({ from: free, to: after(free), nights: 2, free: true, total: price(free) + price(after(free)) })
+  const book = (name) => {
+    board.add({ Guest: name, Place: [place.id], From: stay.from, To: stay.to, Status: 'Booked' }, tr(`حجزت ${place.values.Name} باسم ${name}`, `Booked ${place.values.Name} for ${name}`), { Status: 'Cancelled' })
+    setStay(null)
+  }
+  return h(Screen, { title: free ? tr(`${place.values.Name} فارغ نهاية أسبوع ${fmt.day(free)}`, `${place.values.Name} is free the weekend of ${fmt.day(free)}`) : tr(`نهايات الأسبوع محجوزة في ${place.values.Name}`, `${place.values.Name} has no free weekend this month`) },
+    places.rows.length > 1 && h(Pills, { label: tr('المكان', 'Place'), options: places.rows.map((row) => ({ value: row.id, label: row.values.Name })), value: place.id, onChange: (id) => { choose(id); pick(null); if (stay) setStay({ ...stay, free: !taken(id, stay.from, stay.to) }) } }),
+    h(MonthBoard, {
+      month, price, value: stay, selected: picked,
+      bookings: mine.map((row) => ({ id: row.id, from: row.values.From, to: row.values.To, title: row.values.Guest })),
+      onMonth: (next) => { setMonth(next); setStay(null); pick(null) },
+      onPick: (one) => { setStay(null); pick(one.id === picked ? null : one.id) },
+      onChange: table.can.add && ((next) => { pick(null); setStay(next) }),
+    }),
+    guest ? h(NextStep, { key: guest.id, title: guest.values.Guest, text: span(guest.values.From, guest.values.To) },
+      table.can.edit && h(Button, { onClick: () => { pick(null); board.change(guest, { Status: 'Cancelled' }, tr(`ألغيت حجز ${guest.values.Guest}`, `Cancelled ${guest.values.Guest}`)) } }, tr('ألغ الحجز', 'Cancel booking')))
+      : !stay ? h(NextStep, { key: 'none', text: table.can.add ? tr('اسحب على الأيام لتحجز.', 'Drag over the nights to book.') : '' },
+        free && table.can.add && h(Button, { onClick: suggest }, tr('اختر أقرب نهاية أسبوع', 'Choose the next free weekend')))
+        : !stay.free ? h(NextStep, { key: 'clash', title: tr('هذه الليالي محجوزة.', 'Those nights are taken.') },
+          other && h(Button, { kind: 'primary', onClick: () => { choose(other.id); setStay({ ...stay, free: true }) } }, tr(`${other.values.Name} فارغ، اعرضه`, `${other.values.Name} is free, show it`)))
+          : h(NextStep, { key: 'stay', title: fmt.money(stay.total, undefined, 0), text: `${nights(stay.nights)}${tr('، ', ', ')}${span(stay.from, stay.to)}` },
+            h(QuickAdd, { label: tr('اسم الضيف', 'Guest name'), button: tr('احجز', 'Book'), onSave: book })))
+}
+const All = () => h(Screen, { title: tr('كل الحجوزات', 'All bookings') },
+  h(Table, { table: useTable('bookings'), columns: ['Guest', 'Place', 'From', 'To', 'Status'], filters: ['Place', 'Status', 'From'], sort: [{ field: 'From', dir: 'desc' }] }))
+
+render(h(AppShell, { title: tr('الحجوزات', 'Bookings'), simple: true, screens: [
+  { key: 'home', title: tr('الشهر', 'The month'), icon: 'home', view: Month },
+  { key: 'all', title: tr('كل الحجوزات', 'All bookings'), icon: 'calendar', view: All },
+] }))
+</script>
+</body>
+</html>

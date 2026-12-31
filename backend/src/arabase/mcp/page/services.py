@@ -15,6 +15,7 @@ from django.db.models.functions import Length
 from arabase.labib.models import LabibConnection
 from arabase.mcp.page.contract import RUNTIME_CONTRACT
 from arabase.mcp.page.kit_guide import KIT_GUIDE
+from arabase.mcp.page.looks import get_look
 from arabase.mcp.protection.artifact_boundary import (
     artifact_status_for_view,
     page_feed_field_ids,
@@ -236,6 +237,7 @@ def get_page_view(
     include_rows: bool = True,
     *,
     endpoint,
+    look: str | None = None,
 ) -> dict:
     view = _get_page_view(user, workspace, view_id)
     view_type = HtmlPageViewType()
@@ -279,6 +281,8 @@ def get_page_view(
         "artifact": artifact_status,
         "app": app_status(user, view),
     }
+    if look:
+        result["look"] = get_look(look)
 
     if include_rows and protected_query_dependency:
         # Do not execute the view queryset at all: even a masked sample or

@@ -1,0 +1,533 @@
+{
+  "clinic": {
+    "main": "DayBoard",
+    "when": "People come at a time to somebody or somewhere: clinics, salons, tutors, meeting rooms, workshops.",
+    "tables": [
+      {
+        "key": "doctors",
+        "name": "Doctors",
+        "rights": [
+          "read"
+        ],
+        "fields": [
+          {
+            "name": "Name",
+            "type": "text"
+          },
+          {
+            "name": "Specialty",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "key": "appointments",
+        "name": "Appointments",
+        "rights": [
+          "read",
+          "add",
+          "edit"
+        ],
+        "fields": [
+          {
+            "name": "Patient",
+            "type": "text"
+          },
+          {
+            "name": "Doctor",
+            "type": "link_row",
+            "linkTable": "doctors"
+          },
+          {
+            "name": "Start",
+            "type": "date",
+            "includeTime": true
+          },
+          {
+            "name": "Minutes",
+            "type": "number"
+          },
+          {
+            "name": "Status",
+            "type": "single_select",
+            "options": [
+              "Booked",
+              "Confirmed",
+              "Arrived",
+              "With doctor",
+              "Done",
+              "Cancelled"
+            ]
+          }
+        ]
+      }
+    ],
+    "screens": [
+      {
+        "key": "home",
+        "title": "Today"
+      },
+      {
+        "key": "all",
+        "title": "All"
+      }
+    ]
+  },
+  "restaurant": {
+    "main": "TicketWall",
+    "when": "Orders come in and are made now: kitchens, coffee shops, flower shops, print shops, workshops.",
+    "tables": [
+      {
+        "key": "orders",
+        "name": "Orders",
+        "rights": [
+          "read",
+          "add",
+          "edit"
+        ],
+        "fields": [
+          {
+            "name": "Number",
+            "type": "text"
+          },
+          {
+            "name": "Placed",
+            "type": "date",
+            "includeTime": true
+          },
+          {
+            "name": "Status",
+            "type": "single_select",
+            "options": [
+              "Open",
+              "Served",
+              "Cancelled"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "order_items",
+        "name": "Order items",
+        "rights": [
+          "read",
+          "add",
+          "edit"
+        ],
+        "fields": [
+          {
+            "name": "Dish",
+            "type": "text"
+          },
+          {
+            "name": "Order",
+            "type": "link_row",
+            "linkTable": "orders"
+          },
+          {
+            "name": "Count",
+            "type": "number"
+          },
+          {
+            "name": "Done",
+            "type": "boolean"
+          },
+          {
+            "name": "Added",
+            "type": "date"
+          }
+        ]
+      }
+    ],
+    "screens": [
+      {
+        "key": "home",
+        "title": "Today"
+      },
+      {
+        "key": "all",
+        "title": "All"
+      }
+    ]
+  },
+  "shop": {
+    "main": "StockShelf",
+    "when": "Things run out and are ordered again: shops, stores, pharmacies, salon and kitchen supplies.",
+    "tables": [
+      {
+        "key": "products",
+        "name": "Products",
+        "rights": [
+          "read",
+          "add",
+          "edit"
+        ],
+        "fields": [
+          {
+            "name": "Name",
+            "type": "text"
+          },
+          {
+            "name": "Left",
+            "type": "number"
+          },
+          {
+            "name": "Sold per day",
+            "type": "number",
+            "decimals": 1
+          },
+          {
+            "name": "On the way",
+            "type": "number"
+          },
+          {
+            "name": "Price",
+            "type": "number",
+            "decimals": 2
+          }
+        ]
+      }
+    ],
+    "screens": [
+      {
+        "key": "home",
+        "title": "Today"
+      },
+      {
+        "key": "all",
+        "title": "All"
+      }
+    ]
+  },
+  "building": {
+    "main": "BuildingFront",
+    "when": "Many like units in floors or rows, each fine or in need: buildings, hotels, camps, storage units, parking.",
+    "tables": [
+      {
+        "key": "units",
+        "name": "Units",
+        "rights": [
+          "read"
+        ],
+        "fields": [
+          {
+            "name": "Number",
+            "type": "text"
+          },
+          {
+            "name": "Floor",
+            "type": "number"
+          }
+        ]
+      },
+      {
+        "key": "technicians",
+        "name": "Technicians",
+        "rights": [
+          "read"
+        ],
+        "fields": [
+          {
+            "name": "Name",
+            "type": "text"
+          },
+          {
+            "name": "Kind",
+            "type": "single_select",
+            "options": [
+              "Plumbing",
+              "Electricity",
+              "Cooling"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "requests",
+        "name": "Requests",
+        "rights": [
+          "read",
+          "add",
+          "edit"
+        ],
+        "fields": [
+          {
+            "name": "Problem",
+            "type": "text"
+          },
+          {
+            "name": "Unit",
+            "type": "link_row",
+            "linkTable": "units"
+          },
+          {
+            "name": "Kind",
+            "type": "single_select",
+            "options": [
+              "Plumbing",
+              "Electricity",
+              "Cooling"
+            ]
+          },
+          {
+            "name": "Technician",
+            "type": "link_row",
+            "linkTable": "technicians"
+          },
+          {
+            "name": "Status",
+            "type": "single_select",
+            "options": [
+              "New",
+              "Working",
+              "Fixed"
+            ]
+          },
+          {
+            "name": "Opened",
+            "type": "date"
+          }
+        ]
+      }
+    ],
+    "screens": [
+      {
+        "key": "home",
+        "title": "Today"
+      },
+      {
+        "key": "all",
+        "title": "All"
+      }
+    ]
+  },
+  "invoices": {
+    "main": "AmountBar",
+    "when": "Money is waited for and somebody has to ask: invoices, rent, instalments, donations, club fees.",
+    "tables": [
+      {
+        "key": "customers",
+        "name": "Customers",
+        "rights": [
+          "read"
+        ],
+        "fields": [
+          {
+            "name": "Name",
+            "type": "text"
+          },
+          {
+            "name": "Phone",
+            "type": "phone_number"
+          }
+        ]
+      },
+      {
+        "key": "invoices",
+        "name": "Invoices",
+        "rights": [
+          "read",
+          "add",
+          "edit"
+        ],
+        "fields": [
+          {
+            "name": "Number",
+            "type": "text"
+          },
+          {
+            "name": "Customer",
+            "type": "link_row",
+            "linkTable": "customers"
+          },
+          {
+            "name": "Amount",
+            "type": "number",
+            "decimals": 2
+          },
+          {
+            "name": "Due",
+            "type": "date"
+          },
+          {
+            "name": "Status",
+            "type": "single_select",
+            "options": [
+              "Draft",
+              "Sent",
+              "Paid"
+            ]
+          },
+          {
+            "name": "Reminded",
+            "type": "date"
+          }
+        ]
+      }
+    ],
+    "screens": [
+      {
+        "key": "home",
+        "title": "Today"
+      },
+      {
+        "key": "all",
+        "title": "All"
+      }
+    ]
+  },
+  "nursery": {
+    "main": "PeopleRings",
+    "when": "The question is who is here: nurseries, classes, trips, shifts, training, events.",
+    "tables": [
+      {
+        "key": "children",
+        "name": "Children",
+        "rights": [
+          "read"
+        ],
+        "fields": [
+          {
+            "name": "Name",
+            "type": "text"
+          },
+          {
+            "name": "Group",
+            "type": "single_select",
+            "options": [
+              "Butterflies",
+              "Stars",
+              "Falcons"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "attendance",
+        "name": "Attendance",
+        "rights": [
+          "read",
+          "add",
+          "edit"
+        ],
+        "fields": [
+          {
+            "name": "Note",
+            "type": "text"
+          },
+          {
+            "name": "Child",
+            "type": "link_row",
+            "linkTable": "children"
+          },
+          {
+            "name": "Day",
+            "type": "date"
+          },
+          {
+            "name": "State",
+            "type": "single_select",
+            "options": [
+              "In",
+              "Away",
+              "Gone"
+            ]
+          },
+          {
+            "name": "With",
+            "type": "single_select",
+            "options": [
+              "Mother",
+              "Father",
+              "Grandparent",
+              "Driver"
+            ]
+          }
+        ]
+      }
+    ],
+    "screens": [
+      {
+        "key": "home",
+        "title": "Today"
+      },
+      {
+        "key": "all",
+        "title": "All"
+      }
+    ]
+  },
+  "bookings": {
+    "main": "MonthBoard",
+    "when": "Places are taken for days: chalets, halls, cars, equipment, guest rooms.",
+    "tables": [
+      {
+        "key": "places",
+        "name": "Places",
+        "rights": [
+          "read"
+        ],
+        "fields": [
+          {
+            "name": "Name",
+            "type": "text"
+          },
+          {
+            "name": "Weekday price",
+            "type": "number"
+          },
+          {
+            "name": "Weekend price",
+            "type": "number"
+          }
+        ]
+      },
+      {
+        "key": "bookings",
+        "name": "Bookings",
+        "rights": [
+          "read",
+          "add",
+          "edit"
+        ],
+        "fields": [
+          {
+            "name": "Guest",
+            "type": "text"
+          },
+          {
+            "name": "Place",
+            "type": "link_row",
+            "linkTable": "places"
+          },
+          {
+            "name": "From",
+            "type": "date"
+          },
+          {
+            "name": "To",
+            "type": "date"
+          },
+          {
+            "name": "Status",
+            "type": "single_select",
+            "options": [
+              "Booked",
+              "Cancelled"
+            ]
+          }
+        ]
+      }
+    ],
+    "screens": [
+      {
+        "key": "home",
+        "title": "Today"
+      },
+      {
+        "key": "all",
+        "title": "All"
+      }
+    ]
+  }
+}

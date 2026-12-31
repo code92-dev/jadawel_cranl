@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body>
+<div id="app"></div>
+<script>
+const { h, render, useState, useTable, useBoard, useRows, useNow, today, tr, fmt, clock, plural,
+  AppShell, Screen, DayBoard, NextStep, QuickAdd, Table, Button, ErrorNotice, Loading, EmptyState } = jadawel.ui
+
+// What each status says on the board, and which of the five looks it has.
+const LOOK = {
+  Booked: ['open', tr('لم يؤكد', 'Not confirmed')],
+  Confirmed: ['set', tr('مؤكد', 'Confirmed')],
+  Arrived: ['need', tr('وصل', 'Arrived')],
+  'With doctor': ['now', tr('عند الطبيب', 'With the doctor')],
+  Done: ['done', tr('انتهى', 'Done')],
+}
+// The one next step of each status: the button, and the status it leads to.
+const STEP = {
+  Booked: [tr('أكد الموعد', 'Confirm'), 'Confirmed'],
+  Confirmed: [tr('وصل', 'Arrived'), 'Arrived'],
+  Arrived: [tr('أدخله', 'Send in'), 'With doctor'],
+  'With doctor': [tr('انتهت الزيارة', 'Visit done'), 'Done'],
+}
+const status = (row) => row.values.Status?.value
+const first = (row) => (row.values.Patient || '').split(' ')[0]
+const doctorOf = (row) => row.values.Doctor?.[0] || {}
+
+const Day = () => {
+  const visits = useTable('appointments')
+  const doctors = useRows(useTable('doctors'), { all: true })
+  const board = useBoard(visits, { filters: [
+    { field: 'Start', op: 'higher_than', value: today(-1) },
+    { field: 'Start', op: 'lower_than', value: today(1) },
+  ] })
+  const [picked, pick] = useState(null)       // an appointment's id
+  const [gap, setGap] = useState(null)        // { lane, start, at }
+  const now = useNow()
+  const error = board.error || doctors.error
+  if (error) return h(ErrorNotice, { error, onRetry: board.reload })
+  if (doctors.loading && !doctors.rows.length) return h(Loading)
+  if (!doctors.rows.length) return h(EmptyState, { icon: 'users', title: tr('أضف الأطباء أولا', 'Add the doctors first'), text: tr('بعدها يظهر يومهم هنا.', 'Then their day shows here.') })
+
+  const rows = board.rows.filter((row) => LOOK[status(row)] && row.values.Start)
+  const inside = rows.filter((row) => status(row) === 'With doctor')
+  const busy = new Set(inside.map((row) => doctorOf(row).id))
+  const row = rows.find((one) => one.id === picked)
+  const byTime = [...rows].sort((a, b) => a.values.Start.localeCompare(b.values.Start))
+  // With nothing chosen, the page offers what waits longest.
+  const next = row || byTime.find((one) => status(one) === 'Arrived' && !busy.has(doctorOf(one).id)) ||
+    byTime.find((one) => status(one) === 'Booked')
+  const left = rows.filter((one) => status(one) !== 'Done').length
+  const title = inside.length === 2
+    ? tr(`${first(inside[0])} و${first(inside[1])} عند الأطباء الآن`, `${first(inside[0])} and ${first(inside[1])} are with the doctors now`)
+    : inside.length === 1
+    ? tr(`${first(inside[0])} عند ${doctorOf(inside[0]).value} الآن`, `${first(inside[0])} is with ${doctorOf(inside[0]).value} now`)
+    : inside.length
+      ? tr(`${inside.length} أطباء مشغولون الآن`, `${inside.length} doctors are busy now`)
+      : left ? tr(`بقي اليوم ${plural(left, ['موعد واحد', 'موعدان', 'مواعيد', 'موعد'], [])}`, `${plural(left, [], ['visit', 'visits'])} left today`)
+        : tr('لا مواعيد متبقية اليوم', 'No visits left today')
+  const set = (one, values, text) => { pick(null); return board.change(one, values, text) }
+  const book = (name) => {
+    const at = clock(gap.start)
+    board.add({ Patient: name, Doctor: [gap.lane], Start: gap.at, Minutes: 30, Status: 'Confirmed' },
+      tr(`حجزت ${at} باسم ${name}`, `Booked ${at} for ${name}`), { Status: 'Cancelled' })
+    setGap(null)
+  }
+  const about = (one) => `${clock(one.values.Start)}${tr('، ', ', ')}${doctorOf(one).value || ''}${tr('، ', ', ')}${LOOK[status(one)][1]}`
+  return h(Screen, { title },
+    h(DayBoard, {
+      lanes: doctors.rows.map((one) => ({ id: one.id, name: one.values.Name, note: one.values.Specialty })),
+      items: rows.map((one) => ({
+        id: one.id, lane: doctorOf(one).id, start: one.values.Start, minutes: Number(one.values.Minutes) || 30,
+        title: first(one), note: LOOK[status(one)][1], state: LOOK[status(one)][0],
+      })),
+      from: Math.min(9, Math.floor(now)), to: 17, selected: picked,
+      onPick: (item) => { setGap(null); pick(item.id === picked ? null : item.id) },
+      onAdd: visits.can.add && ((place) => { pick(null); setGap(place) }),
+      onMove: visits.can.edit && ((item, to) => {
+        const one = rows.find((r) => r.id === item.id)
+        set(one, { Start: to.at, Doctor: [to.lane] }, tr(`نقلت ${first(one)} إلى ${clock(to.start)}`, `Moved ${first(one)} to ${clock(to.start)}`))
+      }),
+    }),
+    gap ? h(NextStep, { key: 'gap', title: clock(gap.start), text: doctors.rows.find((one) => one.id === gap.lane)?.values.Name },
+      h(QuickAdd, { label: tr('اسم المريض', 'Patient name'), button: tr('احجز', 'Book'), onSave: book }))
+      : next && visits.can.edit ? h(NextStep, { key: `${next.id}${status(next)}`, title: next.values.Patient, text: about(next) },
+        STEP[status(next)] && h(Button, { kind: 'primary', onClick: () => set(next, { Status: STEP[status(next)][1] }, `${first(next)}: ${LOOK[STEP[status(next)][1]][1]}`) }, STEP[status(next)][0]),
+        ['Booked', 'Confirmed'].includes(status(next)) && h(Button, { onClick: () => set(next, { Status: 'Cancelled' }, tr(`ألغيت موعد ${first(next)}`, `Cancelled ${first(next)}`)) }, tr('ألغ الموعد', 'Cancel')))
+        : h(NextStep, { title: rows.length ? tr('كل شيء مؤكد', 'All confirmed') : tr('المس وقتا فارغا لتحجز', 'Tap a free time to book') }))
+}
+const All = () => h(Screen, { title: tr('كل المواعيد', 'All visits') },
+  h(Table, { table: useTable('appointments'), columns: ['Patient', 'Doctor', 'Start', 'Status'], filters: ['Doctor', 'Status', 'Start'], sort: [{ field: 'Start', dir: 'desc' }] }))
+
+render(h(AppShell, { title: tr('العيادة', 'Clinic'), simple: true, note: fmt.day(today(), true), screens: [
+  { key: 'home', title: tr('اليوم', 'Today'), icon: 'home', view: Day },
+  { key: 'all', title: tr('كل المواعيد', 'All visits'), icon: 'calendar', view: All },
+] }))
+</script>
+</body>
+</html>

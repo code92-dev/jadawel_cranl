@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body>
+<div id="app"></div>
+<script>
+const { h, Fragment, render, useState, useTable, useBoard, useRows, today, tr, fmt, plural,
+  AppShell, Screen, BuildingFront, Table, Button, ErrorNotice, Loading, EmptyState } = jadawel.ui
+
+const KIND = { Plumbing: tr('سباكة', 'Plumbing'), Electricity: tr('كهرباء', 'Electricity'), Cooling: tr('تكييف', 'Cooling') }
+const Building = () => {
+  const table = useTable('requests')
+  const units = useRows(useTable('units'), { all: true })
+  const people = useRows(useTable('technicians'), { all: true })
+  const requests = useBoard(table, { filters: [{ field: 'Status', op: 'not_equal', value: 'Fixed' }] })
+  const [picked, pick] = useState(null)
+  const error = units.error || people.error || requests.error
+  if (error) return h(ErrorNotice, { error, onRetry: () => { units.reload(); people.reload(); requests.reload() } })
+  if (units.loading && !units.rows.length) return h(Loading)
+  if (!units.rows.length) return h(EmptyState, { icon: 'home', title: tr('أضف الشقق أولا', 'Add the units first'), text: tr('رقم كل شقة ودورها.', "Each unit's number and floor.") })
+
+  const open = requests.rows.filter((row) => ['New', 'Working'].includes(row.values.Status?.value))
+  const of = (unit) => open.find((row) => row.values.Unit?.some((link) => link.id === unit))
+  const isNew = (row) => row.values.Status.value === 'New'
+  const fresh = open.filter(isNew)
+  const id = picked ?? fresh[0]?.values.Unit?.[0]?.id ?? units.rows[0].id
+  const unit = units.rows.find((row) => row.id === id)
+  const request = of(id)
+  // The person for this kind of work: a free one before a busy one.
+  const skilled = request ? people.rows.filter((row) => row.values.Kind?.value === request.values.Kind?.value) : []
+  const jobOf = (person) => open.find((row) => !isNew(row) && row.values.Technician?.some((link) => link.id === person.id))
+  const person = skilled.find((row) => !jobOf(row)) || skilled[0]
+  const job = person && jobOf(person)
+  const floors = [...new Set(units.rows.map((row) => Number(row.values.Floor)))].sort((a, b) => b - a)
+  const title = fresh.length
+    ? tr(plural(fresh.length, ['شقة واحدة تنتظر فني', 'شقتان تنتظران فني', 'شقق تنتظر فني', 'شقة تنتظر فني'], []), `${plural(fresh.length, [], ['unit is', 'units are'])} waiting for someone`)
+    : open.length ? tr('الفنيون في الطريق لكل الشقق', 'Someone is on the way to every unit') : tr('كل الشقق بخير', 'Every unit is fine')
+  const name = tr(`شقة ${unit.values.Number}`, `Unit ${unit.values.Number}`)
+  return h(Screen, { title },
+    h(BuildingFront, {
+      floors: floors.map((floor) => ({ id: floor, units: units.rows.filter((row) => Number(row.values.Floor) === floor)
+        .sort((a, b) => String(a.values.Number).localeCompare(String(b.values.Number), 'en', { numeric: true }))
+        .map((row) => { const one = of(row.id); return { id: row.id, label: row.values.Number, state: one && (isNew(one) ? 'need' : 'now'), note: one?.values.Problem, text: one && !isNew(one) ? one.values.Technician?.[0]?.value : '' } }) })),
+      selected: id, onPick: (one) => pick(one.id),
+    },
+      h('p', null, name),
+      !request ? h(Fragment, null,
+        h('h2', null, tr('بخير', 'All fine')),
+        table.can.add && h('p', null, tr('هل وصلك بلاغ منها؟', 'Did they report something?')),
+        table.can.add && h('div', { class: 'jd-row' }, Object.keys(KIND).map((kind) => h(Button, { key: kind, onClick: () =>
+          requests.add({ Problem: tr(`بلاغ ${KIND[kind]}`, `${KIND[kind]} request`), Unit: [id], Kind: kind, Status: 'New', Opened: today() }, tr(`سجلت بلاغ ${KIND[kind]}، ${name}`, `${KIND[kind]} request noted, ${name}`), { Status: 'Fixed' }) }, KIND[kind]))))
+        : isNew(request) ? h(Fragment, null,
+          h('h2', null, request.values.Problem),
+          h('p', null, !person ? tr('لا يوجد فني لهذا النوع بعد.', 'Nobody does this kind of work yet.')
+            : job ? tr(`${person.values.Name} الآن في الشقة ${job.values.Unit?.[0]?.value}.`, `${person.values.Name} is in unit ${job.values.Unit?.[0]?.value} now.`)
+              : tr(`${person.values.Name} متفرغ الآن.`, `${person.values.Name} is free now.`)),
+          person && table.can.edit && h(Button, { kind: 'primary', onClick: () => requests.change(request, { Status: 'Working', Technician: [person.id] }, tr(`أرسلت ${person.values.Name}، ${name}`, `Sent ${person.values.Name}, ${name}`)) }, tr(`أرسل ${person.values.Name}`, `Send ${person.values.Name}`)))
+          : h(Fragment, null,
+            h('h2', null, request.values.Problem),
+            h('p', null, tr(`${request.values.Technician?.[0]?.value || ''} يعمل عليه الآن.`, `${request.values.Technician?.[0]?.value || ''} is on it now.`)),
+            table.can.edit && h(Button, { kind: 'primary', onClick: () => requests.change(request, { Status: 'Fixed' }, tr(`تم إصلاح ${name}`, `${name} is fixed`)) }, tr('تم الإصلاح', 'Fixed')))))
+}
+const All = () => h(Screen, { title: tr('كل البلاغات', 'All requests') },
+  h(Table, { table: useTable('requests'), columns: ['Problem', 'Unit', 'Kind', 'Status', 'Opened'], filters: ['Status', 'Kind'], sort: [{ field: 'Opened', dir: 'desc' }] }))
+
+render(h(AppShell, { title: tr('العمارة', 'The building'), simple: true, screens: [
+  { key: 'home', title: tr('المبنى', 'The building'), icon: 'home', view: Building },
+  { key: 'all', title: tr('كل البلاغات', 'All requests'), icon: 'receipt', view: All },
+] }))
+</script>
+</body>
+</html>

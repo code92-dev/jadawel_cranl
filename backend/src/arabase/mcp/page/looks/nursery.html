@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body>
+<div id="app"></div>
+<script>
+const { h, render, useState, useTable, useBoard, useRows, today, tr, fmt, plural,
+  AppShell, Screen, PeopleRings, Pills, NextStep, Table, Button, ErrorNotice, Loading, EmptyState } = jadawel.ui
+
+const WHO = { Mother: tr('الأم', 'Mother'), Father: tr('الأب', 'Father'), Grandparent: tr('الجد أو الجدة', 'Grandparent'), Driver: tr('السائق', 'Driver') }
+const Today = () => {
+  const table = useTable('attendance')
+  const children = useRows(useTable('children'), { all: true })
+  const board = useBoard(table, { filters: [{ field: 'Day', op: 'equal', value: today() }] })
+  const [leaving, setLeaving] = useState(new Date().getHours() >= 12)
+  const [picked, pick] = useState(null)
+  const error = children.error || board.error
+  if (error) return h(ErrorNotice, { error, onRetry: () => { children.reload(); board.reload() } })
+  if (children.loading && !children.rows.length) return h(Loading)
+  if (!children.rows.length) return h(EmptyState, { icon: 'users', title: tr('أضف الأطفال أولا', 'Add the children first'), text: tr('اسم كل طفل ومجموعته.', "Each child's name and group.") })
+
+  const recordOf = (child) => board.rows.find((row) => row.values.Child?.some((link) => link.id === child.id))
+  const stateOf = (child) => ({ In: 'in', Gone: 'gone' })[recordOf(child)?.values.State?.value] || 'away'
+  const away = children.rows.filter((child) => stateOf(child) === 'away')
+  const inside = children.rows.filter((child) => stateOf(child) === 'in')
+  const child = children.rows.find((row) => row.id === picked)
+  const name = (row) => row.values.Name
+  const put = (one, values, text) => {
+    const record = recordOf(one)
+    pick(null)
+    return record ? board.change(record, values, text) : board.add({ Child: [one.id], Day: today(), ...values }, text, { State: 'Away' })
+  }
+  const tap = ({ id }) => {
+    const one = children.rows.find((row) => row.id === id)
+    const state = stateOf(one)
+    if (!leaving) return state === 'in' ? put(one, { State: 'Away' }, tr(`${name(one)} خارج الروضة`, `${name(one)} is not here`)) : put(one, { State: 'In', With: null }, tr(`أهلا ${name(one)}`, `Welcome ${name(one)}`))
+    if (state === 'in') return pick(id === picked ? null : id)
+    return put(one, { State: 'In', With: null }, tr(`${name(one)} داخل الروضة`, `${name(one)} is still here`))
+  }
+  const kids = (count) => plural(count, ['طفل واحد', 'طفلان', 'أطفال', 'طفل'], ['child', 'children'])
+  const title = leaving
+    ? inside.length ? tr(`بقي ${kids(inside.length)} في الروضة`, `${kids(inside.length)} still here`) : tr('خرج الجميع بسلام', 'Everyone went home')
+    : away.length ? tr(`لم يصل بعد: ${kids(away.length)}`, `${kids(away.length)} not here yet`) : tr('وصل الجميع', 'Everyone is here')
+  const groups = [...new Set(children.rows.map((row) => row.values.Group?.value || ''))]
+  return h(Screen, { title, actions: h(Pills, { label: tr('الوقت', 'Time of day'), options: [{ value: false, label: tr('الدخول', 'Arriving') }, { value: true, label: tr('الخروج', 'Leaving') }], value: leaving, onChange: (v) => { setLeaving(v); pick(null) } }) },
+    h(PeopleRings, {
+      groups: groups.map((group) => ({ id: group, name: group || tr('بلا مجموعة', 'No group'), people: children.rows.filter((row) => (row.values.Group?.value || '') === group)
+        .map((row) => ({ id: row.id, name: name(row), state: stateOf(row), disabled: leaving && stateOf(row) === 'away', note: stateOf(row) === 'gone' ? WHO[recordOf(row).values.With?.value] : '' })) })),
+      selected: picked, onTap: table.can.add && table.can.edit && tap,
+    }),
+    child ? h(NextStep, { key: child.id, title: tr(`من استلم ${name(child)}؟`, `Who took ${name(child)}?`) },
+      Object.keys(WHO).map((key) => h(Button, { key, onClick: () => put(child, { State: 'Gone', With: key }, tr(`${name(child)} مع ${WHO[key]}`, `${name(child)} left with ${WHO[key]}`)) }, WHO[key])))
+      : h(NextStep, { key: String(leaving), text: leaving ? tr('المس الطفل عند خروجه واختر من استلمه.', 'Tap a child who leaves and choose who took them.')
+        : away.length && away.length < 6 ? tr(`لم يصل: ${away.map(name).join('، ')}`, `Not here: ${away.map(name).join(', ')}`) : tr('المس الطفل عند وصوله.', 'Tap a child who arrives.') }))
+}
+const All = () => h(Screen, { title: tr('سجل الحضور', 'Attendance') },
+  h(Table, { table: useTable('attendance'), columns: ['Child', 'Day', 'State', 'With'], filters: ['Day', 'State'], sort: [{ field: 'Day', dir: 'desc' }] }))
+
+render(h(AppShell, { title: tr('الروضة', 'Nursery'), simple: true, note: fmt.day(today(), true), screens: [
+  { key: 'home', title: tr('اليوم', 'Today'), icon: 'home', view: Today },
+  { key: 'all', title: tr('سجل الحضور', 'Attendance'), icon: 'calendar', view: All },
+] }))
+</script>
+</body>
+</html>

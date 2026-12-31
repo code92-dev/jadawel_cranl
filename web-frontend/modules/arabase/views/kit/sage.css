@@ -51,3 +51,20 @@
     --jd-chart-5: #2bb0c2;
     --jd-chart-6: #a56fdc;
 }
+
+/* The special pieces in the first look: green where the default is light blue. */
+:root {
+    --jd-now: #a9d8bf;
+    --jd-now-ink: #12402a;
+    --jd-sum: #dcefe4;
+    --jd-sum-strong: #c4e2d1;
+    --jd-way: #cfe8da;
+}
+
+:root[data-jd-theme='dark'] {
+    --jd-now: #7fcaa1;
+    --jd-now-ink: #0f2a1c;
+    --jd-sum: #24402f;
+    --jd-sum-strong: #2f523d;
+    --jd-way: #3f6a52;
+}

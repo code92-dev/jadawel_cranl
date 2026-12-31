@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body>
+<div id="app"></div>
+<script>
+const { h, render, useState, useTable, useBoard, num, sum, today, tr, fmt, plural, copyText, toast,
+  AppShell, Screen, AmountBar, Count, Pills, Table, Button, ErrorNotice, Loading, EmptyState } = jadawel.ui
+
+const DAY = 86400000
+const money = (value) => fmt.money(value, undefined, num(value) % 1 ? 2 : 0)
+const lateBy = (row) => row.values.Due ? Math.round((new Date(today()) - new Date(row.values.Due.slice(0, 10))) / DAY) : 0
+const days = (count) => plural(count, ['يوم', 'يومين', 'أيام', 'يوم'], ['day', 'days'])
+const TONES = [tr('لطيفة', 'Gentle'), tr('واضحة', 'Clear'), tr('حازمة', 'Firm')]
+const message = (row, tone) => {
+  const amount = money(row.values.Amount), late = lateBy(row)
+  const when = late > 0 ? tr(`تأخرت ${days(late)}`, `is ${days(late)} late`) : tr(`تستحق بعد ${days(-late)}`, `is due in ${days(-late)}`)
+  return [
+    tr(`السلام عليكم، نذكركم بالفاتورة ${row.values.Number} بمبلغ ${amount}. شكرا لتعاملكم معنا.`, `Hello, a reminder of invoice ${row.values.Number} for ${amount}. Thank you for working with us.`),
+    tr(`السلام عليكم، الفاتورة ${row.values.Number} بمبلغ ${amount} ${when}. متى نتوقع التحويل؟`, `Hello, invoice ${row.values.Number} for ${amount} ${when}. When can we expect the transfer?`),
+    tr(`السلام عليكم، الفاتورة ${row.values.Number} بمبلغ ${amount} ${when}. نرجو التحويل خلال 3 أيام.`, `Hello, invoice ${row.values.Number} for ${amount} ${when}. Please transfer it within 3 days.`),
+  ][tone]
+}
+const Owed = () => {
+  const table = useTable('invoices')
+  const board = useBoard(table, { filters: [{ field: 'Status', op: 'equal', value: 'Sent' }], sort: [{ field: 'Due', dir: 'asc' }] })
+  const [picked, pick] = useState(null)
+  const [tone, setTone] = useState(1)
+  if (board.error) return h(ErrorNotice, { error: board.error, onRetry: board.reload })
+  if (board.loading && !board.rows.length) return h(Loading)
+  const open = board.rows.filter((row) => row.values.Status?.value === 'Sent')
+  if (!open.length) return h(Screen, { title: tr('وصلك كل شيء', 'Everything is paid') }, h(EmptyState, { icon: 'check', title: tr('لا فواتير مفتوحة', 'No open invoices') }))
+  const level = (row) => (lateBy(row) > 30 ? 2 : lateBy(row) > 0 ? 1 : 0)
+  const set = (row, values, text) => { pick(null); return board.change(row, values, text) }
+  return h(Screen, { title: h('span', null, tr('لك عند العملاء', 'Customers owe you'), h('strong', { class: 'jd-figure' }, h(Count, { value: sum(open, 'Amount') || 0, format: money }))),
+      subtitle: board.complete ? '' : tr('من أول 1000 فاتورة', 'From the first 1,000 invoices') },
+    h(AmountBar, {
+      items: open.map((row) => ({ id: row.id, row, title: row.values.Customer?.[0]?.value || row.values.Number, amount: num(row.values.Amount), level: level(row),
+        note: row.values.Reminded === today() ? tr('ذكرته اليوم', 'Reminded today') : lateBy(row) > 0 ? tr(`متأخرة ${days(lateBy(row))}`, `${days(lateBy(row))} late`) : tr(`بعد ${days(-lateBy(row))}`, `in ${days(-lateBy(row))}`) })),
+      selected: picked,
+      onPick: (item) => { pick(item && item.id); if (item) setTone(item.level) },
+    }, ({ row }) => [
+      h(Pills, { small: true, label: tr('نبرة الرسالة', "The message's tone"), options: TONES.map((label, value) => ({ label, value })), value: tone, onChange: setTone }),
+      h('blockquote', null, message(row, tone)),
+      h('div', { class: 'jd-row' },
+        h(Button, { kind: 'primary', onClick: () => copyText(message(row, tone))
+          ? table.can.edit && set(row, { Reminded: today() }, tr('نسخت التذكير، ألصقه في رسالتك', 'Reminder copied, paste it in your message'))
+          : toast(tr('لم أستطع النسخ. حدد النص وانسخه.', 'Could not copy. Select the text and copy it.'), { tone: 'danger' }) }, tr('انسخ التذكير', 'Copy the reminder')),
+        table.can.edit && h(Button, { onClick: () => set(row, { Status: 'Paid' }, tr(`وصلت ${money(row.values.Amount)}`, `${money(row.values.Amount)} received`)) }, tr('وصل المبلغ', 'Paid'))),
+    ]))
+}
+const All = () => h(Screen, { title: tr('كل الفواتير', 'All invoices') },
+  h(Table, { table: useTable('invoices'), columns: ['Number', 'Customer', 'Amount', 'Due', 'Status'], filters: ['Status', 'Customer', 'Due'], sort: [{ field: 'Due', dir: 'desc' }] }))
+
+render(h(AppShell, { title: tr('الفواتير', 'Invoices'), simple: true, note: fmt.month(today()), screens: [
+  { key: 'home', title: tr('ما لك', 'What you are owed'), icon: 'home', view: Owed },
+  { key: 'all', title: tr('كل الفواتير', 'All invoices'), icon: 'receipt', view: All },
+] }))
+</script>
+</body>
+</html>
