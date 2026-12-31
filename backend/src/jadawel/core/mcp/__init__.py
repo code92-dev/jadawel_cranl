@@ -1,9 +1,10 @@
 import contextvars
 import json
+from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from django.db import close_old_connections
+from django.db import connections
 
 from asgiref.sync import ThreadSensitiveContext, sync_to_async
 from loguru import logger
@@ -39,6 +40,34 @@ def _is_sse_disconnect_teardown_error(exc: BaseException) -> bool:
     if isinstance(exc, BaseExceptionGroup):
         return all(_is_sse_disconnect_teardown_error(e) for e in exc.exceptions)
     return isinstance(exc, RuntimeError) and "already completed" in str(exc)
+
+
+def _close_old_connections():
+    """
+    Django's `close_old_connections`, except that a connection in the middle of a
+    transaction is left alone: the transaction belongs to someone else.
+    """
+
+    for connection in connections.all(initialized_only=True):
+        if not connection.in_atomic_block:
+            connection.close_if_unusable_or_obsolete()
+
+
+@asynccontextmanager
+async def _fresh_db_connection():
+    """
+    Does for one piece of MCP work what Django does around each request: drop the
+    thread's database connection when it is too old or broken. `/mcp` is served next
+    to Django, and all SSE sessions of a process share one thread, so without this a
+    restart of the database leaves every SSE connection failing with "connection
+    already closed" until the process itself is restarted.
+    """
+
+    await sync_to_async(_close_old_connections)()
+    try:
+        yield
+    finally:
+        await sync_to_async(_close_old_connections)()
 
 
 def _safe_tool_error(code: MCPErrorCode, *, retryable: bool, correlation_id: UUID):
@@ -135,6 +164,10 @@ class JadawelMCPServer:
             return None
 
     async def call_tool(self, name: str, arguments):
+        async with _fresh_db_connection():
+            return await self._call_tool(name, arguments)
+
+    async def _call_tool(self, name: str, arguments):
         from jadawel.core.mcp.registries import mcp_tool_registry
 
         endpoint = await self.get_endpoint()
@@ -187,6 +220,10 @@ class JadawelMCPServer:
             )
 
     async def list_tools(self) -> list["Tool"]:
+        async with _fresh_db_connection():
+            return await self._list_tools()
+
+    async def _list_tools(self) -> list["Tool"]:
         from jadawel.core.mcp.registries import mcp_tool_registry
 
         endpoint = await self.get_endpoint()
@@ -323,11 +360,8 @@ class JadawelMCPServer:
                 # this process would wait for the same one, and no database
                 # connection that went stale since the previous request.
                 async with ThreadSensitiveContext():
-                    await sync_to_async(close_old_connections)()
-                    try:
+                    async with _fresh_db_connection():
                         await server._answer_streamable_http(scope, receive, send)
-                    finally:
-                        await sync_to_async(close_old_connections)()
 
         class AlreadyStreamedResponse(Response):
             """
@@ -346,7 +380,8 @@ class JadawelMCPServer:
             key = request.path_params["key"]
             key_ctx = current_key.set(key)
 
-            endpoint = await self.get_endpoint()
+            async with _fresh_db_connection():
+                endpoint = await self.get_endpoint()
             if not endpoint:
                 # If there is no endpoint, then there is no need to start a
                 # connection. It's valid to immediately respond with a 401 error.
