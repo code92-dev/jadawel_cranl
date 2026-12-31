@@ -166,6 +166,10 @@ class DjangoChannelsSseServerTransport:
             logger.debug("Yielding read and write streams")
             yield (read_stream, write_stream)
 
+            # The session is over. Without this the listener waits for messages forever,
+            # and every client that ever disconnected leaves its tasks behind.
+            tg.cancel_scope.cancel()
+
     async def handle_post_message(
         self, scope: "Scope", receive: "Receive", send: "Send"
     ) -> None:

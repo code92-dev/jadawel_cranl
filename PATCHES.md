@@ -2319,3 +2319,12 @@ adapted.
 | `web-frontend/modules/automation/locales/ar.json` | Natural words for runs, history, starting events and states | Machine translation such as ركض بنجاح |
 | `web-frontend/modules/database/components/view/form/FormViewSubmitted.vue`, `web-frontend/modules/database/locales/{en,ar}.json` | The thank-you message and the redirect line are translated | Visitors read them in English |
 | `web-frontend/modules/core/components/formula/extensions/ContextManagementExtension.js` | One listener for clicks outside, and none after the editor is gone | "Cannot read properties of null (reading 'commands')" when a click removed the input |
+
+### AI connections after a database restart
+
+| File | Change | Reason |
+| ---- | ------ | ------ |
+| `backend/src/jadawel/core/mcp/__init__.py` | Opening an SSE connection, listing tools and calling a tool each drop a broken or old database connection first | `/mcp` runs next to Django, which does this around its own requests. After a restart of the database every SSE connection failed with "connection already closed" until the site was restarted |
+| `backend/src/jadawel/core/mcp/sse.py` | The message listener stops when its session ends | It waited forever, so every client that disconnected left its tasks behind |
+
+**Tests:** `backend/tests/jadawel/core/mcp/test_mcp_database_reconnect.py`.
