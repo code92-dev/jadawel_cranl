@@ -18,7 +18,15 @@
 #
 # See docs/DEPLOY_CRANL.md for the full deployment procedure.
 
-# Published 2026-12-31 from commit 73df2d1e, tag 2.4.0.
+# Published 2026-12-31 from commit 929433a5, tag 2.5.0.
+# Viewers are read-only, automations can go back to a step, start another workflow and
+# add or update many rows. See docs/RELEASE_VIEWER_AND_STEPS.md for what to check and
+# how to roll back.
+# **Migrations, additions only.** No environment changes.
+# Previous deployment pin (2.4.0):
+# sha256:58fd5fe4bd23ebf7acb1a1ae10d75acd5f80fed62c18bbd513c3208336a476c6.
+#
+# Previously published 2026-12-31 from commit 73df2d1e, tag 2.4.0.
 # Browser sign-in for AI apps, undo of AI changes, interactive HTML pages, undo and
 # trash in the application builder, retry and wait in automations, dashboard filters
 # and an email queue. See docs/RELEASE_STAGES_2_5.md for what to check and how to
@@ -487,7 +495,7 @@
 # reported the 2.7.2 deploy `done` while the old workers kept running, because
 # a digest-only edit to a `FROM` does not invalidate its build cache. Follow
 # the deploy with a reload, and verify behaviour rather than trusting `done`.
-ARG JADAWEL_IMAGE=ghcr.io/code92-dev/jadawel_cranl@sha256:58fd5fe4bd23ebf7acb1a1ae10d75acd5f80fed62c18bbd513c3208336a476c6
+ARG JADAWEL_IMAGE=ghcr.io/code92-dev/jadawel_cranl@sha256:9613b258198e871119c0ef95cd7c52db1fdbc3d32f7244ad42b3e97606e64607
 
 # hadolint ignore=DL3006
 FROM ${JADAWEL_IMAGE}

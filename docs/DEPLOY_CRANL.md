@@ -293,7 +293,13 @@ same goes for the contact form and the password of shared dashboards.
 
 The reason is that Caddy in the container is reached through CranL's edge and does not
 trust anybody to say who the visitor is. How that edge reaches the container is not
-documented here because it has not been measured. Set, then check:
+documented by CranL.
+
+**Set and checked on 2026-12-31:** `JADAWEL_CADDY_TRUSTED_PROXIES=private_ranges` and
+`JADAWEL_CADDY_CLIENT_IP_HEADER=X-Real-IP`. With the first alone the site saw the changing
+addresses of CranL's CDN. With both, one network was limited after 30 requests while
+another was not, and made-up `X-Forwarded-For`, `X-Real-IP` and `True-Client-IP` headers
+changed nothing. Repeat this check when CranL changes its edge:
 
 1. In CranL set `JADAWEL_CADDY_TRUSTED_PROXIES=private_ranges` and leave
    `JADAWEL_NUM_PROXIES` unset or `1`. Press Redeploy.
