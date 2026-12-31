@@ -60,7 +60,9 @@
                   }"
                 >
                   {{
-                    $t('historySidePanel.runNumber', { n: group.iteration + 1 })
+                    $t('historySidePanel.iterationNumber', {
+                      n: group.iteration + 1,
+                    })
                   }}
                 </span>
               </div>

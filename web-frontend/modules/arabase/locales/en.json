@@ -535,7 +535,7 @@
       "createTable": "Create a projects table with a status, an owner and a due date",
       "formula": "Add a formula field that calculates the total from price and quantity",
       "dashboard": "Build a dashboard for the table I have open",
-      "summarize": "Summarise the rows of the table I have open"
+      "summarize": "Summarize the rows of the table I have open"
     },
     "open": "Open",
     "approvalTitle": "Sanad needs your approval",
@@ -1066,7 +1066,7 @@
         "description": "Looks up many rows — a view, a filter — to list or loop over."
       },
       "local_jadawel_aggregate_rows": {
-        "name": "Summarise rows",
+        "name": "Summarize rows",
         "description": "Counts, sums or averages a field over a table or a view."
       },
       "local_jadawel_delete_row": {

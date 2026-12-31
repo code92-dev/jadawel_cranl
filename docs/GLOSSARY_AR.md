@@ -192,6 +192,7 @@ Sanad's tool labels and skills repeat them.
 | Response (step) | الرد على الطلب | The step that sets what a web request's caller gets back; "wait for workflow response" = انتظار رد سير العمل. |
 | Email trigger | عند وصول بريد إلكتروني | Starts a workflow when mail reaches the workflow's own address. |
 | Run (of a workflow) | تشغيل | pl. عمليات التشغيل. "Run 3" = التشغيل 3; a test run is تشغيل تجريبي. Never ركض or شوط. |
+| Iteration (of a loop) | التكرار | One pass of a step that repeats for each item: "Iteration 3" = التكرار 3, never التشغيل 3, which is a whole run. |
 | History (of a workflow or a row) | السجل | The previous runs of a workflow, the changes to a row. Never تاريخ, which reads as a date. |
 | Integration | التكامل | pl. عمليات التكامل. The connection a step or an element works through. Never اندماج. |
 | Test (address, run) | تجريبي | The version that is not published yet. Never امتحان, which is an exam. |
