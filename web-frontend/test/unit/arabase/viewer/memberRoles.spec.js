@@ -198,7 +198,7 @@ describe('The role of a member in the workspace settings', () => {
       '100 دعوة معلّقة في Acme',
     ])
     expect(en('membersTable')).toEqual([
-      '0 members in Acme',
+      'No members in Acme',
       '1 member in Acme',
       '6 members in Acme',
     ])

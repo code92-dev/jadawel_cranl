@@ -812,7 +812,8 @@
     "invitesTabTitle": "Invites",
     "membersTable": {
       "title": {
-        "one": "{count} member in {workspaceName}",
+        "zero": "No members in {workspaceName}",
+        "one": "1 member in {workspaceName}",
         "other": "{count} members in {workspaceName}"
       },
       "inviteMember": "Invite member",
@@ -833,7 +834,8 @@
     },
     "invitesTable": {
       "title": {
-        "one": "{count} pending invite in {workspaceName}",
+        "zero": "No pending invites in {workspaceName}",
+        "one": "1 pending invite in {workspaceName}",
         "other": "{count} pending invites in {workspaceName}"
       },
       "columns": {
