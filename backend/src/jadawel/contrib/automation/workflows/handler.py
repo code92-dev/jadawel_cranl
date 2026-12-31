@@ -7,7 +7,21 @@ from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.core.files.storage import Storage
 from django.db import transaction
-from django.db.models import Case, Exists, OuterRef, Q, QuerySet, Subquery, When
+from django.db.models import (
+    BigIntegerField,
+    Case,
+    Exists,
+    F,
+    Func,
+    OuterRef,
+    Q,
+    QuerySet,
+    Subquery,
+    TextField,
+    Value,
+    When,
+)
+from django.db.models.functions import Cast
 from django.utils import timezone
 
 from celery.canvas import Signature, chain
@@ -170,9 +184,10 @@ class AutomationWorkflowHandler(metaclass=jadawel_trace_methods(tracer)):
         self, queryset: QuerySet[AutomationWorkflow]
     ) -> QuerySet[AutomationWorkflow]:
         """
-        Annotates every workflow in the queryset with the `created_on` and `state` of
-        its latest published workflow, selected exactly like `get_published_workflow`
-        does, so that serializing many workflows doesn't execute a query per workflow.
+        Annotates every workflow in the queryset with the `created_on`, the `state` and
+        the content type of the trigger of its latest published workflow, selected
+        exactly like `get_published_workflow` does, so that serializing many workflows
+        doesn't execute a query per workflow.
 
         :param queryset: The workflow queryset to annotate.
         :return: The annotated queryset.
@@ -189,6 +204,26 @@ class AutomationWorkflowHandler(metaclass=jadawel_trace_methods(tracer)):
                 published_workflows.values("created_on")[:1]
             ),
             published_workflow_state=Subquery(published_workflows.values("state")[:1]),
+            published_workflow_trigger_content_type=Subquery(
+                published_workflows.annotate(
+                    # The first node of the graph. `KeyTransform` takes a "0" for the
+                    # index of a list.
+                    trigger_id=Cast(
+                        Func(
+                            F("graph"),
+                            Value("0"),
+                            function="jsonb_extract_path_text",
+                            output_field=TextField(),
+                        ),
+                        BigIntegerField(),
+                    ),
+                    trigger_content_type=Subquery(
+                        AutomationNode.objects.filter(id=OuterRef("trigger_id")).values(
+                            "content_type"
+                        )[:1]
+                    ),
+                ).values("trigger_content_type")[:1]
+            ),
         )
 
     def _invalidate_workflow_caches(self, workflow: AutomationWorkflow) -> None:

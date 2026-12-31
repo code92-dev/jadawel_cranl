@@ -38,6 +38,10 @@ import NodeGraphHandler from '@jadawel/modules/automation/utils/nodeGraphHandler
 import GotoNodeForm from '@jadawel/modules/automation/components/form/GotoNodeForm'
 import StartWorkflowNodeForm from '@jadawel/modules/automation/components/form/StartWorkflowNodeForm'
 import { SlackWriteMessageServiceType } from '@jadawel/modules/integrations/slack/serviceTypes'
+import { WORKFLOW_STATES } from '@jadawel/modules/automation/components/enums'
+
+// The events another workflow can stand in for, like in the backend.
+const STARTABLE_TRIGGERS = ['http_trigger', 'periodic']
 
 export class NodeType extends Registerable {
   /**
@@ -171,6 +175,14 @@ export class NodeType extends Registerable {
    */
   isInError({ service, node, workflow }) {
     return this.serviceType.isInError({ service })
+  }
+
+  /**
+   * Whether the node is set up well enough to publish its workflow. By default that's
+   * when it isn't in error.
+   */
+  canBePublished(params) {
+    return !this.isInError(params)
   }
 
   /**
@@ -913,21 +925,48 @@ export class CoreStartWorkflowNodeType extends ActionNodeTypeMixin(
       .sort((a, b) => a.order - b.order)
   }
 
+  /**
+   * Why a run of the workflow would refuse to start, or an empty text if it wouldn't.
+   *
+   * @param triggerType The type of the event it starts with, if that's known.
+   */
+  getStartProblem(target, triggerType = target.published_trigger_type) {
+    if (triggerType && !STARTABLE_TRIGGERS.includes(triggerType)) {
+      return this.app.$i18n.t('startWorkflowNodeForm.notStartable')
+    }
+    return target.state === WORKFLOW_STATES.LIVE
+      ? ''
+      : this.app.$i18n.t('startWorkflowNodeForm.notPublished')
+  }
+
+  getTarget(service) {
+    return this.app.$store.getters['application/getAll']
+      .flatMap(({ workflows }) => workflows || [])
+      .find(({ id }) => id === service.workflow_id)
+  }
+
   getErrorMessage({ service, node, workflow }) {
     const error = super.getErrorMessage({ service })
     if (error || !workflow) {
       return error
     }
 
-    return this.app.$store.getters['application/getAll'].some((application) =>
-      (application.workflows || []).some(({ id }) => id === service.workflow_id)
-    )
-      ? ''
+    const target = this.getTarget(service)
+    return target
+      ? this.getStartProblem(target)
       : this.app.$i18n.t('nodeType.startWorkflowNotFound')
   }
 
   isInError(params) {
     return Boolean(this.getErrorMessage(params))
+  }
+
+  /**
+   * The other workflow can be published later. Otherwise two workflows that start each
+   * other could never be published.
+   */
+  canBePublished({ service }) {
+    return !super.isInError({ service }) && Boolean(this.getTarget(service))
   }
 }
 
