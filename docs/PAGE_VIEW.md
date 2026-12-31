@@ -332,9 +332,10 @@ approved (`views/realtime.py`). It carries the view as `GET` gives it, never the
 and the public link gets nothing. The window then shows the new document and asks again
 what it may do. The HTML, its policy and its digest always change together there, also for
 who makes the change (`optimisticUpdate: false`): new HTML next to the digest of the
-approved document would run with an approval nobody gave it. The full-screen address does
-not listen; it learns of a change when it is reloaded, and an approval or a withdrawal is
-seen by other windows when they are refreshed. Until then the server refuses the calls of
+approved document would run with an approval nobody gave it. The full-screen address
+listens to the page's table by itself (`views/utils/livePage.js`), so it follows changes of
+the page, its fields and its rows too. An approval or a withdrawal is seen by other windows
+when they are refreshed. Until then the server refuses the calls of
 an older document as `stale`.
 
 ## Fields, rows and limits
