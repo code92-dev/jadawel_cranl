@@ -2403,3 +2403,4 @@ gave the idea of one formula; nothing was copied.
 | `web-frontend/modules/database/pages/form.vue` | A refused edit row link says so | It showed a bare error |
 | `web-frontend/modules/core/components/crudTable/CrudTable.vue` | Passes its listeners on with `v-bind` | `v-on="$attrs"` does nothing in Vue 3, so nobody could change the role of a member or an invitation |
 | `web-frontend/modules/core/components/settings/members/MemberRoleField.vue` | Shows the role's own name | Viewers and guests were listed as members |
+| `web-frontend/modules/database/components/view/grid/fields/GridViewField{Number,Rating}.vue` | Nothing changes in a read-only cell | Pasting a number showed it until the page was reloaded; a digit or a plus changed a rating |
