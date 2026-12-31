@@ -119,6 +119,10 @@ PendingTableGrant
 core deletes the invitation right after acceptance, which cleans up the pending
 rows once the listener has copied them.
 
+When an admin changes the tables of a guest or the level of one, the guest's open pages get
+`table_access_updated`. They load the new permissions at once and show the same request to
+reload as after a change of the role (docs/VIEWER_ROLE.md).
+
 A guest with zero `TableGrant` rows sees an empty workspace. That is the correct
 failure mode — deny by default.
 

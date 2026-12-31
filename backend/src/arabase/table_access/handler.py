@@ -19,7 +19,10 @@ from arabase.table_access.exceptions import (
     TableNotInWorkspace,
 )
 from arabase.table_access.models import PendingTableGrant, TableAccessLevel, TableGrant
-from arabase.table_access.realtime import refresh_realtime_access
+from arabase.table_access.realtime import (
+    announce_table_access,
+    refresh_realtime_access,
+)
 from jadawel.contrib.database.models import Table
 from jadawel.core.handler import CoreHandler
 from jadawel.core.models import Workspace, WorkspaceInvitation, WorkspaceUser
@@ -156,7 +159,9 @@ class TableAccessHandler:
         _tables_in_workspace(workspace, [entry["table_id"] for entry in tables])
 
         with transaction.atomic():
-            TableGrant.objects.filter(workspace_user=workspace_user).delete()
+            previous = TableGrant.objects.filter(workspace_user=workspace_user)
+            levels = dict(previous.values_list("table_id", "level"))
+            previous.delete()
             grants = TableGrant.objects.bulk_create(
                 [
                     TableGrant(
@@ -169,6 +174,8 @@ class TableAccessHandler:
                 ]
             )
             refresh_realtime_access([workspace_user.user_id])
+            if levels != {grant.table_id: grant.level for grant in grants}:
+                announce_table_access(workspace.id, workspace_user.user_id)
         return grants
 
     def revoke_guest(

@@ -1,6 +1,7 @@
 import flushPromises from 'flush-promises'
 
 import { TestApp } from '@jadawel/test/helpers/testApp'
+import { registerRealtimeEvents } from '@jadawel/modules/arabase/realtime'
 import { RealTimeHandler } from '@jadawel/modules/core/plugins/realTimeHandler'
 import UndoRedoToast from '@jadawel/modules/core/components/toasts/UndoRedoToast'
 import { notifyIf } from '@jadawel/modules/core/utils/error'
@@ -84,6 +85,28 @@ describe('A role that changes while the page is open', () => {
 
     expect(testApp.mock.history.get).toHaveLength(requests)
     expect(store.state.toast.permissionsUpdated).toBe(false)
+  })
+
+  test('a guest whose tables change is asked to reload too', async () => {
+    const receiveAccess = async (workspaceId) => {
+      for (const callback of realtime.events.table_access_updated) {
+        callback(realtime.context, { workspace_id: workspaceId })
+      }
+      await flushPromises()
+    }
+    registerRealtimeEvents(realtime)
+
+    // Not open yet, or another workspace.
+    await receiveAccess(1)
+    await receiveAccess(99)
+    expect(testApp.mock.history.get).toHaveLength(0)
+    expect(store.state.toast.permissionsUpdated).toBe(false)
+
+    await open()
+    testApp.mock.onGet('/workspaces/1/permissions/').reply(200, NEW_PERMISSIONS)
+    await receiveAccess(1)
+    expect(workspace()._.permissions).toEqual(NEW_PERMISSIONS)
+    expect(store.state.toast.permissionsUpdated).toBe(true)
   })
 
   test('needs no message for a workspace that is not open', async () => {

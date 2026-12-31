@@ -36,6 +36,10 @@ export default defineNuxtModule({
       src: resolve('./registryPlugin.js'),
     })
 
+    addPlugin({
+      src: resolve('./realtimePlugin.js'),
+    })
+
     // Serves translations from cached JS chunks instead of the uncacheable
     // messages.json route. Explanation in the plugin file.
     addPlugin({
