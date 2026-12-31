@@ -85,7 +85,8 @@ class Labib:
             },
         )
         assert response.status_code == 200, response.content
-        self.auth = response.json()["access_token"]
+        self.answer = response.json()
+        self.auth = self.answer["access_token"]
         return LabibConnection.objects.order_by("-id").first().endpoint
 
     def call(self, tool, **arguments):
@@ -124,6 +125,25 @@ def test_the_agent_sees_that_one_database(app, data_fixture):
     app.connect()
     assert "تطبيقاتي" in str(app.call("list_databases"))
     assert "Payroll" not in str(app.call("list_databases"))
+
+
+def test_the_app_is_told_which_workspace_it_is(app, client, settings):
+    workspace = app.connect().workspace
+    named = {"id": workspace.id, "name": "لبيب"}
+    assert app.answer["workspace"] == named
+
+    workspace.name = "My shop"
+    workspace.save()
+    renewed = client.post(
+        "/oauth/token/",
+        {
+            "grant_type": "refresh_token",
+            "refresh_token": app.answer["refresh_token"],
+            "client_id": app.client_id,
+            "resource": settings.MCP_RESOURCE_URL,
+        },
+    ).json()
+    assert renewed["workspace"] == {**named, "name": "My shop"}
 
 
 def test_in_english(app):

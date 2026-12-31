@@ -21,6 +21,7 @@ How it works is in `docs/LABIB_ACCOUNT.md`.
 | File | Change | Reason |
 | ---- | ------ | ------ |
 | `backend/src/jadawel/config/settings/base.py` | `LABIB_PUBLIC_KEY` and `LABIB_URL` | Whose passes are accepted, and where Labib is |
+| `backend/src/jadawel/core/mcp/oauth/validators.py` | The answer of `/oauth/token/` has `workspace: {id, name}` | Labib shows which workspace its apps are in |
 | `web-frontend/modules/core/components/auth/Login.vue` | `LabibLogin` above the other ways to sign in | Accounts made through Labib have no password |
 | `Caddyfile` | `/labib` can't be framed, like `/mcp-authorize` | Another site could trick someone into a click |
 
