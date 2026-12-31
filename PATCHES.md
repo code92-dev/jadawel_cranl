@@ -2336,6 +2336,16 @@ gave the idea of one formula; nothing was copied.
 | `web-frontend/modules/automation/nodeTypes.js`, `components/AutomationHeader.vue` | A step that starts a workflow which can't be started is in error; `canBePublished()` still allows publishing with it | It was shown as ready. Two workflows that start each other could otherwise never be published |
 | `web-frontend/modules/core/utils/plural.js`, `integrations/ai/integrationTypes.js`, `integrations/localJadawel/components/services/ServiceRefinementForms.vue`, `automation/components/workflow/sidePanels/WorkflowHistory.vue` | `countedBy()` for places that aren't components; numbers use the plural forms of the language | "30 عمليات" instead of "30 عملية" |
 
+#### Fixes after the second browser try-out
+
+| file | change | reason |
+| ---- | ------ | ------ |
+| `backend/src/jadawel/contrib/automation/nodes/handler.py` | A step is dispatched with English as the language | The server's own language is Arabic, so Django and the REST framework put an Arabic reason in the stored English text |
+| `backend/src/jadawel/core/services/registries.py`, `contrib/integrations/local_jadawel/many_rows.py` | The reason and the name of the setting pass through `known_message()` (`arabase.run_messages`), which gives the texts of core and its libraries a code | The reason inside a run error is shown in the language of the reader too |
+| `backend/src/jadawel/contrib/database/views/{handler,actions}.py` | `edit_form_view_row()` returns what changed, and the action `edit_form_row` carries it | `arabase.rows.form_history` puts changes made through an edit row link into the history of the row, as Baserow doesn't. Only a member of the workspace is named |
+| `web-frontend/modules/database/components/row/RowHistoryEntry.vue` | "Anonymous" is translated for a visitor | It is stored in English |
+| `web-frontend/modules/automation/components/workflow/sidePanels/NodeHistory.vue` | A pass of a loop is an "Iteration" | It was called a run |
+
 ### Dashboard filters (docs/DASHBOARD_FILTERS.md)
 
 | File | Change | Reason |
