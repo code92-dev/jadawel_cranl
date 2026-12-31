@@ -5,6 +5,9 @@
     @selected="selected"
   >
     <template v-if="isAppSelected(application)" #body>
+      <!-- Jadawel fork: first, because it moves itself to the body. Vue can't put
+      a link that comes back with another role in front of it. -->
+      <CreateTableModal ref="createTableModal" :database="application" />
       <ul class="tree__subs">
         <SidebarItem
           v-for="table in orderedTables"
@@ -47,7 +50,6 @@
         <i class="tree__sub-add-icon iconoir-plus"></i>
         {{ $t('sidebar.createTable') }}
       </a>
-      <CreateTableModal ref="createTableModal" :database="application" />
     </template>
   </SidebarApplication>
 </template>

@@ -9,6 +9,13 @@
       <template #body>
         <client-only>
           <template v-if="isAppSelected(application)">
+            <!-- Jadawel fork: first, because it moves itself to the body. Vue can't put
+            a link that comes back with another role in front of it. -->
+            <CreateAutomationWorkflowModal
+              ref="createAutomationWorkflowModal"
+              :automation="application"
+              :workspace="application.workspace"
+            ></CreateAutomationWorkflowModal>
             <ul class="tree__subs">
               <SidebarItemAutomation
                 v-for="workflow in orderedWorkflows"
@@ -42,11 +49,6 @@
               <i class="tree__sub-add-icon iconoir-plus"></i>
               {{ $t('sidebarComponentAutomation.createAutomationWorkflow') }}
             </a>
-            <CreateAutomationWorkflowModal
-              ref="createAutomationWorkflowModal"
-              :automation="application"
-              :workspace="application.workspace"
-            ></CreateAutomationWorkflowModal>
           </template>
         </client-only>
       </template>
