@@ -52,7 +52,7 @@ Otherwise a link from a stranger, with the stranger's own pass, could open it fo
 
 ## What Labib gets
 
-A workspace named «لبيب» or "Labib" with one database. It is the workspace Labib already
+A workspace named «لبيب» or "Labib" with one database, where every app Labib makes is kept. It is the workspace Labib already
 has, else one with that name where the person is alone, else a new one: never one with
 other work in it. The tools are reading and changing databases and pages, and undoing.
 Deleting is left out; the person can add it under Settings → Connected assistants, and
