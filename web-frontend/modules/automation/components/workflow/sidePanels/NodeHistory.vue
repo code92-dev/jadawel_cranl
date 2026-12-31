@@ -126,44 +126,19 @@
     </div>
 
     <div v-if="note" class="node-history-note">{{ note }}</div>
+    <RunMessage
+      v-else-if="nodeHistory.status === 'cancelled' && nodeHistory.message"
+      class="node-history-note"
+      :history="nodeHistory"
+    />
 
     <NodeHistoryTries v-if="entry.tries.length > 1" :tries="entry.tries" />
 
-    <div v-else-if="nodeHistory.status === 'error'" class="node-history__error">
-      <div class="node-history__error-info">
-        {{ nodeHistory.message }}
-      </div>
-
-      <Expandable toggle-on-click>
-        <template #header="{ expanded }">
-          <div class="node-history__error-expand">
-            <div class="node-history__error-expand-label">
-              {{
-                expanded
-                  ? $t('historySidePanel.errorHideDetails')
-                  : $t('historySidePanel.errorShowDetails')
-              }}
-            </div>
-
-            <div>
-              <Icon
-                :icon="
-                  expanded
-                    ? 'iconoir-nav-arrow-down'
-                    : 'iconoir-nav-arrow-right'
-                "
-                type="secondary"
-              />
-            </div>
-          </div>
-        </template>
-        <template #default>
-          <div class="node-history__error-expanded">
-            {{ nodeHistory.message }}
-          </div>
-        </template>
-      </Expandable>
-    </div>
+    <RunMessage
+      v-else-if="nodeHistory.status === 'error'"
+      class="node-history__error"
+      :history="nodeHistory"
+    />
 
     <Context v-if="!hasChildren" ref="nodeResultButtonContext">
       <Button
@@ -196,6 +171,7 @@ import { getUserTimeZone } from '@jadawel/modules/core/utils/date'
 import { notifyIf } from '@jadawel/modules/core/utils/error'
 import AutomationHistoryService from '@jadawel/modules/automation/services/history'
 import SampleDataModal from '@jadawel/modules/automation/components/sidebar/SampleDataModal'
+import RunMessage from '@jadawel/modules/arabase/automation/components/RunMessage'
 import NodeHistoryTries from '@jadawel/modules/arabase/automation/components/NodeHistoryTries'
 import {
   hasError,
@@ -265,11 +241,10 @@ const status = computed(() =>
 const badge = computed(() => statusBadge(status.value))
 
 /**
- * Until when the step waits, why it was stopped while it waited, or that the run went
- * back to an earlier step.
+ * Until when the step waits, or that the run went back to an earlier step.
  */
 const note = computed(() => {
-  const { status, resume_at: resumeAt, message } = nodeHistory.value
+  const { status, resume_at: resumeAt } = nodeHistory.value
   if (status === 'waiting' && resumeAt) {
     return app.$i18n.t('automationRun.waitingUntil', {
       time: moment
@@ -278,10 +253,9 @@ const note = computed(() => {
         .format('YYYY-MM-DD HH:mm:ss'),
     })
   }
-  if (nodeHistory.value.result?.went_back) {
-    return app.$i18n.t('automationRun.wentBack')
-  }
-  return status === 'cancelled' ? message : null
+  return nodeHistory.value.result?.went_back
+    ? app.$i18n.t('automationRun.wentBack')
+    : null
 })
 
 const iterations = computed(() => props.entry.iterations)

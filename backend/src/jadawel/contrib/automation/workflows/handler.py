@@ -27,6 +27,7 @@ from django.utils import timezone
 from celery.canvas import Signature, chain
 from opentelemetry import trace
 
+from arabase.run_messages import message_fields, message_of, run_message
 from jadawel.contrib.automation.automation_dispatch_context import (
     AutomationDispatchContext,
 )
@@ -1017,9 +1018,13 @@ class AutomationWorkflowHandler(metaclass=jadawel_trace_methods(tracer)):
             hours=settings.AUTOMATION_WORKFLOW_TIMEOUT_HOURS
         )
 
-        error = "This workflow took too long and was timed out."
-        cancelled_error = (
-            "Cancellation was requested and the run was force-stopped after timing out."
+        error = run_message(
+            "timed_out", "This workflow took too long and was timed out."
+        )
+        cancelled_error = run_message(
+            "cancelled_after_timeout",
+            "Cancellation was requested and the run was force-stopped after timing "
+            "out.",
         )
 
         timed_out_histories = AutomationWorkflowHistory.objects.filter(
@@ -1047,7 +1052,7 @@ class AutomationWorkflowHandler(metaclass=jadawel_trace_methods(tracer)):
             cancellation_requested_on__isnull=False,
         ).update(
             status=HistoryStatusChoices.CANCELLED,
-            message=cancelled_error,
+            **message_fields(cancelled_error),
             completed_on=now,
         )
 
@@ -1056,7 +1061,7 @@ class AutomationWorkflowHandler(metaclass=jadawel_trace_methods(tracer)):
             cancellation_requested_on__isnull=True,
         ).update(
             status=HistoryStatusChoices.ERROR,
-            message=error,
+            **message_fields(error),
             completed_on=now,
             halted=True,
         )
@@ -1066,7 +1071,7 @@ class AutomationWorkflowHandler(metaclass=jadawel_trace_methods(tracer)):
             status__in=[HistoryStatusChoices.STARTED, HistoryStatusChoices.WAITING],
         ).update(
             status=HistoryStatusChoices.ERROR,
-            message=error,
+            **message_fields(error),
             completed_on=now,
             resume_state=None,
         )
@@ -1189,9 +1194,14 @@ class AutomationWorkflowHandler(metaclass=jadawel_trace_methods(tracer)):
                 >= max_runs
             ):
                 raise AutomationWorkflowRateLimited(
-                    "The workflow was rate limited due to too many recent or "
-                    f"unfinished runs. Limit exceeded: {max_runs} runs in "
-                    f"{window_seconds} seconds."
+                    run_message(
+                        "rate_limited",
+                        "The workflow was rate limited due to too many recent or "
+                        "unfinished runs. Limit exceeded: {count} runs in {seconds} "
+                        "seconds.",
+                        count=max_runs,
+                        seconds=window_seconds,
+                    )
                 )
 
         return False
@@ -1229,8 +1239,12 @@ class AutomationWorkflowHandler(metaclass=jadawel_trace_methods(tracer)):
         latest_error_count = latest_statuses.count(HistoryStatusChoices.ERROR)
         if latest_error_count > max_errors:
             raise AutomationWorkflowTooManyErrors(
-                "The workflow was disabled due to too many consecutive errors. "
-                f"Limit exceeded: {max_errors} consecutive errors."
+                run_message(
+                    "too_many_consecutive_errors",
+                    "The workflow was disabled due to too many consecutive errors. "
+                    "Limit exceeded: {count} consecutive errors.",
+                    count=max_errors,
+                )
             )
 
         if not error_limits:
@@ -1242,9 +1256,13 @@ class AutomationWorkflowHandler(metaclass=jadawel_trace_methods(tracer)):
             start_window = now - timedelta(seconds=window_seconds)
             if sum(t >= start_window for t in error_timestamps) > max_errors_limit:
                 raise AutomationWorkflowTooManyErrors(
-                    "The workflow was disabled due to too many recent errors. "
-                    f"Limit exceeded: {max_errors_limit} errors in "
-                    f"{window_seconds} seconds."
+                    run_message(
+                        "too_many_recent_errors",
+                        "The workflow was disabled due to too many recent errors. "
+                        "Limit exceeded: {count} errors in {seconds} seconds.",
+                        count=max_errors_limit,
+                        seconds=window_seconds,
+                    )
                 )
 
         return False
@@ -1303,23 +1321,25 @@ class AutomationWorkflowHandler(metaclass=jadawel_trace_methods(tracer)):
         try:
             self.before_run(workflow)
         except AutomationWorkflowRateLimited as e:
-            error = str(e)
+            error = message_of(e)
             create_history_entry = self._should_store_refusal(
                 self._get_workflow_history_rate_limit_cache_key(original_workflow)
             )
         except AutomationWorkflowChainTooLong as e:
-            error = str(e)
+            error = message_of(e)
             create_history_entry = self._should_store_refusal(
                 self._get_chain_refusal_cache_key(original_workflow)
             )
         except AutomationWorkflowTooManyErrors as e:
-            error = str(e)
+            error = message_of(e)
             history_status = HistoryStatusChoices.DISABLED
             self.disable_workflow(workflow)
         except AutomationWorkflowBeforeRunError as e:
-            error = str(e)
+            error = message_of(e)
         except Exception as e:
-            error = f"Unknown exception: {str(e)}"
+            error = run_message(
+                "start_error", "Unknown exception: {error}", error=message_of(e)
+            )
 
         if error:
             if create_history_entry and simulate_until_node is None:

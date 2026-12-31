@@ -146,8 +146,6 @@
     "cancellationAlreadyRequestedTitle": "طُلب الإلغاء مسبقًا",
     "cancellationAlreadyRequested": "طلب شخص آخر إلغاء هذا التشغيل مسبقًا. سيتوقف بعد انتهاء الخطوة الحالية.",
     "failedRuns": "عمليات التشغيل الفاشلة",
-    "errorHideDetails": "إخفاء التفاصيل",
-    "errorShowDetails": "إظهار التفاصيل",
     "runNumber": "التشغيل {n}",
     "runCount": "عدد مرات التشغيل: {n}",
     "testRun": "تجريبي",

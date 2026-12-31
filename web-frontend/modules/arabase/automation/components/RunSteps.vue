@@ -4,7 +4,7 @@
       v-if="run.message && run.status !== 'started' && !failed && !isComplete"
       class="workflow-history__message"
     >
-      {{ run.message }}
+      <RunMessage :history="run" />
     </div>
 
     <NodeHistory
@@ -41,6 +41,7 @@
 <script setup>
 import AutomationHistoryService from '@jadawel/modules/automation/services/history'
 import NodeHistory from '@jadawel/modules/automation/components/workflow/sidePanels/NodeHistory'
+import RunMessage from '@jadawel/modules/arabase/automation/components/RunMessage'
 import { buildHistoryTree } from '@jadawel/modules/arabase/automation/historyTree'
 
 const app = useNuxtApp()

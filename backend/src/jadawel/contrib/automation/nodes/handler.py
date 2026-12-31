@@ -4,7 +4,6 @@ from datetime import datetime, timedelta
 from typing import Any, Dict, Iterable, List, Optional, Type, Union
 
 from django.conf import settings
-from django.core.exceptions import ValidationError
 from django.core.files.storage import Storage
 from django.db import transaction
 from django.db.models import Q, QuerySet
@@ -15,6 +14,12 @@ from celery.canvas import Signature, chain, group
 from loguru import logger
 from opentelemetry import trace
 
+from arabase.run_messages import (
+    message_fields,
+    message_of,
+    run_message,
+    stored_message,
+)
 from jadawel.contrib.automation.automation_dispatch_context import (
     AutomationDispatchContext,
 )
@@ -446,12 +451,14 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
         """
 
         now = timezone.now()
+        for history in (node_history.workflow_history, node_history):
+            for name, value in message_fields(error).items():
+                setattr(history, name, value)
         node_history.workflow_history.completed_on = now
-        node_history.workflow_history.message = error
         node_history.workflow_history.status = HistoryStatusChoices.ERROR
         # Only these fields, to keep a cancellation that was requested meanwhile.
         node_history.workflow_history.save(
-            update_fields=["completed_on", "message", "status"]
+            update_fields=["completed_on", "message", "message_details", "status"]
         )
         if node_history.workflow_history.simulate_until_node_id is None:
             AutomationHistoryHandler().ensure_default_response(
@@ -459,7 +466,6 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
             )
 
         node_history.completed_on = now
-        node_history.message = error
         node_history.status = HistoryStatusChoices.ERROR
         node_history.save()
 
@@ -518,10 +524,16 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
                 min(attempt, len(AUTOMATION_NODE_RETRY_COUNTDOWNS)) - 1
             ]
             node_history.completed_on = timezone.now()
-            node_history.message = (
-                f"{error} Retry {attempt} of {node.max_retries} follows in "
-                f"{countdown} seconds."
+            message = run_message(
+                "retry_follows",
+                "{error} Retry {attempt} of {max} follows in {count} seconds.",
+                error=error,
+                attempt=attempt,
+                max=node.max_retries,
+                count=countdown,
             )
+            for name, value in message_fields(message).items():
+                setattr(node_history, name, value)
             node_history.status = HistoryStatusChoices.RETRIED
             # Only used if the task of the next attempt gets lost.
             node_history.resume_at = timezone.now() + timedelta(seconds=countdown)
@@ -538,7 +550,12 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
             return NodeDispatchRetry(next_attempt=attempt + 1, countdown=countdown)
 
         if attempt > 1:
-            error = f"Failed after {attempt} attempts. {error}"
+            error = run_message(
+                "failed_after_attempts",
+                "Failed after {count} attempts. {error}",
+                count=attempt,
+                error=error,
+            )
 
         self._handle_workflow_error(node_history, iteration_path, error, result=result)
         return None
@@ -573,9 +590,12 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
                 False,
             )
         except Exception as e:
-            detail = " ".join(e.messages) if isinstance(e, ValidationError) else str(e)
             raise ServiceImproperlyConfiguredDispatchException(
-                f"The retry condition is invalid. {detail}"
+                run_message(
+                    "retry_condition_invalid",
+                    "The retry condition is invalid. {error}",
+                    error=message_of(e),
+                )
             ) from e
 
     def _handle_simulation_notify(
@@ -717,18 +737,25 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
                         node_history,
                         iteration_path,
                         attempt,
-                        "The retry condition is met.",
+                        run_message(
+                            "retry_condition_met", "The retry condition is met."
+                        ),
                         can_retry=True,
                         current_iterations=current_iterations,
                         result=result_data,
                     )
         except AutomationNodeRunLimitExceeded as e:
-            self._handle_workflow_error(node_history, iteration_path, str(e))
+            self._handle_workflow_error(node_history, iteration_path, message_of(e))
             # The next items of a loop would fail in the same way.
-            history_handler.halt_workflow_history(workflow_history, str(e))
+            history_handler.halt_workflow_history(workflow_history, message_of(e))
             return None
         except ServiceImproperlyConfiguredDispatchException as e:
-            error = f"The node {node.id} is misconfigured and cannot be dispatched. {str(e)}"
+            error = run_message(
+                "step_misconfigured",
+                "The node {node} is misconfigured and cannot be dispatched. {error}",
+                node=node.id,
+                error=message_of(e),
+            )
             retry = self._handle_failed_attempt(
                 node,
                 node_history,
@@ -743,8 +770,11 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
             return retry
         except UnexpectedDispatchException as e:
             original_workflow = node.workflow.get_original()
-            error = (
-                f"Error while running workflow {original_workflow.id}. Error: {str(e)}"
+            error = run_message(
+                "step_failed",
+                "Error while running workflow {workflow}. Error: {error}",
+                workflow=original_workflow.id,
+                error=message_of(e),
             )
             logger.warning(error)
             retry = self._handle_failed_attempt(
@@ -761,9 +791,11 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
         except Exception as e:
             original_workflow = node.workflow.get_original()
 
-            error = (
-                f"Unexpected error while running workflow {original_workflow.id}. "
-                f"Error: {str(e)}"
+            error = run_message(
+                "step_failed_unexpectedly",
+                "Unexpected error while running workflow {workflow}. Error: {error}",
+                workflow=original_workflow.id,
+                error=message_of(e),
             )
             logger.exception(error)
             self._handle_workflow_error(node_history, iteration_path, error)
@@ -896,9 +928,10 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
         """
 
         if timezone.now() >= self._get_run_deadline(workflow_history):
-            return (
-                "The run was stopped because it took longer than "
-                f"{settings.AUTOMATION_WORKFLOW_TIMEOUT_HOURS} hours."
+            return run_message(
+                "run_too_long",
+                "The run was stopped because it took longer than {count} hours.",
+                count=settings.AUTOMATION_WORKFLOW_TIMEOUT_HOURS,
             )
 
         return None
@@ -930,9 +963,11 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
 
         workflow_history = node_history.workflow_history
         if pending.resume_at >= self._get_run_deadline(workflow_history):
-            error = (
-                "The wait would end after the time limit of the run, which is "
-                f"{settings.AUTOMATION_WORKFLOW_TIMEOUT_HOURS} hours."
+            error = run_message(
+                "wait_past_run_limit",
+                "The wait would end after the time limit of the run, which is {count} "
+                "hours.",
+                count=settings.AUTOMATION_WORKFLOW_TIMEOUT_HOURS,
             )
             self._handle_workflow_error(
                 node_history, node_history.iteration_path, error
@@ -974,7 +1009,10 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
         try:
             original_workflow = workflow.get_original()
         except AutomationWorkflowDoesNotExist:
-            return "The run was stopped because the workflow was deleted meanwhile."
+            return run_message(
+                "workflow_deleted",
+                "The run was stopped because the workflow was deleted meanwhile.",
+            )
 
         if workflow.is_original() or workflow.state == WorkflowState.TEST_CLONE:
             return None
@@ -983,9 +1021,10 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
             original_workflow, with_cache=False
         )
         if published_workflow is None or published_workflow.state != WorkflowState.LIVE:
-            return (
+            return run_message(
+                "workflow_not_live",
                 "The run was stopped because the workflow was paused, disabled or "
-                "unpublished meanwhile."
+                "unpublished meanwhile.",
             )
 
         return None
@@ -1024,7 +1063,9 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
             or workflow_history.halted
         ):
             history_handler.close_waiting_nodes(
-                workflow_history, workflow_history.status, workflow_history.message
+                workflow_history,
+                workflow_history.status,
+                stored_message(workflow_history),
             )
             return NodeResumeDropped()
 
@@ -1053,7 +1094,8 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
 
         if error is not None:
             node_history.status = HistoryStatusChoices.CANCELLED
-            node_history.message = error
+            for name, value in message_fields(error).items():
+                setattr(node_history, name, value)
             node_history.completed_on = timezone.now()
             node_history.save()
             history_handler.halt_workflow_history(
@@ -1075,7 +1117,11 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
                 node, resume_state["state"], dispatch_context
             )
         except Exception as e:
-            error = f"Unexpected error while going on after a wait. Error: {str(e)}"
+            error = run_message(
+                "resume_failed",
+                "Unexpected error while going on after a wait. Error: {error}",
+                error=message_of(e),
+            )
             logger.exception(error)
             self._handle_workflow_error(
                 node_history, node_history.iteration_path, error
@@ -1143,7 +1189,9 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
                 )
             except Exception as e:
                 logger.exception(f"The node history {node_history.id} can't go on: {e}")
-                error = "The run was interrupted and can't go on."
+                error = run_message(
+                    "interrupted", "The run was interrupted and can't go on."
+                )
                 AutomationHistoryHandler().close_waiting_nodes(
                     workflow_history, HistoryStatusChoices.ERROR, error
                 )

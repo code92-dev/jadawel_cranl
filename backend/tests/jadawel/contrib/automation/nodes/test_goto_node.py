@@ -119,6 +119,9 @@ def test_a_run_that_goes_back_too_often_is_stopped(data_fixture, settings):
     assert history.message == (
         "The run was stopped because it went back to an earlier step more than 5 times."
     )
+    details = {"code": "too_many_jumps", "values": {"count": 5}}
+    assert history.message_details == details
+    assert history.node_histories.get(status="error").message_details == details
     assert row_count(data) == 6
 
 

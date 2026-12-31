@@ -9,6 +9,7 @@ from contextvars import ContextVar
 
 from django.conf import settings
 
+from arabase.run_messages import run_message
 from jadawel.contrib.automation.workflows.exceptions import (
     AutomationWorkflowChainTooLong,
 )
@@ -44,6 +45,10 @@ def check_chain_length() -> None:
     maximum = settings.AUTOMATION_MAX_CHAIN_LENGTH
     if get_chain_depth() >= maximum:
         raise AutomationWorkflowChainTooLong(
-            "The run was not started because workflows can start each other in a chain "
-            f"of {maximum} runs at most."
+            run_message(
+                "chain_too_long",
+                "The run was not started because workflows can start each other in a "
+                "chain of {count} runs at most.",
+                count=maximum,
+            )
         )

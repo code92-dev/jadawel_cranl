@@ -23,6 +23,7 @@ from django.db.models.fields.json import KeyTransform
 from django.db.models.functions import Coalesce, RowNumber
 from django.utils import timezone
 
+from arabase.run_messages import message_fields, run_message
 from jadawel.contrib.automation.history.constants import HistoryStatusChoices
 from jadawel.contrib.automation.history.exceptions import (
     AutomationNodeHistoryDoesNotExist,
@@ -254,7 +255,7 @@ class AutomationHistoryHandler:
             event_payload=event_payload,
             status=status,
             completed_on=completed_on,
-            message=message,
+            **message_fields(message),
             chain_depth=chain_depth,
         )
 
@@ -333,9 +334,14 @@ class AutomationHistoryHandler:
         # requester can be None if the user's account was deleted.
         requester = workflow_history.cancellation_requested_by
         if requester is not None:
-            message = f"Cancelled by {requester.first_name} ({requester.id})."
+            message = run_message(
+                "cancelled_by",
+                "Cancelled by {name} ({id}).",
+                name=requester.first_name,
+                id=requester.id,
+            )
         else:
-            message = "Cancelled."
+            message = run_message("cancelled", "Cancelled.")
 
         AutomationWorkflowHistory.objects.filter(id=workflow_history.id).update(
             halted=True
@@ -346,7 +352,7 @@ class AutomationHistoryHandler:
         ).update(
             status=HistoryStatusChoices.CANCELLED,
             completed_on=timezone.now(),
-            message=message,
+            **message_fields(message),
         )
         return updated == 1
 
@@ -378,7 +384,7 @@ class AutomationHistoryHandler:
         histories = AutomationWorkflowHistory.objects.filter(id=workflow_history.id)
         histories.update(halted=True)
         histories.filter(status=HistoryStatusChoices.STARTED).update(
-            status=status, message=message, completed_on=timezone.now()
+            status=status, completed_on=timezone.now(), **message_fields(message)
         )
 
     def close_waiting_nodes(
@@ -397,9 +403,9 @@ class AutomationHistoryHandler:
             workflow_history=workflow_history, status=HistoryStatusChoices.WAITING
         ).update(
             status=status,
-            message=message,
             completed_on=timezone.now(),
             resume_state=None,
+            **message_fields(message),
         )
 
     def take_retry(
@@ -467,7 +473,7 @@ class AutomationHistoryHandler:
             started_on=started_on,
             status=status,
             completed_on=completed_on,
-            message=message,
+            **message_fields(message),
             attempt=attempt,
             iteration_path=iteration_path,
         )

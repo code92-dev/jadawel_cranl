@@ -12,6 +12,7 @@ from django.db.models import Q
 
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
+from arabase.run_messages import RunMessage, message_of, run_message
 from jadawel.contrib.database.api.fields.serializers import FileFieldRequestSerializer
 from jadawel.contrib.database.api.rows.serializers import (
     RowSerializer,
@@ -66,22 +67,30 @@ from jadawel.core.services.types import DispatchResult, FormulaToResolve
 from jadawel.core.types import PermissionCheck
 from jadawel.core.user_files.handler import UserFileHandler
 
-NOTHING_SAVED = "Nothing was saved."
 MAX_REPORTED_ERRORS = 5
 
 
 def _get_error_text(error: Exception) -> str:
     """The first message of a Django or REST framework validation error."""
 
-    if isinstance(error, ValidationError):
-        return " ".join(error.messages)
+    detail = getattr(error, "detail", None)
+    if detail is None:
+        return message_of(error)
 
-    detail = getattr(error, "detail", str(error))
     while isinstance(detail, (list, dict)):
         values = list(detail.values()) if isinstance(detail, dict) else detail
         # The items without an error are empty.
         detail = next((value for value in values if value), "")
     return str(detail)
+
+
+def _get_value_error(field: Field, error: Union[str, Exception]) -> RunMessage:
+    return run_message(
+        "field_value_error",
+        'Value error for field "{field}": {error}',
+        field=field.name,
+        error=_get_error_text(error) if isinstance(error, Exception) else error,
+    )
 
 
 class LocalJadawelManyRowsServiceType(LocalJadawelTableServiceType):
@@ -154,14 +163,22 @@ class LocalJadawelManyRowsServiceType(LocalJadawelTableServiceType):
             rows = [rows]
         if not isinstance(rows, list):
             raise UnexpectedDispatchException(
-                "The rows have to be a list, or a text with a list in JSON."
+                run_message(
+                    "rows_not_a_list",
+                    "The rows have to be a list, or a text with a list in JSON.",
+                )
             )
 
         maximum = settings.AUTOMATION_MAX_ROWS_PER_STEP
         if len(rows) > maximum:
             raise UnexpectedDispatchException(
-                f"There are {len(rows)} rows, but this step can save {maximum} at "
-                f"once at most. {NOTHING_SAVED}"
+                run_message(
+                    "too_many_rows",
+                    "There are {count} rows, but this step can save {max} at once at "
+                    "most. Nothing was saved.",
+                    count=len(rows),
+                    max=maximum,
+                )
             )
         return rows
 
@@ -184,8 +201,11 @@ class LocalJadawelManyRowsServiceType(LocalJadawelTableServiceType):
             )
         except PermissionException as exc:
             raise ServiceImproperlyConfiguredDispatchException(
-                "The user of the integration isn't allowed to do this in the table. "
-                f"{NOTHING_SAVED}"
+                run_message(
+                    "table_forbidden",
+                    "The user of the integration isn't allowed to do this in the table. "
+                    "Nothing was saved.",
+                )
             ) from exc
 
     def _raise_errors(self, errors: Dict[int, str]):
@@ -193,12 +213,22 @@ class LocalJadawelManyRowsServiceType(LocalJadawelTableServiceType):
             return
 
         messages = [
-            f"Row {index + 1}: {errors[index]}"
+            run_message(
+                "row_error", "Row {row}: {error}", row=index + 1, error=errors[index]
+            )
             for index in sorted(errors)[:MAX_REPORTED_ERRORS]
         ]
         if len(errors) > MAX_REPORTED_ERRORS:
-            messages.append(f"{len(errors) - MAX_REPORTED_ERRORS} more rows failed.")
-        raise UnexpectedDispatchException(" ".join([*messages, NOTHING_SAVED]))
+            messages.append(
+                run_message(
+                    "more_rows_failed",
+                    "{count} more rows failed.",
+                    count=len(errors) - MAX_REPORTED_ERRORS,
+                )
+            )
+        raise UnexpectedDispatchException(
+            run_message("rows_failed", "{errors} Nothing was saved.", errors=messages)
+        )
 
     def _get_field_objects(
         self, user: AbstractUser, table: Table, model: GeneratedTableModel
@@ -278,7 +308,11 @@ class LocalJadawelManyRowsServiceType(LocalJadawelTableServiceType):
                     if not UserFileHandler().is_user_file_name(name):
                         # Hundreds of downloads would hold the worker for too long.
                         raise ValidationError(
-                            "Files can't be fetched from a web address in this step."
+                            run_message(
+                                "file_from_web",
+                                "Files can't be fetched from a web address in this "
+                                "step.",
+                            )
                         )
             return cast(value)
 
@@ -323,9 +357,8 @@ class LocalJadawelManyRowsServiceType(LocalJadawelTableServiceType):
                     for value in values[name]:
                         value = value.strip() if isinstance(value, str) else value
                         if value not in id_by_value:
-                            errors[index] = (
-                                f'Value error for field "{field.name}": '
-                                f"{error_by_value[value]}"
+                            errors[index] = _get_value_error(
+                                field, error_by_value[value]
                             )
                             break
                         row_ids.append(id_by_value[value])
@@ -351,18 +384,25 @@ class LocalJadawelManyRowsServiceType(LocalJadawelTableServiceType):
         error_by_value, row_ids, names = {}, [], []
         for value in linked_values:
             if isinstance(value, int):
-                error_by_value[value] = (
-                    f"The linked table has no row with the id {value}."
+                error_by_value[value] = run_message(
+                    "linked_row_id_not_found",
+                    "The linked table has no row with the id {id}.",
+                    id=value,
                 )
                 if 0 < value <= max_id:
                     row_ids.append(value)
             elif not primary["type"].can_get_unique_values:
-                error_by_value[value] = (
+                error_by_value[value] = run_message(
+                    "linked_row_name_unsupported",
                     "The rows of the linked table can't be found by their name, because "
-                    "of the type of its primary field. Use the id instead."
+                    "of the type of its primary field. Use the id instead.",
                 )
             else:
-                error_by_value[value] = f'The linked table has no row "{value}".'
+                error_by_value[value] = run_message(
+                    "linked_row_name_not_found",
+                    'The linked table has no row "{name}".',
+                    name=value,
+                )
                 try:
                     names.append(
                         primary["type"].parse_field_value_for_db(
@@ -402,7 +442,10 @@ class LocalJadawelManyRowsServiceType(LocalJadawelTableServiceType):
         """
 
         errors = {
-            index: "It has to be an object with the names of fields as keys."
+            index: run_message(
+                "row_not_an_object",
+                "It has to be an object with the names of fields as keys.",
+            )
             for index, row in enumerate(rows)
             if not isinstance(row, dict)
         }
@@ -422,7 +465,11 @@ class LocalJadawelManyRowsServiceType(LocalJadawelTableServiceType):
                 if key in RESERVED_JADAWEL_FIELD_NAMES:
                     continue
                 if key not in by_key:
-                    errors[index] = f'The table has no field "{key}".'
+                    errors[index] = run_message(
+                        "field_not_found",
+                        'The table has no field "{field}".',
+                        field=key,
+                    )
                     continue
 
                 field_object = by_key[key]
@@ -431,8 +478,10 @@ class LocalJadawelManyRowsServiceType(LocalJadawelTableServiceType):
                     # So that rows that were read from a table can be used as they are.
                     continue
                 if field.id in forbidden_field_ids:
-                    errors[index] = (
-                        f'The user of the integration can\'t change field "{field.name}".'
+                    errors[index] = run_message(
+                        "field_forbidden",
+                        'The user of the integration can\'t change field "{field}".',
+                        field=field.name,
                     )
                     continue
 
@@ -456,9 +505,7 @@ class LocalJadawelManyRowsServiceType(LocalJadawelTableServiceType):
                     DRFValidationError,
                     ServiceImproperlyConfiguredDispatchException,
                 ) as exc:
-                    errors[index] = (
-                        f'Value error for field "{field.name}": {_get_error_text(exc)}'
-                    )
+                    errors[index] = _get_value_error(field, exc)
         self._raise_errors(errors)
 
         self._find_linked_rows(model, rows_values, errors)
@@ -469,10 +516,7 @@ class LocalJadawelManyRowsServiceType(LocalJadawelTableServiceType):
         )
         for index, row_errors in failing_rows.items():
             db_column, (error, *_) = next(iter(row_errors.items()))
-            errors[index] = (
-                f'Value error for field "{by_key[db_column]["field"].name}": '
-                f"{_get_error_text(error)}"
-            )
+            errors[index] = _get_value_error(by_key[db_column]["field"], error)
         self._raise_errors(errors)
 
         return rows_values
@@ -494,7 +538,10 @@ class LocalJadawelManyRowsServiceType(LocalJadawelTableServiceType):
 
         if service.integration is None or service.integration.trashed:
             raise ServiceImproperlyConfiguredDispatchException(
-                "The integration used by this service is in the trash."
+                run_message(
+                    "integration_trashed",
+                    "The integration used by this service is in the trash.",
+                )
             )
 
         table = service.table
@@ -513,13 +560,19 @@ class LocalJadawelManyRowsServiceType(LocalJadawelTableServiceType):
                     rows = self._save(user, table, model, rows_values)
             except PermissionException as exc:
                 raise ServiceImproperlyConfiguredDispatchException(
-                    "The user of the integration isn't allowed to save these values. "
-                    f"{NOTHING_SAVED}"
+                    run_message(
+                        "values_forbidden",
+                        "The user of the integration isn't allowed to save these "
+                        "values. Nothing was saved.",
+                    )
                 ) from exc
             except FieldDataConstraintException as exc:
                 raise UnexpectedDispatchException(
-                    "A row breaks a rule of the table, such as a field that can't have "
-                    f"the same value twice. {NOTHING_SAVED}"
+                    run_message(
+                        "table_rule_broken",
+                        "A row breaks a rule of the table, such as a field that can't "
+                        "have the same value twice. Nothing was saved.",
+                    )
                 ) from exc
 
         hidden_field_ids = self._get_hidden_field_ids(service)
@@ -584,7 +637,11 @@ class LocalJadawelCreateRowsServiceType(LocalJadawelManyRowsServiceType):
             )
         except CannotCreateRowsInTable as exc:
             raise ServiceImproperlyConfiguredDispatchException(
-                f"Rows can't be added to table {table.id} because it has a data sync."
+                run_message(
+                    "table_has_data_sync",
+                    "Rows can't be added to table {table} because it has a data sync.",
+                    table=table.id,
+                )
             ) from exc
 
 
@@ -605,13 +662,17 @@ class LocalJadawelUpdateRowsServiceType(LocalJadawelManyRowsServiceType):
                 or not str(row_id).strip().isdecimal()
                 or not 0 < int(row_id) < 2**63
             ):
-                errors[index] = 'It needs the id of the row to update as "id".'
+                errors[index] = run_message(
+                    "row_id_missing", 'It needs the id of the row to update as "id".'
+                )
             else:
                 row_id = int(row_id)
                 if row_id in first_index_by_id:
-                    errors[index] = (
-                        f"Row {first_index_by_id[row_id] + 1} already has the id "
-                        f"{row_id}."
+                    errors[index] = run_message(
+                        "row_id_repeated",
+                        "Row {row} already has the id {id}.",
+                        row=first_index_by_id[row_id] + 1,
+                        id=row_id,
                     )
                 first_index_by_id.setdefault(row_id, index)
             rows_values.append({"id": row_id})
@@ -626,7 +687,11 @@ class LocalJadawelUpdateRowsServiceType(LocalJadawelManyRowsServiceType):
             index_by_id = {row["id"]: index for index, row in enumerate(rows_values)}
             self._raise_errors(
                 {
-                    index_by_id[row_id]: f"The row with id {row_id} does not exist."
+                    index_by_id[row_id]: run_message(
+                        "row_not_found",
+                        "The row with id {id} does not exist.",
+                        id=row_id,
+                    )
                     for row_id in exc.ids
                 }
             )

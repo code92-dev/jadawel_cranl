@@ -286,6 +286,9 @@ def test_tries_again_when_the_other_workflow_ran_too_often(data_fixture, setting
     history = run_source(data_fixture, data)
     assert history.status == "error"
     assert "can't be started right now" in history.message
+    refusal = history.message_details["values"]["error"]
+    assert refusal["code"] == "start_refused_now"
+    assert refusal["values"]["reason"]["code"] == "rate_limited"
 
     node = data["start_node"]
     # A condition would start a second run, so it isn't used.

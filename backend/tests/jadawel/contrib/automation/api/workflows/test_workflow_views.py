@@ -656,6 +656,7 @@ def test_get_workflow_histories(api_client, data_fixture):
                 "id": history.id,
                 "is_test_run": False,
                 "message": "",
+                "message_details": None,
                 "status": "success",
                 "event_payload": None,
                 "node_histories": [],

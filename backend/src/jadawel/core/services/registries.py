@@ -11,6 +11,7 @@ from django.db import transaction
 from loguru import logger
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
+from arabase.run_messages import message_of, run_message
 from jadawel.core.formula import resolve_formula
 from jadawel.core.formula.exceptions import (
     InvalidFormulaContext,
@@ -416,21 +417,41 @@ class ServiceType(
                     )
                 )
             except InvalidFormulaContext as e:
-                raise InvalidContextDispatchException(str(e)) from e
+                raise InvalidContextDispatchException(message_of(e)) from e
             except InvalidFormulaContextContent as e:
-                message = f"Value error for {label}: {str(e)}"
+                message = run_message(
+                    "setting_value_error",
+                    "Value error for {setting}: {error}",
+                    setting=label,
+                    error=message_of(e),
+                )
                 raise InvalidContextContentDispatchException(message) from e
             except ValidationError as e:
-                message = f"Value error for {label}: {e.message}"
+                message = run_message(
+                    "setting_value_error",
+                    "Value error for {setting}: {error}",
+                    setting=label,
+                    error=message_of(e),
+                )
                 raise InvalidContextContentDispatchException(message) from e
             except JadawelFormulaException as e:
-                message = f"Error in formula for {label}: {str(e)}"
+                message = run_message(
+                    "setting_formula_error",
+                    "Error in formula for {setting}: {error}",
+                    setting=label,
+                    error=message_of(e),
+                )
                 raise ServiceImproperlyConfiguredDispatchException(message) from e
             except DispatchException:
                 raise
             except Exception as e:
                 logger.exception(f"Unexpected error for {label}")
-                message = f"Unknown error in formula for {label}: {str(e)}"
+                message = run_message(
+                    "setting_unknown_error",
+                    "Unknown error in formula for {setting}: {error}",
+                    setting=label,
+                    error=message_of(e),
+                )
                 raise UnexpectedDispatchException(message) from e
 
         return resolved_values

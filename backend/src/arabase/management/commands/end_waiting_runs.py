@@ -19,6 +19,7 @@ from arabase.automation_rollback import (
     get_removable_nodes,
     remove_node,
 )
+from arabase.run_messages import message_fields, run_message
 from jadawel.contrib.automation.history.constants import HistoryStatusChoices
 from jadawel.contrib.automation.history.handler import AutomationHistoryHandler
 from jadawel.contrib.automation.history.models import (
@@ -28,9 +29,10 @@ from jadawel.contrib.automation.history.models import (
 from jadawel.contrib.automation.nodes.models import AutomationNode
 from jadawel.contrib.automation.nodes.registries import automation_node_type_registry
 
-REASON = (
+REASON = run_message(
+    "older_version",
     "The run was stopped because an older version of Jadawel, which can't go on with "
-    "it, was put back."
+    "it, was put back.",
 )
 
 
@@ -109,9 +111,9 @@ class Command(BaseCommand):
             workflow_history=run, resume_state__isnull=False
         ).update(
             status=HistoryStatusChoices.CANCELLED,
-            message=REASON,
             completed_on=timezone.now(),
             resume_state=None,
+            **message_fields(REASON),
         )
 
     def _list_workflows(self):
