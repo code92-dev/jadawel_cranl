@@ -281,7 +281,10 @@ def test_a_notification_gives_a_viewer_no_link(world):
 def test_only_links_into_a_workspace_of_the_viewer_go(world, data_fixture):
     elsewhere = data_fixture.create_form_view()
     other = build_row_edit_url("a", elsewhere, 1)
-    forged = world.url[:-1] + ("A" if world.url[-1] != "A" else "B")
+    # The first character of the signature: the last one holds two spare bits, so
+    # changing "A" to "B" there leaves the signature as it was.
+    signed, signature = world.url.rsplit(".", 1)
+    forged = f"{signed}.{'B' if signature[0] == 'A' else 'A'}{signature[1:]}"
     value = {
         "mine": world.url,
         "list": [world.url, 1, None, {"deep": [world.url]}],
