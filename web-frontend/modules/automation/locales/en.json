@@ -123,7 +123,7 @@
     "cancellationAlreadyRequestedTitle": "Cancellation already requested",
     "cancellationAlreadyRequested": "Somebody else already requested the cancellation of this run. It will stop once the current node finishes.",
     "failedRuns": "Failed runs",
-    "runNumber": "Run {n}",
+    "iterationNumber": "Iteration {n}",
     "runCount": "{n} runs",
     "testRun": "Test",
     "showResult": "Show result"
