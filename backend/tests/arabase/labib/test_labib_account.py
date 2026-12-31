@@ -11,6 +11,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from arabase.labib.models import LabibAccount
+from jadawel.contrib.database.models import Database
 from jadawel.core.handler import CoreHandler
 from jadawel.core.models import Workspace
 from tests.arabase.labib.helpers import PUBLIC_KEY, make_pass
@@ -206,6 +207,15 @@ def test_a_pass_is_good_again_when_what_it_was_for_failed(api_client):
     assert _enter(api_client, labib_pass).status_code == 200
 
 
-def test_a_pass_that_only_signs_in_makes_no_workspace(api_client):
+def test_only_someone_new_gets_the_workspace_by_signing_in(api_client, data_fixture):
     _enter(api_client, make_pass())
-    assert not Workspace.objects.exists()
+    workspace = Workspace.objects.get()
+    assert workspace.name == "لبيب"
+    assert Database.objects.get().workspace == workspace
+    _enter(api_client, make_pass())
+    assert Workspace.objects.count() == 1
+
+    # Someone who had an account keeps it as it is until they connect Labib.
+    _confirmed(data_fixture, email="sara@example.com")
+    _enter(api_client, make_pass(s="acc_sara", m="sara@example.com"))
+    assert Workspace.objects.count() == 1

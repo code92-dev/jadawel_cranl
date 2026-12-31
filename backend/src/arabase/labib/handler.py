@@ -213,7 +213,7 @@ class LabibConnectionHandler:
 
         client_id = credentials["client_id"]
         try:
-            workspace = self._workspace(user, labib.language)
+            workspace = self.workspace(user, labib.language)
             before = MCPEndpoint.objects.filter(
                 user=user, workspace=workspace, oauth_client_id=client_id
             ).first()
@@ -248,7 +248,7 @@ class LabibConnectionHandler:
             if tool.group in BUILD_GROUPS or tool.type in kept
         ]
 
-    def _workspace(self, user: AbstractUser, language: str) -> Workspace:
+    def workspace(self, user: AbstractUser, language: str) -> Workspace:
         """
         Labib's own workspace, where every app it makes is kept: the one it already
         has, else one only this person is in that is named after it, else a new one.
@@ -316,11 +316,12 @@ def enter(request, labib: LabibPass, current, switch: bool, query: str | None):
         with transaction.atomic():
             user = found.user or accounts.create(labib)
             accounts.link(labib, user)
-            redirect_url = (
-                LabibConnectionHandler().connect(user, labib, *checked)
-                if checked
-                else None
-            )
+            redirect_url = None
+            if checked:
+                redirect_url = LabibConnectionHandler().connect(user, labib, *checked)
+            elif found.user is None:
+                # Someone new finds the workspace their apps will be in, not nothing.
+                LabibConnectionHandler().workspace(user, labib.language)
     except IntegrityError as exc:
         # The same person at the same moment on two devices.
         labib.give_back()
