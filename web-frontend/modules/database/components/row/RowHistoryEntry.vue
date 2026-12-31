@@ -73,6 +73,10 @@ export default {
       if (this.entry.user.id === this.$store.getters['auth/getUserObject'].id) {
         return this.$t('rowHistorySidebar.you')
       }
+      // Fork: a visitor who used the edit link of the row. See PATCHES.md.
+      if (this.entry.user.id === null && this.entry.user.name === 'Anonymous') {
+        return this.$t('rowHistorySidebar.anonymous')
+      }
       return this.getCollaboratorName(this.entry.user, this.store)
     },
     initials() {

@@ -94,6 +94,14 @@ class ArabaseConfig(AppConfig):
         widget_type_registry.register(TextWidgetType())
         widget_type_registry.register(FilterWidgetType())
 
+        from arabase.rows.form_history import EditFormRowHistoryProvider
+        from jadawel.contrib.database.rows.registries import (
+            row_history_provider_registry,
+        )
+
+        # Core doesn't put the changes made through an edit row link into the history.
+        row_history_provider_registry.register(EditFormRowHistoryProvider())
+
         from arabase.kanban.view_types import KanbanViewType
         from arabase.views.view_types import HtmlPageViewType
         from jadawel.contrib.database.views.registries import view_type_registry
