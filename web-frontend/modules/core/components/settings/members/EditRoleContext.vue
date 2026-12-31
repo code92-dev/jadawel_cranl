@@ -1,6 +1,12 @@
 <template>
   <Context ref="context" overflow-scroll max-height-if-outside-viewport>
     <template v-if="Object.keys(subject).length > 0">
+      <!-- Jadawel fork: another role opens the whole workspace to a guest. -->
+      <GuestRoleChangeModal
+        ref="guestRoleChangeModal"
+        :workspace="workspace"
+        @confirm="$emit('update-role', $event)"
+      />
       <div class="context__menu-title">
         <div class="edit-role-context__header">
           <div>
@@ -86,9 +92,11 @@
 
 <script>
 import context from '@jadawel/modules/core/mixins/context'
+import GuestRoleChangeModal from '@jadawel/modules/arabase/components/GuestRoleChangeModal'
 
 export default {
   name: 'EditRoleContext',
+  components: { GuestRoleChangeModal },
   mixins: [context],
   props: {
     workspace: {
@@ -128,8 +136,16 @@ export default {
         return
       }
 
-      this.$emit('update-role', { uid: roleNew, subject })
       this.hide()
+      if (subject[this.roleValueColumn] === 'GUEST') {
+        this.$refs.guestRoleChangeModal.ask(
+          subject,
+          this.roles.find(({ uid }) => uid === roleNew)
+        )
+        return
+      }
+
+      this.$emit('update-role', { uid: roleNew, subject })
     },
     deactivatedClickModal(role) {
       const allRoles = Object.values(this.$registry.getAll('roles'))

@@ -490,6 +490,12 @@
       "description": "Limited to specific tables: reads (or edits) only the tables they were granted, and sees nothing else in the workspace."
     }
   },
+  "guestRoleChangeModal": {
+    "title": "Change the role of a guest",
+    "access": "{name} now sees only the tables they were given. As “{role}”, they will see every table of the workspace “{workspaceName}”.",
+    "noWayBack": "Changing the role can't undo this. To make them a guest again, you have to remove them from the workspace and invite them again.",
+    "confirm": "Change role"
+  },
   "kanbanViewType": {
     "name": "Kanban",
     "description": "A board grouped by a single select field."
