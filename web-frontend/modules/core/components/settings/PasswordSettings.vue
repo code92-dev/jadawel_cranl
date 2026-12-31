@@ -1,13 +1,33 @@
 <template>
   <div>
-    <h2 class="box__title">{{ $t('passwordSettings.title') }}</h2>
+    <h2 class="box__title">
+      {{
+        isFirst
+          ? $t('passwordSettings.firstTitle')
+          : $t('passwordSettings.title')
+      }}
+    </h2>
     <Error :error="error"></Error>
     <Alert v-if="success" type="success">
-      <template #title>{{ $t('passwordSettings.changedTitle') }}</template>
-      <p>{{ $t('passwordSettings.changedDescription') }}</p>
+      <template #title>{{
+        isFirst
+          ? $t('passwordSettings.firstDoneTitle')
+          : $t('passwordSettings.changedTitle')
+      }}</template>
+      <p>
+        {{
+          isFirst
+            ? $t('passwordSettings.firstDoneDescription')
+            : $t('passwordSettings.changedDescription')
+        }}
+      </p>
     </Alert>
     <form v-if="!success" @submit.prevent="changePassword">
+      <p v-if="isFirst" class="margin-bottom-2">
+        {{ $t('passwordSettings.firstDescription') }}
+      </p>
       <FormGroup
+        v-else
         :label="$t('passwordSettings.oldPasswordLabel')"
         small-label
         required
@@ -62,7 +82,11 @@
           :disabled="loading"
           icon="iconoir-edit-pencil"
         >
-          {{ $t('passwordSettings.submitButton') }}
+          {{
+            isFirst
+              ? $t('passwordSettings.firstSubmitButton')
+              : $t('passwordSettings.submitButton')
+          }}
         </Button>
       </div>
     </form>
@@ -94,6 +118,11 @@ export default {
       },
       loading: false,
       success: false,
+      // Someone whose account was made through Labib has no password yet. Read once:
+      // signing in with the new password changes it.
+      isFirst:
+        this.$store.getters['auth/getAdditionalUserData']?.arabase_password
+          ?.is_set === false,
     }
   },
   methods: {
@@ -142,12 +171,14 @@ export default {
           ),
         },
         newPassword: passwordValidation,
-        oldPassword: {
-          required: helpers.withMessage(
-            this.$t('error.requiredField'),
-            required
-          ),
-        },
+        oldPassword: this.isFirst
+          ? {}
+          : {
+              required: helpers.withMessage(
+                this.$t('error.requiredField'),
+                required
+              ),
+            },
       },
     }
   },

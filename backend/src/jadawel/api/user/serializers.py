@@ -280,7 +280,12 @@ class ResetPasswordBodyValidationSerializer(serializers.Serializer):
 
 
 class ChangePasswordBodyValidationSerializer(serializers.Serializer):
-    old_password = serializers.CharField()
+    old_password = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        default="",
+        help_text="Left out by someone who has no password yet.",
+    )
     new_password = serializers.CharField(validators=[password_validation])
 
 

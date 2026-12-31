@@ -21,7 +21,9 @@ How it works is in `docs/LABIB_ACCOUNT.md`.
 | File | Change | Reason |
 | ---- | ------ | ------ |
 | `backend/src/jadawel/config/settings/base.py` | `LABIB_PUBLIC_KEY` and `LABIB_URL` | Whose passes are accepted, and where Labib is |
-| `backend/src/jadawel/core/mcp/oauth/validators.py` | The answer of `/oauth/token/` has `workspace: {id, name}` | Labib shows which workspace its apps are in |
+| `backend/src/jadawel/core/mcp/oauth/validators.py` | The answer of `/oauth/token/` has `workspace: {id, name}` and `account: {has_password}` | Labib shows which workspace its apps are in, and how to sign in to an account made for them |
+| `backend/src/jadawel/core/user/handler.py`, `api/user/serializers.py`, `api/user/views.py` | `change_password` sets a first password without an old one, and ends no session then | Accounts made through Labib have no password, and Labib must stay connected |
+| `web-frontend/modules/core/components/settings/PasswordSettings.vue`, `core/locales/` | "Set a password" without the old password field when there is none | The same |
 | `web-frontend/modules/core/components/auth/Login.vue` | `LabibLogin` above the other ways to sign in | Accounts made through Labib have no password |
 | `Caddyfile` | `/labib` can't be framed, like `/mcp-authorize` | Another site could trick someone into a click |
 

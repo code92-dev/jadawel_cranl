@@ -210,6 +210,11 @@
     "message": "All the notifications will be permanently deleted and you won't be able to see them again."
   },
   "passwordSettings": {
+    "firstTitle": "Set a password",
+    "firstDescription": "You sign in with Labib, so this account has no password yet. Once you set one, you can also sign in with your email and password.",
+    "firstDoneTitle": "Password set",
+    "firstDoneDescription": "You can now sign in with your email and this password, or keep using \"Continue with Labib\".",
+    "firstSubmitButton": "Set password",
     "title": "Change password",
     "changedTitle": "Password changed",
     "changedDescription": "Your password has been changed. The next time you want to login, you have to use your new password.",
