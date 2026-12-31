@@ -225,6 +225,24 @@ $tones: (
   border-inline-start: 2px solid $palette-neutral-500;
 }
 
+// The drawn line above it starts at the middle, this one is centred on it. That shows
+// without the button in between. The drawn one is placed from the left in Arabic too.
+.workflow-edge__dropzone-wrapper--read-only::before,
+.workflow-edge__dropzone-wrapper--read-only::after {
+  transform: translateX(1px);
+}
+
+// The line under the last step leads to the plus button only.
+.workflow-node__connectors:has(
+  + .workflow-node__edges
+    > .workflow-edge:only-child
+    > .workflow-edge__dropzone-wrapper--read-only:not(
+      .workflow-edge__dropzone-wrapper--with-next
+    )
+) {
+  visibility: hidden;
+}
+
 .workflow-edge__label {
   border-color: $palette-neutral-300;
   background-color: $white;
