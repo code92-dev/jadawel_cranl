@@ -543,10 +543,13 @@ def get_app_theme(endpoint: SanadEndpoint, args: GetAppThemeInput) -> dict:
 
 class UpdateAppThemeInput(BaseModel):
     application_id: int = Field(..., description="The builder application.")
-    preset: Optional[Literal["jadawel", "ocean", "heritage", "sand", "stone"]] = Field(
+    preset: Optional[
+        Literal["jadawel", "ocean", "heritage", "sand", "stone", "sage"]
+    ] = Field(
         None,
-        description="Apply a complete theme preset first: 'jadawel' (sage, the "
-        "product's own look, as on dashboards), 'ocean' (Jadawel blue), "
+        description="Apply a complete theme preset first: 'jadawel' (black, white "
+        "and grey with light blue, the product's own look, as on dashboards), "
+        "'sage' (quiet green), 'ocean' (Jadawel blue), "
         "'heritage' (deep green and gold, formal), 'sand' (terracotta, warm), "
         "'stone' (steel navy, sober). `settings` are applied on top.",
     )

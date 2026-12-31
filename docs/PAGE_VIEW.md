@@ -394,6 +394,10 @@ pages that use it and not counted in the page's 512 KB.
 - Each file in `views/kit/` is the body of a function with one parameter, `kit`.
   It is read as text, so it cannot import anything, and its comments must stand
   on their own lines (they are dropped).
+- A page is drawn in the look it was made with (`PageApp.look`, sent as
+  `page_app.look`): `mono`, black and white, for every new page, and `sage` for the
+  pages made before 2026-12-31. `sage.css` is put after `kit.css` for those. A copy
+  keeps the look, and no tool can change it.
 - The kit's words are in `texts.js`, not in the locale files: the sealed frame
   cannot reach the app's messages. A test keeps the two languages in step.
 - There is no `<form>` anywhere. The frame has no `allow-forms`, and then a browser

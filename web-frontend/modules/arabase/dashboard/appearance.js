@@ -60,7 +60,7 @@ export const ICONS = [
  * canvas. `primary` is read from the workspace theme at draw time.
  */
 export const ACCENT_HEX = {
-  primary: '#278053',
+  primary: '#2e3136',
   blue: '#4783db',
   cyan: '#0ea3b7',
   green: '#0eaa42',
@@ -68,7 +68,7 @@ export const ACCENT_HEX = {
   red: '#e35d6a',
   magenta: '#cb5f9e',
   purple: '#9d48d3',
-  neutral: '#667063',
+  neutral: '#969da5',
 }
 
 /**

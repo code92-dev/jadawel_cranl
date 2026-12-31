@@ -410,7 +410,7 @@ export default {
       try {
         const { getPageKitScript } =
           await import('@jadawel/modules/arabase/views/utils/pageKit')
-        this.kitScript = getPageKitScript()
+        this.kitScript = getPageKitScript(this.view.page_app.look)
       } catch {
         // The page still opens; one that needs the kit shows its own error.
         this.kitScript = ''

@@ -401,7 +401,7 @@ export default {
   max-inline-size: 1040px;
   margin-inline: auto;
   padding: 32px;
-  background: var(--jadawel-content-background, #fcfdfc);
+  background: var(--jadawel-content-background, #fff);
 }
 .organizations-admin-page__header {
   margin-block-end: 24px;
@@ -413,9 +413,9 @@ export default {
 .organizations-admin-page article {
   margin-block: 20px;
   padding: 20px;
-  border: 1px solid var(--jadawel-border-color, #e0f1e7);
+  border: 1px solid var(--jadawel-border-color, #dfe1e4);
   border-radius: 12px;
-  background: var(--jadawel-raised-background, #fbfdfb);
+  background: var(--jadawel-raised-background, #fff);
   box-shadow: 0 8px 24px rgb(20 65 42 / 6%);
 }
 .organizations-admin-page ul {
@@ -428,7 +428,7 @@ export default {
   align-items: center;
   flex-wrap: wrap;
   padding: 12px;
-  border-block-end: 1px solid var(--jadawel-border-color, #e0f1e7);
+  border-block-end: 1px solid var(--jadawel-border-color, #dfe1e4);
 }
 .organizations-admin-page__identity {
   display: grid;
@@ -460,7 +460,7 @@ export default {
   gap: 8px;
   margin: 0;
   padding: 12px;
-  border: 1px solid var(--jadawel-border-color, #e0f1e7);
+  border: 1px solid var(--jadawel-border-color, #dfe1e4);
   border-radius: 6px;
 }
 
@@ -488,7 +488,7 @@ export default {
 .organization-setup__result {
   max-inline-size: 640px;
   padding: 16px;
-  border: 1px solid var(--jadawel-primary-500, #278053);
+  border: 1px solid var(--jadawel-primary-500, #2e3136);
   border-radius: 12px;
 }
 
@@ -501,7 +501,7 @@ export default {
 .organization-setup__result th,
 .organization-setup__result td {
   padding: 6px 8px;
-  border-block-end: 1px solid var(--jadawel-border-color, #e0f1e7);
+  border-block-end: 1px solid var(--jadawel-border-color, #dfe1e4);
   text-align: start;
 }
 
@@ -528,10 +528,10 @@ export default {
   box-sizing: border-box;
   min-block-size: 36px;
   inline-size: 100%;
-  border: 1px solid var(--jadawel-border-color, #e0f1e7);
+  border: 1px solid var(--jadawel-border-color, #dfe1e4);
   border-radius: 6px;
   padding: 8px 10px;
-  background: var(--jadawel-raised-background, #fbfdfb);
+  background: var(--jadawel-raised-background, #fff);
   color: inherit;
   font: inherit;
 }
@@ -539,9 +539,9 @@ export default {
 .organizations-admin-page input:focus,
 .organizations-admin-page select:focus,
 .organizations-admin-page textarea:focus {
-  border-color: var(--jadawel-primary-500, #278053);
+  border-color: var(--jadawel-primary-500, #2e3136);
   outline: 2px solid
-    color-mix(in srgb, var(--jadawel-primary-500, #278053) 28%, transparent);
+    color-mix(in srgb, var(--jadawel-primary-500, #2e3136) 28%, transparent);
   outline-offset: 1px;
 }
 

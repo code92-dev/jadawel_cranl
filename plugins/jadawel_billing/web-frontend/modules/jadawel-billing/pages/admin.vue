@@ -1031,7 +1031,7 @@ export default {
   max-inline-size: 1180px;
   margin-inline: auto;
   padding: 32px;
-  background: var(--jadawel-content-background, #fcfdfc);
+  background: var(--jadawel-content-background, #fff);
 }
 .billing-admin__header {
   display: flex;
@@ -1042,7 +1042,7 @@ export default {
 }
 .billing-admin__eyebrow {
   margin: 0;
-  color: var(--jadawel-primary-500, #278053);
+  color: var(--jadawel-primary-500, #2e3136);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -1050,7 +1050,7 @@ export default {
 }
 .billing-admin__status {
   padding: 8px 12px;
-  border: 1px solid var(--jadawel-border-color, #e0f1e7);
+  border: 1px solid var(--jadawel-border-color, #dfe1e4);
   border-radius: 999px;
   white-space: nowrap;
 }
@@ -1065,12 +1065,12 @@ export default {
   gap: 4px;
   margin: 0;
   padding: 14px;
-  border: 1px solid var(--jadawel-border-color, #e0f1e7);
+  border: 1px solid var(--jadawel-border-color, #dfe1e4);
   border-radius: 8px;
-  background: var(--jadawel-raised-background, #fbfdfb);
+  background: var(--jadawel-raised-background, #fff);
 }
 .billing-admin__summary strong {
-  color: var(--jadawel-primary-500, #278053);
+  color: var(--jadawel-primary-500, #2e3136);
   font-size: 24px;
   line-height: 1;
 }
@@ -1083,7 +1083,7 @@ export default {
   gap: 8px;
   flex-wrap: wrap;
   margin-block-end: 24px;
-  border-block-end: 1px solid var(--jadawel-border-color, #e0f1e7);
+  border-block-end: 1px solid var(--jadawel-border-color, #dfe1e4);
 }
 .billing-admin__tabs button {
   border: 0;
@@ -1095,8 +1095,8 @@ export default {
   cursor: pointer;
 }
 .billing-admin__tabs button.is-selected {
-  border-block-end-color: var(--jadawel-primary-500, #278053);
-  color: var(--jadawel-primary-500, #278053);
+  border-block-end-color: var(--jadawel-primary-500, #2e3136);
+  color: var(--jadawel-primary-500, #2e3136);
   font-weight: 700;
 }
 .billing-admin__confirmation {
@@ -1127,7 +1127,7 @@ export default {
   gap: 10px;
   flex-wrap: wrap;
   padding: 12px;
-  border-block-end: 1px solid var(--jadawel-border-color, #e0f1e7);
+  border-block-end: 1px solid var(--jadawel-border-color, #dfe1e4);
 }
 @media (max-width: 640px) {
   .billing-admin {
@@ -1142,10 +1142,10 @@ export default {
 }
 .billing-admin section {
   margin-block: 32px;
-  border: 1px solid var(--jadawel-border-color, #e0f1e7);
+  border: 1px solid var(--jadawel-border-color, #dfe1e4);
   border-radius: 8px;
   padding: 20px;
-  background: var(--jadawel-raised-background, #fbfdfb);
+  background: var(--jadawel-raised-background, #fff);
 }
 .billing-admin form {
   display: flex;
@@ -1163,19 +1163,19 @@ export default {
   box-sizing: border-box;
   min-block-size: 36px;
   inline-size: 100%;
-  border: 1px solid var(--jadawel-border-color, #e0f1e7);
+  border: 1px solid var(--jadawel-border-color, #dfe1e4);
   border-radius: 6px;
   padding: 8px 10px;
-  background: var(--jadawel-raised-background, #fbfdfb);
+  background: var(--jadawel-raised-background, #fff);
   color: inherit;
   font: inherit;
 }
 .billing-admin input:focus,
 .billing-admin select:focus,
 .billing-admin textarea:focus {
-  border-color: var(--jadawel-primary-500, #278053);
+  border-color: var(--jadawel-primary-500, #2e3136);
   outline: 2px solid
-    color-mix(in srgb, var(--jadawel-primary-500, #278053) 28%, transparent);
+    color-mix(in srgb, var(--jadawel-primary-500, #2e3136) 28%, transparent);
   outline-offset: 1px;
 }
 .billing-admin li {
@@ -1186,7 +1186,7 @@ export default {
   margin-inline-start: 8px;
 }
 .billing-admin article {
-  border-block-end: 1px solid var(--jadawel-border-color, #e0f1e7);
+  border-block-end: 1px solid var(--jadawel-border-color, #dfe1e4);
   padding-block: 16px;
 }
 </style>

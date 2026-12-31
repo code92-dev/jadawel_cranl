@@ -27,7 +27,7 @@ describe('ThemePresetGallery', () => {
     const wrapper = await mount(presetTheme('heritage', 'ar'))
 
     const cards = wrapper.findAll('.theme-preset')
-    expect(cards).toHaveLength(5)
+    expect(cards).toHaveLength(6)
     expect(wrapper.find('.theme-preset--active').text()).toContain(
       wrapper.vm.$t('themePresets.presets.heritage.name')
     )

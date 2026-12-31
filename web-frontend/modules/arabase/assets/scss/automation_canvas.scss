@@ -11,18 +11,18 @@
 
 $card-radius: 14px;
 $card-shadow:
-  0 1px 2px rgba(30, 36, 29, 0.05),
-  0 1px 1px rgba(30, 36, 29, 0.03);
+  0 1px 2px rgba(27, 29, 32, 0.05),
+  0 1px 1px rgba(27, 29, 32, 0.03);
 $card-shadow-raised:
-  0 6px 20px rgba(30, 36, 29, 0.08),
-  0 1px 3px rgba(30, 36, 29, 0.06);
+  0 6px 20px rgba(27, 29, 32, 0.08),
+  0 1px 3px rgba(27, 29, 32, 0.06);
 
 // One hue per job (stepCatalog.js `CATEGORY_TONES`): a tint behind the icon,
 // the icon in a deep step of the same hue.
 $tones: (
   green: (
-    $palette-brand-100,
-    $palette-brand-700,
+    #dbeee3,
+    #1b5a3a,
   ),
   amber: (
     #fdefc8,

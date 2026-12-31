@@ -1,36 +1,71 @@
 export const INTERFACE_THEME_STORAGE_KEY = 'jadawel.interfaceTheme'
 export const DEFAULT_INTERFACE_THEME = 'white'
 
+/**
+ * The brand every theme but the default wears: the green Jadawel had until its
+ * default became black and white. A person who picked one of those keeps it.
+ */
+const GREEN_BRAND = {
+  50: '#f0f7f3',
+  100: '#dbeee3',
+  200: '#b5dcc5',
+  300: '#8ac5a3',
+  400: '#55a97d',
+  500: '#278053',
+  600: '#216d46',
+  700: '#1b5a3a',
+  800: '#15472e',
+  900: '#103522',
+  1000: '#0b2417',
+  1100: '#06170e',
+}
+const GREEN_ACTIVE = { active: '#12d452', hover: '#0d9439' }
+
 export const INTERFACE_THEMES = [
   {
     id: 'white',
     swatch: '#ffffff',
     swatchOutline: '#aeb4bc',
     checkColor: '#434a53',
+    // Labib's charcoal for what is pressed (500 and up), and a light blue for
+    // what is chosen or under way (100 to 400).
     colors: {
-      100: '#ffffff',
-      200: '#f5f6f7',
-      300: '#e7e9ec',
-      400: '#c4c8ce',
-      500: '#69717d',
-      600: '#565e68',
-      700: '#434a53',
-      800: '#30363d',
-      900: '#1d2228',
+      100: '#eef6fc',
+      200: '#d5eafa',
+      300: '#bfe0f7',
+      400: '#3f97d3',
+      500: '#2e3136',
+      600: '#24272b',
+      700: '#1b1d20',
+      800: '#14161a',
+      900: '#08090a',
     },
-    // The derived surfaces mix *towards* white, which for a palette whose 100
-    // step already is white collapses every one of them to #ffffff and leaves
-    // the border at #f7f7f8 — a contrast ratio of 1.04, so every sidebar,
-    // header, card and grid line disappears. A palette this light has to state
-    // its surfaces rather than derive them, stepping down its own neutrals.
+    // The values `$palette-brand-*` and `$color-active` have in colors.scss.
+    brand: {
+      50: '#eef6fc',
+      100: '#d5eafa',
+      200: '#bfe0f7',
+      300: '#aad8f7',
+      400: '#3f97d3',
+      500: '#2e3136',
+      600: '#24272b',
+      700: '#1b1d20',
+      800: '#14161a',
+      900: '#101215',
+      1000: '#0c0e10',
+      1100: '#08090a',
+    },
+    active: { active: '#2e3136', hover: '#1b1d20' },
+    // Stated rather than derived from the 100 step, which is the light blue of
+    // what is chosen: the surfaces are Labib's cold greys, and its line colour.
     surfaces: {
-      '--jadawel-app-background': '#f5f6f7',
-      '--jadawel-header-background': '#f5f6f7',
-      '--jadawel-sidebar-background': '#fafbfc',
+      '--jadawel-app-background': '#f4f5f6',
+      '--jadawel-header-background': '#f4f5f6',
+      '--jadawel-sidebar-background': '#fafafb',
       '--jadawel-content-background': '#ffffff',
       '--jadawel-raised-background': '#ffffff',
-      '--jadawel-hover-background': '#f0f2f4',
-      '--jadawel-border-color': '#e7e9ec',
+      '--jadawel-hover-background': '#eef0f2',
+      '--jadawel-border-color': '#dfe1e4',
     },
   },
   {
@@ -145,18 +180,21 @@ export const getInterfaceThemeSurfaces = (colors, overrides = {}) => ({
   ...overrides,
 })
 
+const steps = (prefix, colors) =>
+  Object.fromEntries(
+    Object.entries(colors).map(([step, color]) => [prefix + step, color])
+  )
+
 /**
  * Every custom property a theme sets, as one flat map. Both the runtime
  * `applyInterfaceTheme` and the pre-paint boot script read this, so the two
  * cannot drift apart and repaint the document differently.
  */
 export const getInterfaceThemeVariables = (theme) => ({
-  ...Object.fromEntries(
-    Object.entries(theme.colors).map(([step, color]) => [
-      `--jadawel-primary-${step}`,
-      color,
-    ])
-  ),
+  ...steps('--jadawel-primary-', theme.colors),
+  ...steps('--jadawel-brand-', theme.brand || GREEN_BRAND),
+  '--jadawel-active': (theme.active || GREEN_ACTIVE).active,
+  '--jadawel-active-hover': (theme.active || GREEN_ACTIVE).hover,
   ...getInterfaceThemeSurfaces(theme.colors, theme.surfaces),
 })
 

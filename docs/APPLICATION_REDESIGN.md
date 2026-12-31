@@ -75,11 +75,12 @@ re-read the theme after a preset; "Undo" puts the previous values back.
 
 | Preset              | Look                                                      | For                     |
 | ------------------- | --------------------------------------------------------- | ----------------------- |
-| **Jadawel** (جداول) | the product's sage on a quiet page — the dashboards' look | the default             |
+| **Jadawel** (جداول) | black, white and cold grey with light blue, the dashboards' look | the default             |
 | **Ocean** (محيط)    | the logo's blue `#0059FC`                                 | brand-facing apps       |
 | **Heritage** (تراث) | deep green and gold on warm paper                         | public services         |
 | **Sand** (رمال)     | terracotta and teal on sand                               | people-facing apps      |
 | **Stone** (حجر)     | steel navy on cool grey                                   | finance and back office |
+| **Sage** (أخضر هادئ) | the green that was the default until 2026-12-31 | apps that should stay green |
 
 What a preset sets: the six theme colours; the page colour; Inter for every
 text style; a type scale of 32 / 24 / 19 / 16 / 14 / 13 px with bold to medium

@@ -62,7 +62,7 @@
 
 .add-element-zone--drag-active {
   border: 1px dashed $palette-brand-400;
-  background-color: rgba($palette-brand-50, 0.6);
+  background-color: color-mix(in srgb, #{$palette-brand-50} 60%, transparent);
 
   &:hover {
     border-color: $palette-green-400;

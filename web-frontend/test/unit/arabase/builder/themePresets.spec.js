@@ -10,13 +10,14 @@ import {
 } from '@jadawel/modules/arabase/builder/themePresets'
 
 describe('theme presets', () => {
-  test('there are five, the default first', () => {
+  test('there are six, the default first', () => {
     expect(THEME_PRESETS.map((preset) => preset.key)).toEqual([
       'jadawel',
       'ocean',
       'heritage',
       'sand',
       'stone',
+      'sage',
     ])
     expect(DEFAULT_THEME_PRESET).toBe('jadawel')
   })

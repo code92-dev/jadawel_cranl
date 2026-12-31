@@ -1,11 +1,11 @@
 <svg width="120" height="72" viewBox="0 0 120 72" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect x="14" y="12" width="36" height="5" rx="2.5" fill="#c7d0c4"/>
-<circle cx="40" cy="45" r="15" stroke="#eaefe7" stroke-width="7"/>
-<circle cx="40" cy="45" r="15" stroke="#278053" stroke-width="7" stroke-dasharray="44 100" transform="rotate(-90 40 45)"/>
+<rect x="14" y="12" width="36" height="5" rx="2.5" fill="#c5cad0"/>
+<circle cx="40" cy="45" r="15" stroke="#eaecee" stroke-width="7"/>
+<circle cx="40" cy="45" r="15" stroke="#2e3136" stroke-width="7" stroke-dasharray="44 100" transform="rotate(-90 40 45)"/>
 <circle cx="40" cy="45" r="15" stroke="#4783db" stroke-width="7" stroke-dasharray="0 46 30 100" transform="rotate(-90 40 45)"/>
-<circle cx="40" cy="45" r="15" stroke="#e5b33d" stroke-width="7" stroke-dasharray="0 78 16 100" transform="rotate(-90 40 45)"/>
-<rect x="34" y="43" width="12" height="4" rx="2" fill="#4d564b"/>
-<circle cx="72" cy="34" r="3" fill="#278053"/><rect x="78" y="32" width="26" height="4" rx="2" fill="#eaefe7"/>
-<circle cx="72" cy="45" r="3" fill="#4783db"/><rect x="78" y="43" width="20" height="4" rx="2" fill="#eaefe7"/>
-<circle cx="72" cy="56" r="3" fill="#e5b33d"/><rect x="78" y="54" width="23" height="4" rx="2" fill="#eaefe7"/>
+<circle cx="40" cy="45" r="15" stroke="#aad8f7" stroke-width="7" stroke-dasharray="0 78 16 100" transform="rotate(-90 40 45)"/>
+<rect x="34" y="43" width="12" height="4" rx="2" fill="#484d54"/>
+<circle cx="72" cy="34" r="3" fill="#2e3136"/><rect x="78" y="32" width="26" height="4" rx="2" fill="#eaecee"/>
+<circle cx="72" cy="45" r="3" fill="#4783db"/><rect x="78" y="43" width="20" height="4" rx="2" fill="#eaecee"/>
+<circle cx="72" cy="56" r="3" fill="#aad8f7"/><rect x="78" y="54" width="23" height="4" rx="2" fill="#eaecee"/>
 </svg>

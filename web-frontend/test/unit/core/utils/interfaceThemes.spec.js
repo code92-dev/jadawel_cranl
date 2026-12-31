@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import head from '@jadawel/modules/core/head'
 import {
   applyInterfaceTheme,
@@ -103,11 +105,31 @@ describe('interface themes', () => {
     const white = INTERFACE_THEMES.find(({ id }) => id === 'white')
     const surfaces = getInterfaceThemeSurfaces(white.colors, white.surfaces)
 
-    expect(surfaces['--jadawel-header-background']).toBe('#f5f6f7')
-    expect(surfaces['--jadawel-border-color']).toBe('#e7e9ec')
+    expect(surfaces['--jadawel-header-background']).toBe('#f4f5f6')
+    expect(surfaces['--jadawel-border-color']).toBe('#dfe1e4')
     // The overrides must not drop the neutral table canvas the derivation sets.
     expect(surfaces['--jadawel-grid-surface']).toBe('#ffffff')
     expect(surfaces['--jadawel-grid-line']).toBe('#e5e7eb')
+  })
+
+  test('only the default theme is black and white, the rest keep the green brand', () => {
+    const colors = readFileSync('modules/core/assets/scss/colors.scss', 'utf8')
+    INTERFACE_THEMES.forEach((theme) => {
+      const variables = getInterfaceThemeVariables(theme)
+      expect(variables['--jadawel-brand-500']).toBe(
+        theme.id === 'white' ? '#2e3136' : '#278053'
+      )
+      // Every theme sets the same names, so none leaks into the next one picked.
+      expect(Object.keys(variables)).toEqual(
+        Object.keys(getInterfaceThemeVariables(INTERFACE_THEMES[0]))
+      )
+    })
+    // What is painted before the script runs is the default theme.
+    Object.entries(getInterfaceThemeVariables(INTERFACE_THEMES[0]))
+      .filter(([name]) => /-(brand|active)/.test(name))
+      .forEach(([name, value]) => {
+        expect(colors).toContain(`var(${name}, ${value})`)
+      })
   })
 
   test('defaults and falls back to the first white theme', () => {
@@ -117,9 +139,9 @@ describe('interface themes', () => {
     expect(INTERFACE_THEMES[0].id).toBe(DEFAULT_INTERFACE_THEME)
     expect(applyInterfaceTheme('unknown', root)).toBe('white')
     expect(root.dataset.interfaceTheme).toBe('white')
-    expect(root.style.getPropertyValue('--jadawel-primary-500')).toBe('#69717d')
+    expect(root.style.getPropertyValue('--jadawel-primary-500')).toBe('#2e3136')
     expect(root.style.getPropertyValue('--jadawel-header-background')).toBe(
-      '#f5f6f7'
+      '#f4f5f6'
     )
     expect(root.style.getPropertyValue('--jadawel-grid-surface')).toBe(
       '#ffffff'

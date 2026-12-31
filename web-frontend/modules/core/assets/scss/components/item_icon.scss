@@ -29,3 +29,8 @@
 .item-icon--yellow {
   color: $palette-yellow-600;
 }
+
+// The default theme is black and white: the shape says what an item is.
+[data-interface-theme='white'] .item-icon {
+  color: $palette-neutral-1200;
+}

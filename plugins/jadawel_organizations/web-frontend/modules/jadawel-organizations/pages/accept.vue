@@ -72,9 +72,9 @@ export default {
 }
 .organization-invitation-page__card {
   padding: 32px;
-  border: 1px solid var(--jadawel-border-color, #e0f1e7);
+  border: 1px solid var(--jadawel-border-color, #dfe1e4);
   border-radius: 14px;
-  background: var(--jadawel-raised-background, #fbfdfb);
+  background: var(--jadawel-raised-background, #fff);
   box-shadow: 0 12px 30px rgb(20 65 42 / 8%);
 }
 

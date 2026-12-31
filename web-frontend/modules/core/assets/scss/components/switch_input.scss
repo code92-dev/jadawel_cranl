@@ -82,8 +82,8 @@
 
 .switch--color-green {
   @include switch-color(
-    $palette-green-500,
-    $palette-green-800,
+    $color-active,
+    $color-active-hover,
     $palette-yellow-500,
     $palette-yellow-800,
     $palette-neutral-400,

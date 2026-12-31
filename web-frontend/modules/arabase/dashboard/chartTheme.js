@@ -34,11 +34,11 @@ export function chartTheme() {
   const fontFamily = dashboardFont()
   return {
     fontFamily,
-    gridColor: '#eaefe7',
-    tickColor: '#7e8a7c',
-    labelColor: '#4d564b',
-    tooltipBackground: '#1e241d',
-    tooltipText: '#eaefe7',
+    gridColor: '#eaecee',
+    tickColor: '#7b828a',
+    labelColor: '#484d54',
+    tooltipBackground: '#1b1d20',
+    tooltipText: '#eaecee',
     lineColor: '#ffffff',
   }
 }

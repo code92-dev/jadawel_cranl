@@ -1,8 +1,8 @@
 .sidebar {
   @include absolute(0);
 
-  background-color: var(--jadawel-sidebar-background, #fafbfc);
-  border-inline-end: solid 1px var(--jadawel-border-color, #e7e9ec);
+  background-color: var(--jadawel-sidebar-background, #fafafb);
+  border-inline-end: solid 1px var(--jadawel-border-color, #dfe1e4);
   block-size: 100%;
   display: flex;
   flex-direction: column;
@@ -13,7 +13,7 @@
   flex: 0 0;
 
   &:not(:last-child) {
-    border-block-end: solid 1px var(--jadawel-border-color, #e7e9ec);
+    border-block-end: solid 1px var(--jadawel-border-color, #dfe1e4);
   }
 
   &.sidebar__section--scrollable {
@@ -63,11 +63,11 @@
 
 [data-interface-theme='white'] .sidebar__workspaces-selector {
   color: $palette-neutral-1200;
-  background-color: var(--jadawel-header-background, #f5f6f7);
-  border-block-end-color: var(--jadawel-border-color, #e7e9ec);
+  background-color: var(--jadawel-header-background, #f4f5f6);
+  border-block-end-color: var(--jadawel-border-color, #dfe1e4);
 
   .avatar {
-    background: rgba($palette-neutral-1300, 0.08);
+    background: $color-primary-500;
   }
 }
 
@@ -136,8 +136,8 @@
 }
 
 .sidebar__user {
-  border-block-start: solid 1px var(--jadawel-border-color, #e7e9ec);
-  background: var(--jadawel-sidebar-background, #fafbfc);
+  border-block-start: solid 1px var(--jadawel-border-color, #dfe1e4);
+  background: var(--jadawel-sidebar-background, #fafafb);
   padding-block-end: 8px;
   border-end-start-radius: $rounded-md;
   border-end-end-radius: $rounded-md;
@@ -170,7 +170,7 @@
 }
 
 .sidebar__new-wrapper--separator {
-  border-block-start: solid 1px var(--jadawel-border-color, #e7e9ec);
+  border-block-start: solid 1px var(--jadawel-border-color, #dfe1e4);
 }
 
 .sidebar__new {
@@ -242,7 +242,7 @@
 .sidebar__foot-separator {
   inline-size: 1px;
   block-size: 16px;
-  background-color: var(--jadawel-border-color, #e7e9ec);
+  background-color: var(--jadawel-border-color, #dfe1e4);
 
   .sidebar--collapsed & {
     inline-size: 16px;
@@ -328,8 +328,8 @@
   }
 
   [data-interface-theme='white'] & {
-    background-color: var(--jadawel-header-background, #f5f6f7);
-    border-block-end-color: var(--jadawel-border-color, #e7e9ec);
+    background-color: var(--jadawel-header-background, #f4f5f6);
+    border-block-end-color: var(--jadawel-border-color, #dfe1e4);
     color: $palette-neutral-1200;
   }
 }

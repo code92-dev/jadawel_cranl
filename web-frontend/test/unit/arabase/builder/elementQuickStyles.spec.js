@@ -51,7 +51,7 @@ describe('element quick styles', () => {
 
   test('a tinted panel mixes the primary colour into the surface', () => {
     expect(mix('#278053ff', '#ffffffff', 0.08)).toBe('#eef5f1ff')
-    expect(quickStyle('tinted', theme).style_background_color).toBe('#eef5f1ff')
+    expect(quickStyle('tinted', theme).style_background_color).toBe('#eeefefff')
     expect(mix('primary', '#ffffffff', 0.5)).toBe('#ffffffff')
     expect(surfaceOf({})).toBe('#ffffffff')
     expect(quickStyle('nope', theme)).toBeNull()

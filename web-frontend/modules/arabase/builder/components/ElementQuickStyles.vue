@@ -79,7 +79,7 @@ export default {
           style.style_background === 'color'
             ? style.style_background_color.slice(0, 7)
             : 'transparent',
-        '--swatch-accent': (this.theme.primary_color || '#278053').slice(0, 7),
+        '--swatch-accent': (this.theme.primary_color || '#2e3136').slice(0, 7),
       }
     },
   },

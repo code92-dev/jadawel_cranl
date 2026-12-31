@@ -12,6 +12,7 @@ import preactSource from '@jadawel/modules/arabase/views/kit/vendor/preact-10.29
 import hooksSource from '@jadawel/modules/arabase/views/kit/vendor/preact-hooks-10.29.8.js.txt?raw'
 import preactLicense from '@jadawel/modules/arabase/views/kit/vendor/preact-LICENSE.txt?raw'
 import styles from '@jadawel/modules/arabase/views/kit/kit.css?raw'
+import sage from '@jadawel/modules/arabase/views/kit/sage.css?raw'
 import texts from '@jadawel/modules/arabase/views/kit/texts.js?raw'
 import core from '@jadawel/modules/arabase/views/kit/core.js?raw'
 import data from '@jadawel/modules/arabase/views/kit/data.js?raw'
@@ -51,18 +52,24 @@ const compactStyles = (source) =>
     .replace(/ ?([{};,]) ?/g, '$1')
     .replace(/: /g, ':')
 
-let script = null
+/** What a look puts after the kit's own colours. The default adds nothing. */
+const LOOKS = { mono: '', sage }
+
+const scripts = {}
 
 /**
+ * @param {string} look The look the page was made with (`page_app.look`). An
+ *   unknown one is drawn in the default.
  * @returns {string} A classic script for an inline `<script>`, to be placed after
  *   the page bootstrap (it reads `window.jadawel`) and before the page's own code.
  */
-export function getPageKitScript() {
-  if (script === null) {
-    script = `/* Contains Preact 10.29.8.\n${preactLicense.trim()}\n*/
+export function getPageKitScript(look = 'mono') {
+  const name = Object.hasOwn(LOOKS, look) ? look : 'mono'
+  if (!scripts[name]) {
+    scripts[name] = `/* Contains Preact 10.29.8.\n${preactLicense.trim()}\n*/
 (function () {
 if (!window.jadawel || window.jadawel.ui) return
-var kit = { jadawel: window.jadawel, styles: ${JSON.stringify(compactStyles(styles))}, ui: {} }
+var kit = { jadawel: window.jadawel, styles: ${JSON.stringify(compactStyles(styles + LOOKS[name]))}, ui: {} }
 ${asModule(preactSource, 'preact')}
 ${asModule(hooksSource, 'hooks')}
 ${PARTS.map((part) => `;(function (kit) {\n${compact(part)}\n})(kit)`).join('\n')}
@@ -70,5 +77,5 @@ window.jadawel.ui = kit.ui
 })()
 `
   }
-  return script
+  return scripts[name]
 }
