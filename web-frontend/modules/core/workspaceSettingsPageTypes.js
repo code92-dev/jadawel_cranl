@@ -59,6 +59,14 @@ export class MembersWorkspaceSettingsPageType extends WorkspaceSettingsPageType 
     return i18n.t('membersSettings.membersTabTitle')
   }
 
+  hasPermission(workspace) {
+    return this.app.$hasPermission(
+      'workspace.list_workspace_users',
+      workspace,
+      workspace.id
+    )
+  }
+
   getRoute(workspace) {
     return {
       name: 'settings-members',

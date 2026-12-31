@@ -1,7 +1,7 @@
 import { TestApp } from '@jadawel/test/helpers/testApp'
 import AllWorkspacesWorkspaceBox from '@jadawel/modules/core/components/allWorkspaces/AllWorkspacesWorkspaceBox'
 
-const workspace = { id: 1, name: 'Acme', users: [] }
+const workspace = { id: 1, name: 'Acme', users: [], permissions: 'ADMIN' }
 
 describe('AllWorkspacesWorkspaceBox', () => {
   let testApp = null

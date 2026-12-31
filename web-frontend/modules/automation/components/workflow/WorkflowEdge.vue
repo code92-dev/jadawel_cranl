@@ -27,6 +27,7 @@
             draggingNodeId && !isDropZoneDisabled,
         }"
         :disabled="readOnly"
+        :style="readOnly ? { visibility: 'hidden' } : null"
         @add-node="
           emit('add-node', {
             type: $event,

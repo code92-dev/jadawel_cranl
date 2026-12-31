@@ -137,4 +137,29 @@ export class DatabaseRowSearchType extends BaseSearchType {
   isNavigable(result, context = null) {
     return this._hasRequiredMetadata(result)
   }
+
+  /**
+   * The server puts a row into words in English, so this does it again from the names.
+   */
+  formatResultDisplay(result, context = null) {
+    const display = super.formatResultDisplay(result, context)
+    if (!this._hasRequiredMetadata(result)) {
+      return display
+    }
+
+    const { $i18n } = this.app
+    const { metadata } = result
+    const location = [metadata.database_name, metadata.table_name]
+      .filter(Boolean)
+      .join(' / ')
+    return {
+      ...display,
+      title:
+        metadata.primary_field_value ||
+        $i18n.t('workspaceSearch.rowTitle', { id: metadata.row_id }),
+      subtitle: location
+        ? $i18n.t('workspaceSearch.rowIn', { location })
+        : display.subtitle,
+    }
+  }
 }

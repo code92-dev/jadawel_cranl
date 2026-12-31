@@ -80,7 +80,11 @@ export default {
       this.$refs.nameEditable.set()
     },
     getDate(value) {
-      return moment.utc(value).format('MMM Do YYYY [at] H:mm')
+      const uploadedAt = moment.utc(value)
+      return this.$t('datetime.dateAtTime', {
+        date: uploadedAt.format('MMM Do YYYY'),
+        time: uploadedAt.format('H:mm'),
+      })
     },
     formatSize(size) {
       return formatFileSize(this.$t, this.$i18n.locale, size)

@@ -46,7 +46,7 @@
     "title": "عنوان URL للويب هوك",
     "urlVersion": "إصدار",
     "urlVersionPublished": "تم النشر",
-    "urlVersionTest": "امتحان",
+    "urlVersionTest": "تجريبي",
     "copyUrl": "انسخ عنوان URL للويب هوك",
     "urlCopied": "تم نسخ عنوان URL للخطاف على الويب إلى الحافظة",
     "description": "سيتلقى خطاف الويب هذا طلبات HTTP ويقوم بتشغيل سير العمل باستخدام بيانات الطلب كحمولة.",
@@ -384,13 +384,17 @@
     "monthsAgo": "منذ 0 شهر | منذ شهر واحد | منذ {n} أشهر",
     "yearsAgo": "منذ 0 سنة | منذ سنة واحدة | منذ {n} سنوات",
     "lessThanMinuteAgo": "منذ أقل من دقيقة",
-    "justNow": "الآن"
+    "justNow": "الآن",
+    "today": "اليوم",
+    "yesterday": "أمس",
+    "dateAtTime": "{date} في {time}"
   },
   "crudTableSearch": {
     "search": "بحث"
   },
   "membersSettings": {
     "membersTabTitle": "الأعضاء",
+    "notAllowed": "إدارة الأعضاء متاحة لمسؤولي مساحة العمل هذه فقط.",
     "invitesTabTitle": "الدعوات",
     "membersTable": {
       "title": "{userAmount} عضو في {workspaceName}",
@@ -674,6 +678,7 @@
     "error": "حدث خطأ ما أثناء تحميل الصفحة. لقد تم إشعار المطورين لدينا بالمشكلة. يرجى محاولة التحديث أو العودة إلى لوحة التحكم.",
     "backDashboard": "العودة إلى لوحة التحكم",
     "backLogin": "العودة لتسجيل الدخول",
+    "notAllowed": "إذا كنت بحاجة إلى ذلك، فاطلبه من أحد مسؤولي مساحة العمل.",
     "wrong": "حدث خطأ ما",
     "refresh": "تحديث الصفحة"
   },
@@ -916,6 +921,8 @@
     "searchEverything": "بحث...",
     "searching": "جارٍ البحث...",
     "noResults": "لم يتم العثور على نتائج",
+    "rowIn": "صف في {location}",
+    "rowTitle": "الصف {id}",
     "noResultsSubtitle": "لم نتمكن من العثور على أي شيء يطابق \"{searchTerm}\"",
     "welcome": "ابحث في كل شيء في مساحة العمل الخاصة بك",
     "welcomeSubtitle": "استخدم مربع البحث أعلاه للعثور على التطبيقات والجداول والحقول والمزيد",

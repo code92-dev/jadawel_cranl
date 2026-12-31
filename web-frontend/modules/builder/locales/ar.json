@@ -146,7 +146,7 @@
     "nameFieldLabel": "اسم",
     "nameFieldPlaceholder": "أدخل اسما...",
     "authTitle": "المصادقة",
-    "integrationFieldLabel": "اندماج",
+    "integrationFieldLabel": "التكامل",
     "addProvider": "إضافة مزود"
   },
   "builderLoginPageForm": {
@@ -276,7 +276,7 @@
   },
   "createUserSourceForm": {
     "userSourceType": "النوع",
-    "userSourceIntegration": "اندماج",
+    "userSourceIntegration": "التكامل",
     "userSourceName": "اسم"
   },
   "choiceElementForm": {
@@ -587,7 +587,7 @@
     "namePlaceholder": "اسم المصدر",
     "nameLabel": "اسم",
     "actionLabel": "فعل",
-    "integrationLabel": "اندماج",
+    "integrationLabel": "التكامل",
     "servicePlaceholder": "اختر خدمة",
     "integrationPlaceholder": "حدد التكامل",
     "errorUniqueName": "يجب أن يكون اسم مصدر البيانات فريدًا."
