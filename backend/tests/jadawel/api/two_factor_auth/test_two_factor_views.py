@@ -487,6 +487,7 @@ def test_verify_totp_code_view(api_client, data_fixture):
             },
             # Jadawel fork: which gated features the user may use (arabase).
             "arabase_features": {"automation": False, "builder": False, "sanad": False},
+            "arabase_password": {"is_set": True},
             "user_notifications": {"unread_count": 0},
             "user_session": AnyStr(),
         }
@@ -574,6 +575,7 @@ def test_verify_totp_backup_code_view(api_client, data_fixture):
         },
         # Jadawel fork: which gated features the user may use (arabase).
         "arabase_features": {"automation": False, "builder": False, "sanad": False},
+        "arabase_password": {"is_set": True},
         "user_notifications": {"unread_count": 0},
         "user_session": AnyStr(),
     }
