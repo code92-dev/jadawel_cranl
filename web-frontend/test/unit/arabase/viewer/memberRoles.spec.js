@@ -3,6 +3,9 @@ import flushPromises from 'flush-promises'
 import { TestApp } from '@jadawel/test/helpers/testApp'
 import MembersTable from '@jadawel/modules/core/components/settings/members/MembersTable'
 import MembersInvitesTable from '@jadawel/modules/core/components/settings/members/MembersInvitesTable'
+import arRaw from '@jadawel/modules/core/locales/ar.json?raw'
+import enRaw from '@jadawel/modules/core/locales/en.json?raw'
+import { countedBy } from '@jadawel/modules/core/utils/plural'
 
 /** The owner gives and takes the viewer role in the settings of the workspace. */
 describe('The role of a member in the workspace settings', () => {
@@ -159,6 +162,47 @@ describe('The role of a member in the workspace settings', () => {
     await click('.button')
     expect(testApp.mock.history.patch).toHaveLength(1)
     expect(roles(wrapper)).toEqual(['permission.member'])
+  })
+
+  test('the title counts the members and the invitations', () => {
+    const title = (locale, raw, table, count) => {
+      const at = (key) =>
+        key.split('.').reduce((part, name) => part?.[name], JSON.parse(raw))
+      const i18n = {
+        locale,
+        te: (key) => typeof at(key) === 'string',
+        t: (key, values) =>
+          at(key).replace(/{(\w+)}/g, (_, name) => values[name]),
+      }
+      return countedBy(i18n, `membersSettings.${table}.title`, count, {
+        workspaceName: 'Acme',
+      })
+    }
+    const ar = (table) =>
+      [1, 2, 6, 11, 100].map((count) => title('ar', arRaw, table, count))
+    const en = (table) =>
+      [0, 1, 6].map((count) => title('en', enRaw, table, count))
+
+    expect(ar('membersTable')).toEqual([
+      'عضو واحد في Acme',
+      'عضوان في Acme',
+      '6 أعضاء في Acme',
+      '11 عضوًا في Acme',
+      '100 عضو في Acme',
+    ])
+    expect(ar('invitesTable')).toEqual([
+      'دعوة معلّقة واحدة في Acme',
+      'دعوتان معلّقتان في Acme',
+      '6 دعوات معلّقة في Acme',
+      '11 دعوة معلّقة في Acme',
+      '100 دعوة معلّقة في Acme',
+    ])
+    expect(en('membersTable')).toEqual([
+      '0 members in Acme',
+      '1 member in Acme',
+      '6 members in Acme',
+    ])
+    expect(en('invitesTable')[1]).toBe('1 pending invite in Acme')
   })
 
   test('is shown by its own name', async () => {

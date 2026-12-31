@@ -811,7 +811,10 @@
     "notAllowed": "Only an admin of this workspace manages its members.",
     "invitesTabTitle": "Invites",
     "membersTable": {
-      "title": "{userAmount} Members in {workspaceName}",
+      "title": {
+        "one": "{count} member in {workspaceName}",
+        "other": "{count} members in {workspaceName}"
+      },
       "inviteMember": "Invite member",
       "columns": {
         "name": "Name",
@@ -829,7 +832,10 @@
       }
     },
     "invitesTable": {
-      "title": "{invitesAmount} Pending invites in {workspaceName}",
+      "title": {
+        "one": "{count} pending invite in {workspaceName}",
+        "other": "{count} pending invites in {workspaceName}"
+      },
       "columns": {
         "email": "Email",
         "role": "Default role"

@@ -397,7 +397,14 @@
     "notAllowed": "إدارة الأعضاء متاحة لمسؤولي مساحة العمل هذه فقط.",
     "invitesTabTitle": "الدعوات",
     "membersTable": {
-      "title": "{userAmount} عضو في {workspaceName}",
+      "title": {
+        "zero": "لا أعضاء في {workspaceName}",
+        "one": "عضو واحد في {workspaceName}",
+        "two": "عضوان في {workspaceName}",
+        "few": "{count} أعضاء في {workspaceName}",
+        "many": "{count} عضوًا في {workspaceName}",
+        "other": "{count} عضو في {workspaceName}"
+      },
       "inviteMember": "دعوة عضو",
       "columns": {
         "name": "الاسم",
@@ -415,7 +422,14 @@
       }
     },
     "invitesTable": {
-      "title": "{invitesAmount} دعوة معلّقة في {workspaceName}",
+      "title": {
+        "zero": "لا دعوات معلّقة في {workspaceName}",
+        "one": "دعوة معلّقة واحدة في {workspaceName}",
+        "two": "دعوتان معلّقتان في {workspaceName}",
+        "few": "{count} دعوات معلّقة في {workspaceName}",
+        "many": "{count} دعوة معلّقة في {workspaceName}",
+        "other": "{count} دعوة معلّقة في {workspaceName}"
+      },
       "columns": {
         "email": "البريد الإلكتروني",
         "role": "الدور الافتراضي"

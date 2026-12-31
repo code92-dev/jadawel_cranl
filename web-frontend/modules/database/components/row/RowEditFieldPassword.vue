@@ -2,7 +2,7 @@
   <div class="control__elements">
     <div v-if="!editing">
       <span class="field-password__dots">{{ value ? '••••••••••' : '' }}</span>
-      <a @click="change()">
+      <a v-if="!readOnly" @click="change()">
         {{
           value ? $t('action.change') : $t('rowEditFieldPassword.setPassword')
         }}
