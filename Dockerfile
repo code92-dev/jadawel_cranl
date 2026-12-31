@@ -18,7 +18,16 @@
 #
 # See docs/DEPLOY_CRANL.md for the full deployment procedure.
 
-# Published 2026-12-30 from commit 6fa7b291, tag 2.3.29.
+# Published 2026-12-31 from commit 73df2d1e, tag 2.4.0.
+# Browser sign-in for AI apps, undo of AI changes, interactive HTML pages, undo and
+# trash in the application builder, retry and wait in automations, dashboard filters
+# and an email queue. See docs/RELEASE_STAGES_2_5.md for what to check and how to
+# roll back.
+# **Migrations, additions only.** No required environment changes.
+# Previous deployment pin (2.3.29):
+# sha256:e9b55fc5a56414e760fc0467b00d66beea5b97b312ea452fd7cbc4263cb77092.
+#
+# Previously published 2026-12-30 from commit 6fa7b291, tag 2.3.29.
 # The security pass: Baserow's fixes from 2.3 to 3.0, the fork's own findings and
 # updated dependencies. See the first section of PATCHES.md, and
 # docs/RELEASE_STAGE_1.md for what to check and how to roll back.
@@ -478,7 +487,7 @@
 # reported the 2.7.2 deploy `done` while the old workers kept running, because
 # a digest-only edit to a `FROM` does not invalidate its build cache. Follow
 # the deploy with a reload, and verify behaviour rather than trusting `done`.
-ARG JADAWEL_IMAGE=ghcr.io/code92-dev/jadawel_cranl@sha256:e9b55fc5a56414e760fc0467b00d66beea5b97b312ea452fd7cbc4263cb77092
+ARG JADAWEL_IMAGE=ghcr.io/code92-dev/jadawel_cranl@sha256:58fd5fe4bd23ebf7acb1a1ae10d75acd5f80fed62c18bbd513c3208336a476c6
 
 # hadolint ignore=DL3006
 FROM ${JADAWEL_IMAGE}
