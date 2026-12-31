@@ -557,6 +557,7 @@
     "redoneText": "Action is redone",
     "noMoreRedo": "No more actions to redo",
     "skippingRedoDueToError": "Redo failed due to unknown error, skipping it.",
+    "permissionDenied": "You don't have the right to change this, so it was skipped.",
     "failed": "Failed"
   },
   "permissionsUpdatedToast": {

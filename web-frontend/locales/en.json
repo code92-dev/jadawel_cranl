@@ -411,6 +411,8 @@
     "userNotInWorkspaceDescription": "The action couldn't be completed because you aren't a member of the related workspace.",
     "invalidWorkspacePermissionsTitle": "Action not allowed.",
     "invalidWorkspacePermissionsDescription": "The action couldn't be completed because you don't have the right permissions to the related workspace.",
+    "permissionDeniedTitle": "Action not allowed.",
+    "permissionDeniedDescription": "You don't have the right to do this. An admin of the workspace can change that.",
     "tableDoesNotExistTitle": "Table doesn't exist.",
     "tableDoesNotExistDescription": "The action couldn't be completed because the related table doesn't exist anymore.",
     "rowDoesNotExistTitle": "Row doesn't exist.",

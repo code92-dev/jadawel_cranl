@@ -661,6 +661,7 @@
     "redoneText": "تم إعادة تنفيذ الإجراء",
     "noMoreRedo": "ليس هناك المزيد من الإجراءات لإعادتها",
     "skippingRedoDueToError": "فشلت الإعادة بسبب خطأ غير معروف، وتم تخطيها.",
+    "permissionDenied": "ليس لديك إذن بتغيير هذا، لذلك تم تخطيه.",
     "failed": "فشل"
   },
   "permissionsUpdatedToast": {
