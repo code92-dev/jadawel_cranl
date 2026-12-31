@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
+from django.utils import translation
 
 import pytest
 
@@ -755,3 +756,48 @@ def test_undo_puts_the_rows_and_the_table_back(data_fixture):
     assert current() == before
     ActionHandler.redo(user, [scope], session_id)
     assert current() == after
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("as_one_row", [False, True])
+@pytest.mark.parametrize(
+    "field_name,value,text,code",
+    [
+        ("Age", "x", "A valid number is required.", "value_not_a_number"),
+        ("Age", -5, "Ensure this value is greater than or", "value_too_small"),
+        ("Due", "soon", "Value cannot be converted to a date", "value_not_a_date"),
+        ("Status", "?", "The provided ", "value_not_an_option"),
+    ],
+)
+def test_the_reason_is_stored_for_readers_of_every_language(
+    data_fixture, as_one_row, field_name, value, text, code
+):
+    """The default language of the server, and so of its workers, is Arabic."""
+
+    data = create_data(data_fixture)
+    field = FieldHandler().update_field(
+        data["user"], data["fields"][field_name].specific, name="عدد"
+    )
+    if as_one_row:
+        node = data_fixture.create_local_jadawel_create_row_action_node(
+            workflow=data["workflow"],
+            service_kwargs={
+                "table": data["table"],
+                "integration": data["integration"],
+            },
+        )
+        node.service.specific.field_mappings.create(field=field, value=f"'{value}'")
+    else:
+        add_node(data_fixture, data, CREATE, [{"عدد": value}])
+
+    with translation.override("ar"):
+        history = run(data_fixture, data)
+
+    error = history.message_details["values"]["error"]
+    if not as_one_row:
+        [row_error] = error["values"]["errors"]
+        error = row_error["values"]["error"]
+    assert error["code"] == "field_value_error"
+    assert error["values"]["field"] == "عدد"
+    assert error["values"]["error"]["code"] == code
+    assert f'Value error for field "عدد": {text}' in history.message
