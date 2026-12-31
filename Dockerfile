@@ -18,7 +18,17 @@
 #
 # See docs/DEPLOY_CRANL.md for the full deployment procedure.
 
-# Published 2026-12-31 from commit 929433a5, tag 2.5.0.
+# Published 2026-12-31 from commit bfdc1f90, tag 2.6.0.
+# One account with Labib: people arrive signed in, and Labib's apps are kept in a
+# workspace of their own. New pages are black and white with light blue and can start
+# from seven ready screens; pages already made keep their colours. The interface is black
+# and white by default. See docs/LABIB_ACCOUNT.md and docs/PAGE_VIEW.md.
+# **Migrations 0028 and 0029, additions only.** New environment variable:
+# JADAWEL_LABIB_PUBLIC_KEY (empty turns the account link with Labib off).
+# Previous deployment pin (2.5.0):
+# sha256:9613b258198e871119c0ef95cd7c52db1fdbc3d32f7244ad42b3e97606e64607.
+#
+# Previously published 2026-12-31 from commit 929433a5, tag 2.5.0.
 # Viewers are read-only, automations can go back to a step, start another workflow and
 # add or update many rows. See docs/RELEASE_VIEWER_AND_STEPS.md for what to check and
 # how to roll back.
@@ -495,7 +505,7 @@
 # reported the 2.7.2 deploy `done` while the old workers kept running, because
 # a digest-only edit to a `FROM` does not invalidate its build cache. Follow
 # the deploy with a reload, and verify behaviour rather than trusting `done`.
-ARG JADAWEL_IMAGE=ghcr.io/code92-dev/jadawel_cranl@sha256:9613b258198e871119c0ef95cd7c52db1fdbc3d32f7244ad42b3e97606e64607
+ARG JADAWEL_IMAGE=ghcr.io/code92-dev/jadawel_cranl@sha256:54994a9393c9e4e6c2c9ffb57937b0571cd18824a860f69120bae77332dbef29
 
 # hadolint ignore=DL3006
 FROM ${JADAWEL_IMAGE}
