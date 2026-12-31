@@ -902,8 +902,22 @@
     "noResultsTitle": "لا توجد نتائج",
     "noResultsDescription": "لم نجد أي شيء يطابق «{search}». تحقق من الإملاء أو جرّب كلمات أخرى.",
     "clearSearch": "مسح البحث",
-    "membersCount": "لا أعضاء | عضو واحد | {count} أعضاء",
-    "itemsCount": "لا عناصر | عنصر واحد | {count} عناصر",
+    "membersCount": {
+      "zero": "لا أعضاء",
+      "one": "عضو واحد",
+      "two": "عضوان",
+      "few": "{count} أعضاء",
+      "many": "{count} عضوًا",
+      "other": "{count} عضو"
+    },
+    "itemsCount": {
+      "zero": "لا عناصر",
+      "one": "عنصر واحد",
+      "two": "عنصران",
+      "few": "{count} عناصر",
+      "many": "{count} عنصرًا",
+      "other": "{count} عنصر"
+    },
     "moreElements": "{count} عنصر آخر | {count} عناصر أخرى",
     "noApplications": "لا توجد عناصر بعد",
     "noFilterMatches": "لا توجد عناصر من الأنواع المختارة.",

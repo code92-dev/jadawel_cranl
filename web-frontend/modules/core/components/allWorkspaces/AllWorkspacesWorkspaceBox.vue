@@ -48,10 +48,10 @@
         </div>
         <div class="workspace-box__meta">
           <span class="workspace-box__meta-text"
-            >{{ $t('allWorkspaces.membersCount', { count: memberCount })
+            >{{ counted('allWorkspaces.membersCount', memberCount)
             }}<span class="workspace-box__meta-separator">&#8226;</span
             >{{
-              $t('allWorkspaces.itemsCount', { count: totalApplicationCount })
+              counted('allWorkspaces.itemsCount', totalApplicationCount)
             }}</span
           >
           <template
@@ -195,6 +195,7 @@ import CreateApplicationContext from '@jadawel/modules/core/components/applicati
 import SearchHighlight from '@jadawel/modules/core/components/SearchHighlight'
 import AllWorkspacesApplicationCard from '@jadawel/modules/core/components/allWorkspaces/AllWorkspacesApplicationCard'
 import { SORT_BY_LAST_VIEWED } from '@jadawel/modules/core/utils/allWorkspaces'
+import { counted } from '@jadawel/modules/core/utils/plural'
 
 const COMPACT_APPLICATION_LIMIT = 3
 
@@ -338,6 +339,9 @@ export default {
     },
   },
   methods: {
+    counted(key, count) {
+      return counted(this, key, count)
+    },
     pluginComponents(hook) {
       return Object.values(this.$registry.getAll('plugin'))
         .flatMap((plugin) => plugin[hook](this.workspace))

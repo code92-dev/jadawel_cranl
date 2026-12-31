@@ -42,9 +42,11 @@
               </div>
               <div class="workspace-box__meta">
                 <span class="workspace-box__meta-text">{{
-                  $t('allWorkspaces.membersCount', {
-                    count: workspace.users?.length ?? 0,
-                  })
+                  counted(
+                    { $t, $te, $i18n },
+                    'allWorkspaces.membersCount',
+                    workspace.users?.length ?? 0
+                  )
                 }}</span>
               </div>
             </div>
@@ -122,6 +124,7 @@ import { useHead, useNuxtApp } from '#imports'
 import WorkspaceMemberInviteModal from '@jadawel/modules/core/components/workspace/WorkspaceMemberInviteModal'
 import { getRoleTranslations } from '@jadawel/modules/core/store/workspace'
 import { SIDEBAR_TYPES } from '@jadawel/modules/core/utils/constants'
+import { counted } from '@jadawel/modules/core/utils/plural'
 import { collatedStringCompare } from '@jadawel/modules/core/utils/string'
 
 definePageMeta({
