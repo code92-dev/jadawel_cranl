@@ -102,6 +102,9 @@ class GuestTableRestriction(PayloadRestriction):
     # -- events --------------------------------------------------------------
 
     def is_outdated_by(self, payload: Payload) -> bool:
+        if payload.get("type") == "view_field_options_updated":
+            # What a form asks for decides whether its edit links are hidden.
+            return any("enabled" in item for item in payload["field_options"].values())
         if payload.get("type") not in FIELD_EVENTS:
             return False
         field = payload.get("field") or {}

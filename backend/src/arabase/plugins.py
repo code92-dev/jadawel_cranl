@@ -35,19 +35,28 @@ class ArabasePlugin(Plugin):
 
     def is_visitor_of_table(self, user, table):
         """Core hook: a guest gets no view by its address that isn't shared, because
-        what is served there still has the fields that are hidden from them. A viewer
-        does: the edit link is taken out of the answer."""
+        what is served there still has the fields that are hidden from them. An edit
+        link makes no difference: it is taken out of the answer."""
 
-        from arabase.table_access.hidden_fields import hidden_field_ids_for_guest
+        from arabase.table_access.hidden_fields import field_ids_outside_the_grant
 
-        return bool(hidden_field_ids_for_guest(user, table))
+        return bool(field_ids_outside_the_grant(user, table))
 
     def may_write_by_form(self, user, table):
-        """Core hook: a viewer changes nothing as a member of the workspace."""
+        """Core hook: a viewer changes nothing as a member of the workspace, and
+        neither does a guest who only reads the table."""
 
-        from arabase.permissions.viewer_role import is_viewer
+        from arabase.permissions.edit_row_links import may_write_rows
 
-        return not is_viewer(user, table.database.workspace_id)
+        return may_write_rows(user, table)
+
+    def may_edit_row_by_form(self, user, form):
+        """Core hook: the link of a row gives nobody who is signed in more than they
+        have without it."""
+
+        from arabase.permissions.edit_row_links import is_edit_link_out_of_reach
+
+        return not is_edit_link_out_of_reach(user, form.table, form)
 
     def get_user_ids_without_field(self, user_ids, table, field_id):
         """Core hook: the same for one field and the recipients of a notification."""

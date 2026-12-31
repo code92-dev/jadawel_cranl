@@ -2381,7 +2381,7 @@ gave the idea of one formula; nothing was copied.
 | File | Change | Reason |
 | ---- | ------ | ------ |
 | `backend/src/jadawel/contrib/database/api/views/utils.py` | Asks the plugins `may_write_by_form(user, table)` | A form that isn't shared is no way around the role |
-| `backend/src/jadawel/contrib/database/api/views/form/views.py` | Submitting and uploading treat a viewer as a visitor; an edit row link is refused for a signed-in viewer | Those two ways to change a row check no operation |
+| `backend/src/jadawel/contrib/database/api/views/form/views.py` | Submitting and uploading treat a viewer, and a guest who only reads, as a visitor; an edit row link is refused for whoever is signed in and may not do as much without it (`may_edit_row_by_form(user, form)`) | Those two ways to change a row check no operation |
 | `backend/src/jadawel/config/settings/base.py` | `EditLinkMiddleware` as the innermost middleware | A data source, a stored result or a pasted text gave a viewer an edit row link |
 | `backend/src/jadawel/ws/consumers.py` | `send_json()` lets a plugin filter every realtime message (`filter_realtime_message`) | Same, for an open window |
 | `backend/src/jadawel/contrib/database/api/views/utils.py`, `contrib/database/mcp/services.py` | The hook `get_hidden_field_ids` takes several tables | The schema of many tables asked once per table |

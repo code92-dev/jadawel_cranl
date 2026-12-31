@@ -314,7 +314,7 @@ def test_the_filter_asks_once_for_many_links(world, django_assert_num_queries):
         for number in range(20)
     ]
 
-    with django_assert_num_queries(2):
+    with django_assert_num_queries(3):
         assert without_edit_links(world.viewer, rows) == [{}] * 20
 
 
