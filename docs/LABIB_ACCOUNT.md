@@ -58,6 +58,8 @@ other work in it. The tools are reading and changing databases and pages, and un
 Deleting is left out; the person can add it under Settings → Connected assistants, and
 it stays when they connect again.
 
+Someone new also finds it after "Continue with Labib", before connecting anything.
+
 A connection made this way has a `LabibConnection` row. The name of a connection says
 nothing, because any app can call itself Labib.
 
