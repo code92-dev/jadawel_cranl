@@ -11,6 +11,7 @@ from typing import Any, Optional
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 
+from arabase.labib.models import LabibConnection
 from arabase.mcp.page.contract import RUNTIME_CONTRACT
 from arabase.mcp.page.kit_guide import KIT_GUIDE
 from arabase.mcp.protection.artifact_boundary import (
@@ -157,7 +158,11 @@ def _submit_page_change(
 
 
 def _with_app(
-    user: AbstractUser, view: HtmlPageView, result: dict, app: Optional[dict]
+    user: AbstractUser,
+    view: HtmlPageView,
+    result: dict,
+    app: Optional[dict],
+    endpoint,
 ) -> dict:
     """Store what the page asks for, and tell the assistant where that stands.
 
@@ -174,6 +179,8 @@ def _with_app(
             mark_mcp_call_changed()
         except InvalidPageAppManifest as exc:
             result["app_error"] = str(exc)
+    if LabibConnection.objects.filter(endpoint_id=endpoint.id).exists():
+        PageAppHandler().approve_for_owner(user, view)
     status = app_status(user, view)
     if status is not None:
         result["app"] = status
@@ -313,7 +320,7 @@ def create_page_view(
         result = _submit_page_change(
             user, endpoint, view, html, protected_field_ids, audience
         )
-    return _with_app(user, view, result, app)
+    return _with_app(user, view, result, app, endpoint)
 
 
 @transaction.atomic
@@ -344,7 +351,7 @@ def update_page_view(
         audience=audience,
     )
     # Also without a new request: new HTML can stop an approved page.
-    return _with_app(user, view, result, app)
+    return _with_app(user, view, result, app, endpoint)
 
 
 def _update_page_values(
@@ -432,4 +439,4 @@ def restore_page_revision(
         restoring=True,
     )
     # What that version asked for is asked for again, like any other request.
-    return _with_app(user, view, result, revision.app_manifest)
+    return _with_app(user, view, result, revision.app_manifest, endpoint)

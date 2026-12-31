@@ -14,6 +14,16 @@ question the log still answers is "did we author this, or inherit it?", which is
 decides how an upstream CVE gets applied. **Merge risk** columns in older entries are
 kept as written for the historical record.
 
+## One account for Labib and Jadawel (2026-12-31)
+
+How it works is in `docs/LABIB_ACCOUNT.md`.
+
+| File | Change | Reason |
+| ---- | ------ | ------ |
+| `backend/src/jadawel/config/settings/base.py` | `LABIB_PUBLIC_KEY` and `LABIB_URL` | Whose passes are accepted, and where Labib is |
+| `web-frontend/modules/core/components/auth/Login.vue` | `LabibLogin` above the other ways to sign in | Accounts made through Labib have no password |
+| `Caddyfile` | `/labib` can't be framed, like `/mcp-authorize` | Another site could trick someone into a click |
+
 ## Security pass: Baserow 2.3–3.0 fixes and the fork's own findings (2026-12-30)
 
 Every security and data-loss fix that Baserow released in its free core after 2.2.2

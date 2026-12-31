@@ -1414,6 +1414,24 @@
     "you": "You",
     "adminsOnly": "Only the admins of this workspace can see its members."
   },
+  "labib": {
+    "pageTitle": "Labib and Jadawel",
+    "connecting": "Connecting Labib to Jadawel…",
+    "signingIn": "Signing you in to Jadawel…",
+    "switchTitle": "Which account do you want to use?",
+    "switchText": "Your Labib account is {labib}. In this browser you are signed in to Jadawel as {current}.",
+    "useLabib": "Use my Labib account",
+    "stay": "Stay in this account",
+    "signInTitle": "You already have a Jadawel account",
+    "signInText": "Sign in to {email} once. After that, Labib opens it for you.",
+    "signIn": "Sign in",
+    "failed": "That didn't work",
+    "passInvalid": "This link has expired or was used before. Go back to Labib and press Connect again.",
+    "accountUnavailable": "This Jadawel account can't be used, or new accounts are closed here. Contact support for help.",
+    "tryAgain": "Jadawel didn't answer. Check your connection and try again.",
+    "retry": "Try again",
+    "login": "Continue with Labib"
+  },
   "mcpAuthorize": {
     "pageTitle": "Connect an AI app",
     "title": "{client} wants to connect to Jadawel",

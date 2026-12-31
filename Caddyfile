@@ -146,9 +146,10 @@ EOF
     # the framing, and the application builder previews pages in a same-origin
     # iframe, which `'none'` would break.
     #
-    # `/mcp-authorize` is where a person lets an AI app in, so it gets `'none'` below.
+    # `/mcp-authorize` and `/labib` are where a person lets an AI app in, so they get
+    # `'none'` below.
     @app_only {
-        not path /form/* /public/* /media/* /api/webhooks/* /mcp-authorize /mcp-authorize/*
+        not path /form/* /public/* /media/* /api/webhooks/* /mcp-authorize /mcp-authorize/* /labib
     }
     # `>` replaces the field instead of adding to it. Django sends its own
     # `X-Frame-Options: DENY` on API responses, and without this a request that
@@ -159,7 +160,7 @@ EOF
         >X-Frame-Options "SAMEORIGIN"
     }
 
-    @mcp_consent path /mcp-authorize /mcp-authorize/*
+    @mcp_consent path /mcp-authorize /mcp-authorize/* /labib
     header @mcp_consent {
         >Content-Security-Policy "frame-ancestors 'none'"
         >X-Frame-Options "DENY"

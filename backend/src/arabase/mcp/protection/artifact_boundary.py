@@ -25,10 +25,12 @@ from arabase.mcp.protection.artifact_fingerprints import (
 from arabase.mcp.protection.models import (
     ArtifactApproval,
     ArtifactAudience,
+    ArtifactAuditEvent,
     ArtifactDraft,
     ArtifactDraftStatus,
     ArtifactManifestField,
     HtmlPageArtifactState,
+    MCPProtectedField,
 )
 from arabase.mcp.protection.policy_state import (
     get_mcp_protection_policy_state,
@@ -273,6 +275,58 @@ def _first_endpoint(*candidates: Callable[[], Any]) -> Any:
     return None
 
 
+def keep_protected_pages_closed(sender, instance: MCPEndpoint, **kwargs) -> None:
+    """Before a connection is deleted: remember which of its pages it protected.
+
+    An update and not a new audit event, as the pages may be going in the same delete.
+    """
+
+    if not MCPProtectedField.objects.filter(policy__endpoint_id=instance.id).exists():
+        return
+    states = HtmlPageArtifactState.objects.select_related("view__table").filter(
+        endpoint_id=instance.id, public_only=False
+    )
+    for state in states:
+        try:
+            protected = bool(protected_output_for_view(state.view, instance))
+        except (ArtifactExposureBlocked, SafeMCPToolError):
+            protected = True
+        if protected:
+            HtmlPageArtifactState.objects.filter(id=state.id).update(public_only=True)
+
+
+def _connection_gone_and_nothing_protected(
+    view: HtmlPageView, state: HtmlPageArtifactState
+) -> bool:
+    """Whether a page whose connection was removed may simply stay open.
+
+    Removing a connection deletes its policy, drafts and approvals, so there is
+    nothing left to check the page against. What was true when its document was last
+    written is still in the audit trail, and what was protected later in the state
+    (``keep_protected_pages_closed``). It also stays closed while another connection
+    of the workspace protects anything the page shows.
+    """
+
+    if state.public_only:
+        return False
+    last = (
+        ArtifactAuditEvent.objects.filter(view_id=view.id)
+        .order_by("-created_on", "-id")
+        .first()
+    )
+    if (
+        last is None
+        or last.event_type != "public_only_published"
+        or last.metadata.get("protected_output_count") != 0
+    ):
+        return False
+    protecting = MCPEndpoint.objects.filter(
+        workspace_id=view.table.database.workspace_id,
+        id__in=MCPProtectedField.objects.values("policy__endpoint_id"),
+    )
+    return not any(protected_output_for_view(view, endpoint) for endpoint in protecting)
+
+
 def _nothing_to_protect(view: HtmlPageView, state: HtmlPageArtifactState) -> bool:
     """Whether a page without an approval is simply one with no protected output.
 
@@ -287,7 +341,9 @@ def _nothing_to_protect(view: HtmlPageView, state: HtmlPageArtifactState) -> boo
         if endpoint is not None
     ]
     try:
-        return bool(endpoints) and not any(
+        if not endpoints:
+            return _connection_gone_and_nothing_protected(view, state)
+        return not any(
             protected_output_for_view(view, endpoint) for endpoint in endpoints
         )
     except (ArtifactExposureBlocked, SafeMCPToolError):
@@ -495,6 +551,8 @@ def _runtime_access(
         lambda: _endpoint_of(_latest_draft(view.id)),
     )
     if endpoint is None:
+        if _connection_gone_and_nothing_protected(view, state):
+            return ArtifactRuntimeAccess(required=False), state, approval
         raise ArtifactExposureBlocked()
     output_fields = protected_output_for_view(view, endpoint)
     if not output_fields:

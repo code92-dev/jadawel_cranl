@@ -574,6 +574,13 @@ def _endpoint_changed(sender, instance: MCPEndpoint, created: bool, **kwargs):
 
 
 def connect_mcp_protection_lifecycle() -> None:
+    from arabase.mcp.protection.artifact_boundary import keep_protected_pages_closed
+
+    pre_delete.connect(
+        keep_protected_pages_closed,
+        sender=MCPEndpoint,
+        dispatch_uid="arabase_keep_protected_pages_closed",
+    )
     post_save.connect(
         create_empty_mcp_protection_policy,
         sender=MCPEndpoint,
