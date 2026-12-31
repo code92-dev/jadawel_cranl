@@ -8,9 +8,9 @@ and an email queue that does not block other work. The general procedure is in
 | | |
 | --- | --- |
 | Live now, and the rollback target | `ghcr.io/code92-dev/jadawel_cranl@sha256:e9b55fc5a56414e760fc0467b00d66beea5b97b312ea452fd7cbc4263cb77092` (`2.3.29`) |
-| Commit to release | TO FILL IN |
+| Commit to release | `73df2d1e` |
 | Tag | `2.4.0` |
-| New image | TO FILL IN |
+| New image | `ghcr.io/code92-dev/jadawel_cranl@sha256:58fd5fe4bd23ebf7acb1a1ae10d75acd5f80fed62c18bbd513c3208336a476c6` |
 
 **It changes the database**, by adding only: core `0121` and `0122`, builder `0072`,
 automation `0033` to `0035`, integrations `0033`, arabase `0025` to `0027`, and the
@@ -77,8 +77,11 @@ working until the new image is back; pages with an approval show without their d
 
 A complete image was built from the joined code and run with the root `Dockerfile`, 2 GB
 of memory, Postgres 16 and Redis 7, on one database with sample data: 2.3.29, the new
-image, 2.3.29, the new image. The only later change to the app is one Arabic label. No
-rows were lost in any switch.
+image, 2.3.29, the new image. No rows were lost in
+any switch. Later changes to the app: one Arabic label, and AI connections that recover
+after a restart of the database. With the last one, the first start was rehearsed again
+(21 of 21 checks), and then Postgres was restarted: 18 of 18 connections worked afterwards,
+where the build before it failed all of them.
 
 | | New image, first start | Back to 2.3.29 | New image again |
 | --- | --- | --- | --- |
