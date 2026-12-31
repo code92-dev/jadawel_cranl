@@ -5,7 +5,7 @@
       required
       class="margin-bottom-2"
       :label="$t('gotoNodeForm.destinationLabel')"
-      :helper-text="$t('gotoNodeForm.destinationHelper', { max: maxJumps })"
+      :helper-text="destinationHelper"
       :error-message="
         isDestinationInvalid ? $t('nodeType.gotoDestinationInvalid') : ''
       "
@@ -38,6 +38,7 @@
 </template>
 
 <script>
+import { counted } from '@jadawel/modules/core/utils/plural'
 import form from '@jadawel/modules/core/mixins/form'
 import InjectedFormulaInput from '@jadawel/modules/core/components/formula/InjectedFormulaInput'
 
@@ -61,8 +62,12 @@ export default {
   },
   computed: {
     CONDITION_EXAMPLE: () => CONDITION_EXAMPLE,
-    maxJumps() {
-      return this.$config.public.automationMaxJumpsPerRun
+    destinationHelper() {
+      return counted(
+        this,
+        'gotoNodeForm.destinationHelper',
+        this.$config.public.automationMaxJumpsPerRun
+      )
     },
     destinations() {
       const { node, workflow, automation } = this.applicationContext

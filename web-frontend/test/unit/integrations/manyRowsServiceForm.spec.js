@@ -1,4 +1,6 @@
 import { TestApp } from '@jadawel/test/helpers/testApp'
+import { flushPromises } from '@vue/test-utils'
+import AutomationBuilderFormulaInput from '@jadawel/modules/automation/components/AutomationBuilderFormulaInput'
 import LocalJadawelManyRowsServiceForm from '@jadawel/modules/integrations/localJadawel/components/services/LocalJadawelManyRowsServiceForm'
 
 const FormulaInput = {
@@ -24,7 +26,7 @@ describe('the steps that save many rows', () => {
 
   const serviceType = (type) => testApp._app.$registry.get('service', type)
 
-  const mount = (type) => {
+  const mount = (type, provide = {}) => {
     const application = testApp.store.getters['application/getAll'][0]
     return testApp.mount(LocalJadawelManyRowsServiceForm, {
       props: {
@@ -36,6 +38,7 @@ describe('the steps that save many rows', () => {
         provide: {
           formulaComponent: FormulaInput,
           applicationContext: { application },
+          ...provide,
         },
         // The texts aren't loaded in a test, so show what they are given.
         mocks: {
@@ -72,6 +75,57 @@ describe('the steps that save many rows', () => {
       integration_id: null,
       table_id: 6,
       rows: { formula: "'[]'" },
+    })
+  })
+
+  test('the list of an earlier step can be chosen as a whole', async () => {
+    const reader = {
+      id: 7,
+      type: 'local_jadawel_list_rows',
+      label: 'Find rows',
+      service: {
+        id: 17,
+        schema: {
+          type: 'array',
+          title: 'Rows',
+          items: {
+            type: 'object',
+            properties: { field_1: { title: 'Name', type: 'string' } },
+          },
+        },
+      },
+    }
+    const node = { id: 8, type: 'local_jadawel_create_rows', service: {} }
+    const workflow = {
+      id: 1,
+      nodes: [reader, node],
+      nodeMap: { 7: reader, 8: node },
+      graph: { 0: 7, 7: { next: { '': [8] } }, 8: {} },
+    }
+    const wrapper = await mount('local_jadawel_create_rows', {
+      formulaComponent: AutomationBuilderFormulaInput,
+      dataProvidersAllowed: ['previous_node'],
+      applicationContext: { automation, workflow, node },
+    })
+    const field = wrapper.findComponent({ name: 'FormulaInputField' })
+    expect(field.props('mode')).toBe('simple')
+    field.vm.isFocused = true
+    await flushPromises()
+    wrapper
+      .findComponent({ name: 'FormulaInputExplorerContext' })
+      .findComponent({ name: 'Context' })
+      .vm.show(field.element, 'bottom', 'left')
+    await flushPromises()
+
+    const list = wrapper
+      .findAllComponents({ name: 'NodeExplorerContent' })
+      .find((item) => item.props('path') === 'previous_node.7')
+    await list.find('.data-explorer-node__select-node').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.emitted('values-changed').at(-1)[0].rows).toMatchObject({
+      formula: "get('previous_node.7')",
+      mode: 'simple',
     })
   })
 

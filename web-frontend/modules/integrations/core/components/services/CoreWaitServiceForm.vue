@@ -4,9 +4,7 @@
       small-label
       required
       :label="$t('coreWaitServiceForm.secondsLabel')"
-      :helper-text="
-        $t('coreWaitServiceForm.secondsHelper', { hours: maxHours })
-      "
+      :helper-text="secondsHelper"
     >
       <InjectedFormulaInput
         v-model="values.seconds"
@@ -17,6 +15,7 @@
 </template>
 
 <script>
+import { counted } from '@jadawel/modules/core/utils/plural'
 import form from '@jadawel/modules/core/mixins/form'
 import InjectedFormulaInput from '@jadawel/modules/core/components/formula/InjectedFormulaInput'
 
@@ -35,10 +34,14 @@ export default {
   },
   computed: {
     PLACEHOLDER: () => PLACEHOLDER,
-    /** The longest wait the backend accepts, in hours. */
-    maxHours() {
+    /** Has the longest wait the backend accepts. */
+    secondsHelper() {
       const hours = this.$config.public.automationWaitMaxSeconds / 3600
-      return Math.round(hours * 100) / 100
+      return counted(
+        this,
+        'coreWaitServiceForm.secondsHelper',
+        Math.round(hours * 100) / 100
+      )
     },
   },
 }

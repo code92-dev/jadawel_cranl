@@ -54,6 +54,7 @@
 import { useStore } from 'vuex'
 import moment from '@jadawel/modules/core/moment'
 import { getUserTimeZone } from '@jadawel/modules/core/utils/date'
+import { countedBy } from '@jadawel/modules/core/utils/plural'
 import { notifyIf } from '@jadawel/modules/core/utils/error'
 import { ResponseErrorMessage } from '@jadawel/modules/core/plugins/clientHandler'
 
@@ -212,9 +213,11 @@ const totalRunTimeMessage = computed(() => {
       return app.$i18n.t('historySidePanel.completedInLessThanSecond')
     } else {
       const deltaSeconds = deltaMs / 1000
-      return app.$i18n.t('historySidePanel.completedInSeconds', {
-        s: Math.floor(deltaSeconds),
-      })
+      return countedBy(
+        app.$i18n,
+        'historySidePanel.completedInSeconds',
+        Math.floor(deltaSeconds)
+      )
     }
   }
 })

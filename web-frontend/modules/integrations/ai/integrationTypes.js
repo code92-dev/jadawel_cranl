@@ -1,3 +1,4 @@
+import { countedBy } from '@jadawel/modules/core/utils/plural'
 import { IntegrationType } from '@jadawel/modules/core/integrationTypes'
 import AIForm from '@jadawel/modules/integrations/ai/components/integrations/AIForm'
 
@@ -22,9 +23,11 @@ export class AIIntegrationType extends IntegrationType {
       return this.app.$i18n.t('aiIntegrationType.inheritingWorkspace')
     }
 
-    return this.app.$i18n.t('aiIntegrationType.overridingProviders', {
-      count: overrideCount,
-    })
+    return countedBy(
+      this.app.$i18n,
+      'aiIntegrationType.overridingProviders',
+      overrideCount
+    )
   }
 
   get formComponent() {

@@ -112,7 +112,10 @@
     "statusErrorBadge": "Failed",
     "statusDisabled": "Disabled by Jadawel",
     "successfulRuns": "Successful runs",
-    "completedInSeconds": "Completed in {s} seconds.",
+    "completedInSeconds": {
+      "one": "Completed in 1 second.",
+      "other": "Completed in {count} seconds."
+    },
     "completedInLessThanSecond": "Completed in less than 1 second.",
     "running": "Running for {at}s",
     "cancelRun": "Cancel this workflow run",
@@ -144,8 +147,14 @@
     "responseLabel": "Response",
     "iterationLabel": "Iterate on items",
     "defaultEdgeLabelFallback": "Default",
-    "routerWithOutputNodesDeleteError": "Cannot be deleted until its {outputCount} output nodes are removed.",
-    "routerWithOutputNodesReplaceError": "Cannot be replaced until its {outputCount} output nodes are removed.",
+    "routerWithOutputNodesDeleteError": {
+      "one": "Cannot be deleted until its output node is removed.",
+      "other": "Cannot be deleted until its {count} output nodes are removed."
+    },
+    "routerWithOutputNodesReplaceError": {
+      "one": "Cannot be replaced until its output node is removed.",
+      "other": "Cannot be replaced until its {count} output nodes are removed."
+    },
     "iteratorWithChildrenNodesDeleteError": "Cannot be deleted until its child nodes are removed.",
     "iteratorWithChildrenNodesReplaceError": "Cannot be replaced until its child nodes are removed.",
     "periodicTriggerLabel": "Periodic trigger",
@@ -160,7 +169,10 @@
   },
   "startWorkflowNodeForm": {
     "workflowLabel": "Workflow to start",
-    "workflowHelper": "This workflow doesn't wait for it. Workflows can start each other in a chain of {max} runs at most.",
+    "workflowHelper": {
+      "one": "This workflow doesn't wait for it. Workflows can start each other in a chain of 1 run at most.",
+      "other": "This workflow doesn't wait for it. Workflows can start each other in a chain of {count} runs at most."
+    },
     "notStartable": "Only a workflow that starts on a schedule or with a web request can be started by another one.",
     "notPublished": "This workflow is not published, or it is paused. This step fails until that changes.",
     "payloadLabel": "Data to pass on",
@@ -168,7 +180,10 @@
   },
   "gotoNodeForm": {
     "destinationLabel": "Step to go back to",
-    "destinationHelper": "The run continues from there. A run can go back {max} times at most.",
+    "destinationHelper": {
+      "one": "The run continues from there. A run can go back once at most.",
+      "other": "The run continues from there. A run can go back {count} times at most."
+    },
     "destinationEmpty": "There is no step before this one to go back to.",
     "conditionLabel": "Only when this is true",
     "conditionHelper": "Without a condition it always goes back, until the run is stopped at the limit."

@@ -1,3 +1,5 @@
+import { unref } from 'vue'
+
 /**
  * Plural selection that is actually correct in Arabic.
  *
@@ -57,7 +59,13 @@ export function pluralKeys(base, locale, count) {
  * anything with `$t`, `$te` and `$i18n`.
  */
 export function counted(vm, base, count, values = {}) {
-  const keys = pluralKeys(base, vm.$i18n.locale, count)
+  const keys = pluralKeys(base, unref(vm.$i18n.locale), count)
   const key = keys.find((candidate) => vm.$te(candidate)) || keys.at(-1)
   return vm.$t(key, { count, ...values })
+}
+
+/** The same outside of a component, where only `app.$i18n` is at hand. */
+export function countedBy(i18n, base, count, values = {}) {
+  const vm = { $t: i18n.t, $te: i18n.te, $i18n: i18n }
+  return counted(vm, base, count, values)
 }

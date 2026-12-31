@@ -22,8 +22,8 @@
     "dayHelper": "سيتم تشغيل سير العمل هذا يوميًا في الوقت المحدد بمنطقتك الزمنية المحلية ({timezone})",
     "weekHelper": "سيتم تشغيل سير العمل هذا كل أسبوع في اليوم والوقت المحددين في منطقتك الزمنية المحلية ({timezone})",
     "monthHelper": "سيتم تشغيل سير العمل هذا كل شهر في اليوم والوقت المحددين في منطقتك الزمنية المحلية ({timezone})",
-    "deactivatedTitle": "تم تعطيل الزناد الدوري",
-    "deactivatedText": "تم إلغاء تنشيط هذا المشغل الدوري تلقائيًا بسبب حالات الفشل المتتالية."
+    "deactivatedTitle": "عُطّل الجدول الزمني",
+    "deactivatedText": "عُطّل هذا الجدول الزمني تلقائيًا بسبب حالات الفشل المتتالية."
   },
   "localJadawelServiceForm": {
     "integrationDropdownLabel": "التكامل",
@@ -45,7 +45,13 @@
     "rowsLabel": "الصفوف",
     "rowsPlaceholder": "اختر قائمة من خطوة سابقة، أو اكتبها",
     "rowsHelper": "قائمة بأسماء الحقول، مثل {example}. تُتجاوز الحقول التي لا يمكن تغييرها.",
-    "limitHelper": "{max} صف على الأكثر دفعة واحدة. إذا تعذّر حفظ أحدها فلن يُحفظ أي منها."
+    "limitHelper": {
+      "one": "صف واحد على الأكثر دفعة واحدة. إذا تعذّر حفظ أحدها فلن يُحفظ أي منها.",
+      "two": "صفان على الأكثر دفعة واحدة. إذا تعذّر حفظ أحدها فلن يُحفظ أي منها.",
+      "few": "{count} صفوف على الأكثر دفعة واحدة. إذا تعذّر حفظ أحدها فلن يُحفظ أي منها.",
+      "many": "{count} صفًا على الأكثر دفعة واحدة. إذا تعذّر حفظ أحدها فلن يُحفظ أي منها.",
+      "other": "{count} صف على الأكثر دفعة واحدة. إذا تعذّر حفظ أحدها فلن يُحفظ أي منها."
+    }
   },
   "smtpEmailForm": {
     "smtpConfigurationMode": "تكوين SMTP",
@@ -244,8 +250,22 @@
     "defaultResultCountPlaceholder": "القيمة الافتراضية..."
   },
   "serviceRefinementForms": {
-    "filterTabTitle": "تصفية | عامل تصفية واحد | {count} عوامل تصفية",
-    "sortTabTitle": "فرز | 1 فرز | {count} أنواع",
+    "filterTabTitle": {
+      "zero": "تصفية",
+      "one": "عامل تصفية واحد",
+      "two": "عاملا تصفية",
+      "few": "{count} عوامل تصفية",
+      "many": "{count} عامل تصفية",
+      "other": "{count} عامل تصفية"
+    },
+    "sortTabTitle": {
+      "zero": "ترتيب",
+      "one": "ترتيب واحد",
+      "two": "ترتيبان",
+      "few": "{count} ترتيبات",
+      "many": "{count} ترتيبًا",
+      "other": "{count} ترتيب"
+    },
     "searchTabTitle": "بحث | 1 بحث | عمليات البحث {count}",
     "searchFieldPlaceHolder": "أدخل مصطلح البحث...",
     "noTableChosenForFiltering": "اختر جدولاً لبدء استخدام عوامل تصفية مصدر البيانات.",
@@ -263,8 +283,8 @@
     "localJadawelGetRowDescription": "قراءة صف واحد من جدول جداول.",
     "localJadawelListRows": "قائمة صفوف متعددة",
     "localJadawelListRowsDescription": "قراءة صفوف متعددة من جدول جداول.",
-    "localJadawelAggregateRows": "تلخيص الحقل",
-    "localJadawelAggregateRowsDescription": "يلخص حقلاً في جدول جداول.",
+    "localJadawelAggregateRows": "تلخيص الصفوف",
+    "localJadawelAggregateRowsDescription": "يلخص حقلًا من صفوف جدول في جداول.",
     "localJadawelCreateRow": "إنشاء صف",
     "localJadawelCreateRowDescription": "إنشاء صف جديد في جدول جداول.",
     "localJadawelUpdateRow": "تحديث صف",
@@ -310,7 +330,7 @@
     "errorSortingInError": "تم تكوين نوع واحد على الأقل بشكل خاطئ",
     "errorNoFieldSelected": "لم يتم تحديد أي حقل",
     "errorNoAggregationTypeSelected": "لم يتم تحديد نوع التجميع",
-    "corePeriodic": "الزناد الدوري",
+    "corePeriodic": "جدول زمني",
     "corePeriodicDescription": "تشغيل سير العمل على أساس دوري على فترات زمنية محددة",
     "corePeriodicErrorIntervalMissing": "مطلوب فاصل زمني.",
     "errorIterationSourceMissing": "خاصية المصدر مفقودة",
@@ -353,7 +373,13 @@
   },
   "aiIntegrationType": {
     "inheritingWorkspace": "وراثة إعدادات الذكاء الاصطناعي لمساحة العمل",
-    "overridingProviders": "تجاوز موفر {count}|تجاوز موفر {count}"
+    "overridingProviders": {
+      "one": "تجاوز إعدادات مزوّد واحد",
+      "two": "تجاوز إعدادات مزوّدين",
+      "few": "تجاوز إعدادات {count} مزوّدين",
+      "many": "تجاوز إعدادات {count} مزوّدًا",
+      "other": "تجاوز إعدادات {count} مزوّد"
+    }
   },
   "slackBotIntegrationType": {
     "slackBotSummary": "سلاك بوت",
@@ -361,6 +387,12 @@
   },
   "coreWaitServiceForm": {
     "secondsLabel": "مدة الانتظار بالثواني",
-    "secondsHelper": "الدقيقة 60 ثانية والساعة 3600 ثانية. أقصى مدة للانتظار بالساعات: {hours}."
+    "secondsHelper": {
+      "one": "الدقيقة 60 ثانية والساعة 3600 ثانية. أقصى مدة للانتظار ساعة واحدة.",
+      "two": "الدقيقة 60 ثانية والساعة 3600 ثانية. أقصى مدة للانتظار ساعتان.",
+      "few": "الدقيقة 60 ثانية والساعة 3600 ثانية. أقصى مدة للانتظار {count} ساعات.",
+      "many": "الدقيقة 60 ثانية والساعة 3600 ثانية. أقصى مدة للانتظار {count} ساعة.",
+      "other": "الدقيقة 60 ثانية والساعة 3600 ثانية. أقصى مدة للانتظار {count} ساعة."
+    }
   }
 }

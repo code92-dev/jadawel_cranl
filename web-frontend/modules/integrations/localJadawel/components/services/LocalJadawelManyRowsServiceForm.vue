@@ -16,6 +16,7 @@
     >
       <InjectedFormulaInput
         v-model="values.rows"
+        allow-node-selection
         :placeholder="$t('localJadawelManyRowsServiceForm.rowsPlaceholder')"
       />
     </FormGroup>
@@ -23,6 +24,7 @@
 </template>
 
 <script>
+import { counted } from '@jadawel/modules/core/utils/plural'
 import form from '@jadawel/modules/core/mixins/form'
 import InjectedFormulaInput from '@jadawel/modules/core/components/formula/InjectedFormulaInput'
 import LocalJadawelServiceForm from '@jadawel/modules/integrations/localJadawel/components/services/LocalJadawelServiceForm'
@@ -48,9 +50,11 @@ export default {
           // left-to-right in Arabic.
           example: `\u2066${this.serviceType.rowsExample}\u2069`,
         }),
-        this.$t('localJadawelManyRowsServiceForm.limitHelper', {
-          max: this.$config.public.automationMaxRowsPerStep,
-        }),
+        counted(
+          this,
+          'localJadawelManyRowsServiceForm.limitHelper',
+          this.$config.public.automationMaxRowsPerStep
+        ),
       ].join(' ')
     },
   },

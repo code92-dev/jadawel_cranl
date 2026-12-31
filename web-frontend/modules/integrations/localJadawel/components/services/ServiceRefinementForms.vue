@@ -17,13 +17,7 @@
       >
         <i class="header__filter-icon iconoir-filter"></i>
         <span class="header__filter-name">{{
-          $t(
-            'serviceRefinementForms.filterTabTitle',
-            {
-              count: filterCount,
-            },
-            filterCount
-          )
+          tabTitle('filterTabTitle', filterCount)
         }}</span>
       </a>
 
@@ -39,13 +33,7 @@
       >
         <i class="header__filter-icon iconoir-sort"></i>
         <span class="header__filter-name">{{
-          $t(
-            'serviceRefinementForms.sortTabTitle',
-            {
-              count: sortCount,
-            },
-            sortCount
-          )
+          tabTitle('sortTabTitle', sortCount)
         }}</span>
       </a>
 
@@ -80,7 +68,7 @@
       >
         <div class="service-form__context-content">
           <span class="service-form__context-title">
-            {{ $t('serviceRefinementForms.filterTabTitle', { count: 0 }) }}
+            {{ tabTitle('filterTabTitle', 0) }}
           </span>
           <LocalJadawelTableServiceConditionalForm
             v-if="values.table_id"
@@ -104,7 +92,7 @@
       >
         <div class="service-form__context-content">
           <span class="service-form__context-title">
-            {{ $t('serviceRefinementForms.sortTabTitle', { count: 0 }) }}
+            {{ tabTitle('sortTabTitle', 0) }}
           </span>
           <LocalJadawelTableServiceSortForm
             v-if="values.table_id"
@@ -144,7 +132,7 @@
         <Tabs>
           <Tab
             v-if="showFilter"
-            :title="$t('serviceRefinementForms.filterTabTitle', { count: 0 })"
+            :title="tabTitle('filterTabTitle', 0)"
             class="service-form__condition-form-tab"
           >
             <LocalJadawelTableServiceConditionalForm
@@ -159,7 +147,7 @@
           </Tab>
           <Tab
             v-if="showSort"
-            :title="$t('serviceRefinementForms.sortTabTitle', { count: 0 })"
+            :title="tabTitle('sortTabTitle', 0)"
             class="service-form__sort-form-tab"
           >
             <LocalJadawelTableServiceSortForm
@@ -194,6 +182,7 @@
 </template>
 
 <script>
+import { counted } from '@jadawel/modules/core/utils/plural'
 import Context from '@jadawel/modules/core/components/Context'
 import LocalJadawelTableServiceConditionalForm from '@jadawel/modules/integrations/localJadawel/components/services/LocalJadawelTableServiceConditionalForm'
 import LocalJadawelTableServiceSortForm from '@jadawel/modules/integrations/localJadawel/components/services/LocalJadawelTableServiceSortForm'
@@ -260,6 +249,9 @@ export default {
     },
   },
   methods: {
+    tabTitle(name, count) {
+      return counted(this, `serviceRefinementForms.${name}`, count)
+    },
     getContextHorizontalOffset(contentType) {
       // Calculate horizontal offset based on context width
       switch (contentType) {
