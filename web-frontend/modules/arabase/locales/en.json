@@ -966,7 +966,7 @@
     }
   },
   "formEditLink": {
-    "notAllowed": "You can view this workspace, but not change its rows, so you cannot use this link."
+    "notAllowed": "You don't have the right to change this row, so you can't use this link."
   },
   "readOnlyBadge": {
     "label": "View only",

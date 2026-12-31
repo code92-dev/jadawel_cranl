@@ -1,4 +1,6 @@
 .read-only-form {
+  cursor: not-allowed;
+
   & input,
   & .input,
   & .form-input,
@@ -8,6 +10,12 @@
   & .color-input__input,
   & .checkbox,
   & .radio,
+  & .switch,
+  & .segment-control,
+  & .form-textarea,
+  & .rich-text-editor,
+  & .image-input,
+  & .file-upload,
   & a,
   & .button,
   & .button-icon,
@@ -15,6 +23,6 @@
   & .chips {
     pointer-events: none;
     user-select: none;
-    opacity: 0.7;
+    opacity: 0.6;
   }
 }

@@ -9,6 +9,9 @@
     <p v-if="error.statusCode === 404" class="placeholder__content">
       {{ $t('errorLayout.notFound') }}
     </p>
+    <p v-else-if="error.statusCode === 403" class="placeholder__content">
+      {{ $t('errorLayout.notAllowed') }}
+    </p>
     <p v-else class="placeholder__content">{{ content }}</p>
     <div v-if="showBackButton" class="placeholder__action">
       <Button

@@ -28,7 +28,7 @@
                   "
                   class="row-history__day-separator"
                 >
-                  <span>{{ formatDateSeparator(entry.timestamp) }}</span>
+                  <span>{{ formatDateSeparator($t, entry.timestamp) }}</span>
                 </div>
                 <RowHistoryEntry
                   :entry="entry"

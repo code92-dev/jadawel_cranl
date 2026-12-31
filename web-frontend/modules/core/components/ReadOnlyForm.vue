@@ -1,5 +1,8 @@
 <template>
-  <div :class="readOnly ? 'read-only-form' : ''">
+  <div
+    :class="readOnly ? 'read-only-form' : ''"
+    :aria-disabled="readOnly ? 'true' : null"
+  >
     <slot></slot>
   </div>
 </template>

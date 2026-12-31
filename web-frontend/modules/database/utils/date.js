@@ -173,16 +173,20 @@ export const shouldDisplayDateSeparator = (items, prop, index) => {
  * Formats output for date separators when separating items based on
  * day (today, yesterday, etc.)
  *
+ * @param {Function} t The translation function
  * @param {moment} timestamp The datetime to format
  * @returns {String} The formatted timestamp
  */
-export const formatDateSeparator = (timestamp) => {
-  return moment.utc(timestamp).tz(moment.tz.guess()).calendar(null, {
-    sameDay: '[Today]',
-    lastDay: '[Yesterday]',
-    lastWeek: 'LL',
-    sameElse: 'LL',
-  })
+export const formatDateSeparator = (t, timestamp) => {
+  return moment
+    .utc(timestamp)
+    .tz(moment.tz.guess())
+    .calendar(null, {
+      sameDay: `[${t('datetime.today')}]`,
+      lastDay: `[${t('datetime.yesterday')}]`,
+      lastWeek: 'LL',
+      sameElse: 'LL',
+    })
 }
 
 /**

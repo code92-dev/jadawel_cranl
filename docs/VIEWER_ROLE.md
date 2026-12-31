@@ -77,6 +77,12 @@ gets what its author put there, a link included. So does a Viewer who opens it s
 | Automation step or data source whose integration was authorized by them | Reading steps go on, a writing step is refused. Somebody else has to authorize the integration again |
 | Public form, published automation, public page or dashboard | Unchanged: nobody is signed in there |
 
+## When the role changes while a page is open
+
+The page loads the new permissions at once, so buttons come and go, and asks the person to
+reload it. Until then it can still show what belongs to the old role, such as an edit row
+link that was already on the screen. The server decides by the new role from the start.
+
 ## Not covered
 
 - The address of an HTTP trigger can be read in the automation. Calling it runs the

@@ -78,6 +78,7 @@
 
       <div class="workspace-box__actions">
         <Button
+          v-if="canCreate"
           class="workspace-box__action"
           type="secondary"
           size="tiny"
@@ -87,6 +88,7 @@
           >{{ $t('allWorkspaces.create') }}</Button
         >
         <Button
+          v-if="canManageMembers"
           class="workspace-box__action workspace-box__action--collapsible"
           type="secondary"
           size="tiny"
@@ -160,6 +162,7 @@
           {{ $t('allWorkspaces.noApplications') }}
         </div>
         <Button
+          v-if="canCreate"
           type="secondary"
           size="small"
           icon="iconoir-plus"
@@ -291,6 +294,14 @@ export default {
     // elsewhere.
     avatarInitials() {
       return this.workspace.name.trim().charAt(0).toUpperCase()
+    },
+    // The permissions of a workspace that isn't open aren't loaded, only the role is
+    // known.
+    canCreate() {
+      return !['VIEWER', 'GUEST'].includes(this.workspace.permissions)
+    },
+    canManageMembers() {
+      return this.workspace.permissions === 'ADMIN'
     },
     memberCount() {
       return this.workspace.users?.length ?? 0

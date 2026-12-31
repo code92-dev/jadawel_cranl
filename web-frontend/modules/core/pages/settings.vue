@@ -71,6 +71,17 @@ const workspaceSettingsPageTypes = computed(() =>
   Object.values(registry.getAll('workspaceSettingsPage'))
 )
 
+/* Jadawel fork: a page that the tabs leave out can still be opened by its address. */
+const openedPageType = workspaceSettingsPageTypes.value.find(
+  (instance) => instance.getRoute(workspace.value)?.name === route.name
+)
+if (openedPageType && !openedPageType.hasPermission(workspace.value)) {
+  throw createError({
+    statusCode: 403,
+    message: $i18n.t('membersSettings.notAllowed'),
+  })
+}
+
 /* Build an array of settings page types they're permitted to view. */
 const pages = computed(() => {
   const permittedPages = workspaceSettingsPageTypes.value.filter((instance) =>

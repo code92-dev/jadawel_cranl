@@ -26,7 +26,7 @@
     "deactivatedText": "تم إلغاء تنشيط هذا المشغل الدوري تلقائيًا بسبب حالات الفشل المتتالية."
   },
   "localJadawelServiceForm": {
-    "integrationDropdownLabel": "اندماج",
+    "integrationDropdownLabel": "التكامل",
     "rowIdLabel": "معرف الصف",
     "rowIdPlaceholder": "اختر معرف صف واحد"
   },
@@ -50,7 +50,7 @@
   "smtpEmailForm": {
     "smtpConfigurationMode": "تكوين SMTP",
     "useInstanceSmtpSettings": "استخدم خادم SMTP المثيل",
-    "integrationDropdownLabel": "اندماج",
+    "integrationDropdownLabel": "التكامل",
     "fromEmail": "من البريد الإلكتروني",
     "fromEmailPlaceholder": "sender{'@'}example.com",
     "fromName": "من الاسم",
@@ -109,7 +109,7 @@
   },
   "slackWriteMessageServiceForm": {
     "alertMessage": "يجب أن يقترن هذا الإجراء بتطبيق Slack. يرجى اتباع الدليل الموجود في نافذة عمليات التكامل المنبثقة للبدء.",
-    "integrationLabel": "اندماج",
+    "integrationLabel": "التكامل",
     "channelLabel": "قناة",
     "channelPlaceholder": "أدخل اسم القناة",
     "messageLabel": "رسالة",
@@ -206,7 +206,7 @@
     "apiKeyKeepPlaceholder": "محفوظ. اكتب لاستبداله"
   },
   "aiAgentServiceForm": {
-    "integrationLabel": "اندماج",
+    "integrationLabel": "التكامل",
     "providerLabel": "مزود الذكاء الاصطناعي",
     "providerPlaceholder": "حدد موفر الذكاء الاصطناعي...",
     "modelLabel": "نموذج الذكاء الاصطناعي",

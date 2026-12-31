@@ -52,6 +52,8 @@
     "searchEverything": "Search...",
     "searching": "Searching...",
     "noResults": "No results found",
+    "rowIn": "Row in {location}",
+    "rowTitle": "Row {id}",
     "noResultsSubtitle": "We couldn't find anything matching \"{searchTerm}\"",
     "welcome": "Search everything in your workspace",
     "welcomeSubtitle": "Use the search box above to find applications, tables, fields, and more",
@@ -570,6 +572,7 @@
     "error": "Something went wrong while loading the page. Our developers have been notified of the issue. Please try to refresh or return to the homepage.",
     "backDashboard": "Back to home",
     "backLogin": "Back to login",
+    "notAllowed": "If you need this, ask an admin of the workspace.",
     "wrong": "Something went wrong",
     "refresh": "Refresh page"
   },
@@ -795,13 +798,17 @@
     "monthsAgo": "0 months ago | 1 month ago | {n} months ago",
     "yearsAgo": "0 years ago | 1 year ago | {n} years ago",
     "lessThanMinuteAgo": "less than a minute ago",
-    "justNow": "just now"
+    "justNow": "just now",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "dateAtTime": "{date} at {time}"
   },
   "crudTableSearch": {
     "search": "Search"
   },
   "membersSettings": {
     "membersTabTitle": "Members",
+    "notAllowed": "Only an admin of this workspace manages its members.",
     "invitesTabTitle": "Invites",
     "membersTable": {
       "title": "{userAmount} Members in {workspaceName}",
