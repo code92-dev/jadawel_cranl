@@ -1135,3 +1135,24 @@ def test_update_node_error_policy(api_client, data_fixture):
         **get_api_kwargs(token),
     )
     assert response.json()["on_failure"] == "stop"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "service",
+    [{"type": "local_jadawel_create_row"}, {"type": ["wait"]}, {}, "wait", 1],
+)
+def test_update_node_with_an_unknown_service_type(api_client, data_fixture, service):
+    user, token = data_fixture.create_user_and_token()
+    workflow = data_fixture.create_automation_workflow(user)
+    node = data_fixture.create_local_jadawel_create_row_action_node(workflow=workflow)
+
+    response = api_client.patch(
+        reverse(API_URL_ITEM, kwargs={"node_id": node.id}),
+        {"service": service},
+        **get_api_kwargs(token),
+    )
+
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json()["error"] == "ERROR_REQUEST_BODY_VALIDATION"
+    assert "service" in response.json()["detail"]
