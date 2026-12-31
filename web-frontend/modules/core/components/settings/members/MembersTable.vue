@@ -10,10 +10,7 @@
     >
       <template #title>
         {{
-          $t('membersSettings.membersTable.title', {
-            userAmount: workspace.users.length || 0,
-            workspaceName: workspace.name,
-          })
+          counted('membersSettings.membersTable.title', workspace.users.length)
         }}
       </template>
       <template #header-right-side>
@@ -68,6 +65,7 @@
 import { mapGetters } from 'vuex'
 import { clone } from '@jadawel/modules/core/utils/object'
 import { notifyIf } from '@jadawel/modules/core/utils/error'
+import { counted } from '@jadawel/modules/core/utils/plural'
 
 import CrudTable from '@jadawel/modules/core/components/crudTable/CrudTable'
 import WorkspaceService from '@jadawel/modules/core/services/workspace'
@@ -167,6 +165,9 @@ export default {
     },
   },
   methods: {
+    counted(key, count) {
+      return counted(this, key, count, { workspaceName: this.workspace.name })
+    },
     onRowContext({ row, event, target }) {
       event.preventDefault()
       if (target === undefined) {

@@ -10,12 +10,7 @@
       @edit-role-context="onEditRoleContext"
     >
       <template #title>
-        {{
-          $t('membersSettings.invitesTable.title', {
-            invitesAmount,
-            workspaceName: workspace.name,
-          })
-        }}
+        {{ counted('membersSettings.invitesTable.title', invitesAmount) }}
       </template>
       <template #header-right-side>
         <Button
@@ -48,6 +43,7 @@
 
 <script>
 import { notifyIf } from '@jadawel/modules/core/utils/error'
+import { counted } from '@jadawel/modules/core/utils/plural'
 import CrudTable from '@jadawel/modules/core/components/crudTable/CrudTable'
 import WorkspaceService from '@jadawel/modules/core/services/workspace'
 import CrudTableColumn from '@jadawel/modules/core/crudTable/crudTableColumn'
@@ -144,6 +140,9 @@ export default {
     this.$bus.$off('invite-submitted', this.inviteSubmitted)
   },
   methods: {
+    counted(key, count) {
+      return counted(this, key, count, { workspaceName: this.workspace.name })
+    },
     onRowContext({ row, event, target }) {
       event.preventDefault()
       if (target === undefined) {

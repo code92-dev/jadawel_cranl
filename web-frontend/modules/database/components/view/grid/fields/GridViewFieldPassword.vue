@@ -9,7 +9,7 @@
       <div class="grid-field-password__dots">
         {{ value ? '••••••••••' : '' }}
       </div>
-      <div class="grid-field-password__link">
+      <div v-if="!readOnly" class="grid-field-password__link">
         <a @click="edit()">
           {{ value ? $t('action.change') : $t('action.set') }}
         </a>

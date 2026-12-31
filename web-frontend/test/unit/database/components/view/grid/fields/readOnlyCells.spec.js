@@ -1,6 +1,7 @@
 import flushPromises from 'flush-promises'
 
 import { TestApp } from '@jadawel/test/helpers/testApp'
+import RowEditFieldPassword from '@jadawel/modules/database/components/row/RowEditFieldPassword'
 
 const PNG = { type: 'image/png', getAsFile: () => new File(['x'], 'x.png') }
 const option = { id: 1, value: 'One', color: 'blue' }
@@ -147,6 +148,26 @@ describe('A cell that can only be read', () => {
     expect(changes()).toEqual([])
     expect(wrapper.find('input, textarea').exists()).toBe(false)
   })
+
+  test.each([true, false])(
+    'password, read-only %s, has a link to change it only when that works',
+    async (readOnly) => {
+      await mount('password', readOnly)
+      expect(wrapper.find('a').exists()).toBe(!readOnly)
+
+      const row = await testApp.mount(RowEditFieldPassword, {
+        props: {
+          field: { id: 1, name: 'password', type: 'password' },
+          value: true,
+          readOnly,
+          rowId: 1,
+          workspaceId: 1,
+        },
+      })
+      expect(row.text()).toContain('•')
+      expect(row.find('a').exists()).toBe(!readOnly)
+    }
+  )
 
   test('file takes no dropped and no pasted picture', async () => {
     await mount('file', true)
