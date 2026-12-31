@@ -53,6 +53,26 @@ describe('the message of a run', () => {
     expect(text).toBe(`أُوقف التشغيل لأنه رجع إلى خطوة سابقة ${end}`)
   })
 
+  test.each([
+    ['ar', 0, 'لا يمكن أن تكون في الرقم منازل عشرية.'],
+    ['ar', 2, 'يجب ألا يزيد الرقم على منزلتين عشريتين.'],
+    ['en', 0, "The number can't have decimal places."],
+    ['en', 1, 'The number can have 1 decimal place at most.'],
+  ])(
+    'a setting with a wrong number, in %s with %i',
+    (locale, count, reason) => {
+      const value = details('setting_value_error', {
+        setting: details('setting_field', { name: 'Age' }),
+        error: details('value_too_many_decimals', { count }),
+      })
+      const start =
+        locale === 'ar'
+          ? 'قيمة غير صالحة في الحقل «Age»: '
+          : 'Wrong value for field “Age”: '
+      expect(show(locale, 'x', value)).toBe(start + reason)
+    }
+  )
+
   test('it has the messages in a message', () => {
     const value = details('step_failed', {
       workflow: 55,
@@ -62,7 +82,7 @@ describe('the message of a run', () => {
             row: 2,
             error: details('field_value_error', {
               field: 'عدد',
-              error: 'A valid number is required.',
+              error: details('value_not_a_number'),
             }),
           }),
           details('row_error', {
@@ -75,12 +95,12 @@ describe('the message of a run', () => {
 
     expect(show('ar', 'x', value)).toBe(
       'فشلت هذه الخطوة. الصف 2: قيمة غير صالحة للحقل «عدد»: ' +
-        'A valid number is required. الصف 4: لا يوجد في الجدول حقل باسم «Name». ' +
+        'يجب أن تكون القيمة رقمًا. الصف 4: لا يوجد في الجدول حقل باسم «Name». ' +
         'لم يُحفظ شيء.'
     )
     expect(show('en', 'x', value)).toBe(
       'This step failed. Row 2: Wrong value for field “عدد”: ' +
-        'A valid number is required. Row 4: The table has no field “Name”. ' +
+        'The value has to be a number. Row 4: The table has no field “Name”. ' +
         'Nothing was saved.'
     )
   })

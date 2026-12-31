@@ -1683,6 +1683,67 @@
     "linked_row_name_unsupported": "The rows of the linked table can't be found by their name, because of the type of its primary field. Use the ID instead.",
     "row_id_missing": "It needs the ID of the row to update as “id”.",
     "row_id_repeated": "Row {row} already has the ID {id}.",
-    "row_not_found": "The row with ID {id} does not exist."
+    "row_not_found": "The row with ID {id} does not exist.",
+    "row_breaks_rule": "The row with ID {id} breaks a rule of the table, such as a field that can't have the same value twice.",
+    "no_rows_found": "No rows were found.",
+    "setting_property": "setting “{name}”",
+    "setting_field": "field “{name}”",
+    "setting_header": "header “{name}”",
+    "setting_query_parameter": "query parameter “{name}”",
+    "setting_form_data": "form data “{name}”",
+    "setting_branch": "the condition of branch “{name}”",
+    "value_required": "A value is required.",
+    "value_invalid": "The value isn't valid.",
+    "value_wrong_kind": "The field doesn't accept this kind of value.",
+    "value_not_a_number": "The value has to be a number.",
+    "value_not_an_integer": "The value has to be a whole number.",
+    "value_negative": "The value can't be negative.",
+    "value_too_small": "The value can't be less than {min}.",
+    "value_too_large": "The value can't be more than {max}.",
+    "value_too_many_digits": {
+      "one": "The number can have 1 digit at most.",
+      "other": "The number can have {count} digits at most."
+    },
+    "value_too_many_decimals": {
+      "zero": "The number can't have decimal places.",
+      "one": "The number can have 1 decimal place at most.",
+      "other": "The number can have {count} decimal places at most."
+    },
+    "value_too_many_whole_digits": {
+      "one": "The number can have 1 digit before the decimal point at most.",
+      "other": "The number can have {count} digits before the decimal point at most."
+    },
+    "value_not_a_boolean": "The value has to be “true” or “false”.",
+    "value_not_a_text": "The value has to be a text.",
+    "value_null_character": "The value has a character that can't be saved.",
+    "value_too_long": {
+      "one": "The text can have 1 character at most.",
+      "other": "The text can have {count} characters at most."
+    },
+    "value_not_an_email": "The value has to be an email address.",
+    "value_not_a_url": "The value has to be a web address.",
+    "value_not_a_date": "The value has to be a date, such as 2026-01-31.",
+    "value_not_a_date_time": "The value has to be a date with a time, such as 2026-01-31 13:30.",
+    "value_not_a_duration": "The value has to be a duration.",
+    "value_duration_too_long": "The duration is too long.",
+    "value_not_an_option": "“{value}” isn't one of the options.",
+    "values_not_options": "These values aren't options: {values}.",
+    "value_not_a_member": "The workspace has no member with the ID {id}.",
+    "values_not_members": "The workspace has no members with these IDs: {ids}.",
+    "value_not_a_list": "The value has to be a list.",
+    "value_mixed_list": "All items of the list have to be of the same kind.",
+    "value_not_an_object": "The value has to be an object.",
+    "value_not_json": "The value isn't valid JSON.",
+    "one_linked_row": "The field can only link to one row.",
+    "file_name_invalid": "This isn't the name of an uploaded file.",
+    "files_not_found": "These files don't exist: {names}.",
+    "files_not_images": "These files aren't images: {names}.",
+    "too_many_images": {
+      "one": "The text can have 1 image at most.",
+      "other": "The text can have {count} images at most."
+    },
+    "file_unreachable": "The file {name} couldn't be reached.",
+    "file_too_large": "The file {name} is too large.",
+    "file_failed": "The file {name} couldn't be processed: {error}"
   }
 }

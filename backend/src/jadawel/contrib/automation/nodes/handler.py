@@ -7,7 +7,7 @@ from django.conf import settings
 from django.core.files.storage import Storage
 from django.db import transaction
 from django.db.models import Q, QuerySet
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.dateparse import parse_datetime
 
 from celery.canvas import Signature, chain, group
@@ -723,7 +723,12 @@ class AutomationNodeHandler(metaclass=jadawel_trace_methods(tracer)):
 
         result_data = None
         try:
-            with chain_depth(workflow_history.chain_depth + 1):
+            # In English, whatever the default language is, because the texts of errors
+            # are stored in English next to their code.
+            with (
+                chain_depth(workflow_history.chain_depth + 1),
+                translation.override("en"),
+            ):
                 dispatch_result = node_type.dispatch(node, dispatch_context)
             if dispatch_result.pending is not None:
                 return self._suspend_node(

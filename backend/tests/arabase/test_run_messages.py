@@ -3,10 +3,22 @@ import re
 from pathlib import Path
 
 from django.core.exceptions import ValidationError
+from django.core.validators import EmailValidator
+from django.utils import translation
 
 import pytest
 
-from arabase.run_messages import message_fields, message_of, run_message
+from arabase.run_messages import (
+    KNOWN_TEXTS,
+    known_message,
+    message_fields,
+    message_of,
+    run_message,
+)
+
+
+def _option(value):
+    return "value_not_an_option", {"value": value}
 
 
 def test_a_message_keeps_its_code_and_values():
@@ -50,7 +62,7 @@ def test_every_code_has_a_translation():
     if not locale.exists():
         pytest.skip("The frontend isn't here.")
 
-    codes = set()
+    codes = set(KNOWN_TEXTS)
     for path in (root / "backend/src").rglob("*.py"):
         codes |= set(
             re.findall(r'\brun_message\(\s*"(\w+)"', path.read_text(encoding="utf-8"))
@@ -58,3 +70,58 @@ def test_every_code_has_a_translation():
     translated = json.loads(locale.read_text(encoding="utf-8"))["runMessage"]
     assert len(codes) > 50
     assert codes == set(translated)
+
+
+@pytest.mark.parametrize(
+    "text,code,values",
+    [
+        ("A valid number is required.", "value_not_a_number", {}),
+        ("The value for field 7 is not a valid number", "value_not_a_number", {}),
+        (
+            "Ensure that there are no more than 2 decimal places.",
+            "value_too_many_decimals",
+            {"count": 2},
+        ),
+        ("The provided value عاجل is not a valid option.", *_option("عاجل")),
+        ('"a\nb" is not a valid choice.', *_option("a\nb")),
+        (
+            "The provided select option values ['a', 'b'] are not valid select options.",
+            "values_not_options",
+            {"values": "'a', 'b'"},
+        ),
+        ('property "rows"', "setting_property", {"name": "rows"}),
+        (
+            'Value error for field "عدد": A valid number is required.',
+            "field_value_error",
+            {"field": "عدد", "error": {"code": "value_not_a_number", "values": {}}},
+        ),
+        (
+            'Value error for field "عدد": Something new.',
+            "field_value_error",
+            {"field": "عدد", "error": "Something new."},
+        ),
+    ],
+)
+def test_the_code_of_a_known_text(text, code, values):
+    """Core and its libraries raise plain texts."""
+
+    message = known_message(text)
+
+    assert message == text
+    assert message.details == {"code": code, "values": values}
+
+
+@pytest.mark.parametrize("text", ["", "Something new.", "Say: No rows found"])
+def test_an_unknown_text_has_no_code(text):
+    assert message_fields(known_message(text)) == {
+        "message": text,
+        "message_details": None,
+    }
+
+
+def test_the_message_of_an_error_is_english_in_every_language():
+    with translation.override("ar"):
+        message = message_of(ValidationError(EmailValidator.message, code="invalid"))
+
+    assert message == "Enter a valid email address."
+    assert message.details["code"] == "value_not_an_email"

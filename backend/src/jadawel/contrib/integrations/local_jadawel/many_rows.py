@@ -12,7 +12,12 @@ from django.db.models import Q
 
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
-from arabase.run_messages import RunMessage, message_of, run_message
+from arabase.run_messages import (
+    RunMessage,
+    known_message,
+    message_of,
+    run_message,
+)
 from jadawel.contrib.database.api.fields.serializers import FileFieldRequestSerializer
 from jadawel.contrib.database.api.rows.serializers import (
     RowSerializer,
@@ -81,7 +86,7 @@ def _get_error_text(error: Exception) -> str:
         values = list(detail.values()) if isinstance(detail, dict) else detail
         # The items without an error are empty.
         detail = next((value for value in values if value), "")
-    return str(detail)
+    return known_message(str(detail))
 
 
 def _get_value_error(field: Field, error: Union[str, Exception]) -> RunMessage:

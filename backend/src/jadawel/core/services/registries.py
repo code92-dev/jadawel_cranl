@@ -11,7 +11,7 @@ from django.db import transaction
 from loguru import logger
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
-from arabase.run_messages import message_of, run_message
+from arabase.run_messages import known_message, message_of, run_message
 from jadawel.core.formula import resolve_formula
 from jadawel.core.formula.exceptions import (
     InvalidFormulaContext,
@@ -422,7 +422,7 @@ class ServiceType(
                 message = run_message(
                     "setting_value_error",
                     "Value error for {setting}: {error}",
-                    setting=label,
+                    setting=known_message(label),
                     error=message_of(e),
                 )
                 raise InvalidContextContentDispatchException(message) from e
@@ -430,7 +430,7 @@ class ServiceType(
                 message = run_message(
                     "setting_value_error",
                     "Value error for {setting}: {error}",
-                    setting=label,
+                    setting=known_message(label),
                     error=message_of(e),
                 )
                 raise InvalidContextContentDispatchException(message) from e
@@ -438,7 +438,7 @@ class ServiceType(
                 message = run_message(
                     "setting_formula_error",
                     "Error in formula for {setting}: {error}",
-                    setting=label,
+                    setting=known_message(label),
                     error=message_of(e),
                 )
                 raise ServiceImproperlyConfiguredDispatchException(message) from e
@@ -449,7 +449,7 @@ class ServiceType(
                 message = run_message(
                     "setting_unknown_error",
                     "Unknown error in formula for {setting}: {error}",
-                    setting=label,
+                    setting=known_message(label),
                     error=message_of(e),
                 )
                 raise UnexpectedDispatchException(message) from e
