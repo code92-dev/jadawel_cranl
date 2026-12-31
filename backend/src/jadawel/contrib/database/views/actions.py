@@ -2649,6 +2649,10 @@ class EditFormRowActionType(ActionType):
         row_id: int
         values: Dict[str, Any]
         fields_metadata: dict[str, Any]
+        # For the history of the row, see `arabase.rows.form_history`.
+        original_values: Dict[str, Any]
+        updated_values: Dict[str, Any]
+        updated_fields_metadata: Dict[str, Any]
 
     @classmethod
     def do(
@@ -2677,9 +2681,10 @@ class EditFormRowActionType(ActionType):
         if model is None:
             model = form.table.get_model()
 
-        row = ViewHandler().edit_form_view_row(
+        result = ViewHandler().edit_form_view_row(
             user, form, row_id, values, model, field_options
         )
+        [row] = result.updated_rows
         table = model.jadawel_table
         serialized_values, fields_metadata = serialize_row_for_action(row, model)
 
@@ -2694,6 +2699,9 @@ class EditFormRowActionType(ActionType):
             row.id,
             serialized_values,
             fields_metadata=fields_metadata,
+            original_values=result.original_rows_values_by_id[row.id],
+            updated_values=result.updated_rows_values[0],
+            updated_fields_metadata=result.updated_fields_metadata_by_row_id[row.id],
         )
         cls.register_action(user, params, scope=cls.scope(form.id), workspace=workspace)
 

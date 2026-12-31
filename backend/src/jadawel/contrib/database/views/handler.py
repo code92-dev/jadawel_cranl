@@ -56,6 +56,7 @@ from jadawel.contrib.database.fields.models import Field, LinkRowField
 from jadawel.contrib.database.fields.operations import ReadFieldOperationType
 from jadawel.contrib.database.fields.registries import field_type_registry
 from jadawel.contrib.database.rows.handler import RowHandler
+from jadawel.contrib.database.rows.types import UpdatedRowsData
 from jadawel.contrib.database.search.handler import SearchMode
 from jadawel.contrib.database.table.cache import invalidate_table_in_model_cache
 from jadawel.contrib.database.table.models import GeneratedTableModel, Table
@@ -3793,7 +3794,7 @@ class ViewHandler(metaclass=jadawel_trace_methods(tracer)):
         values: Dict[str, Any],
         model: Optional[Type[GeneratedTableModel]] = None,
         enabled_field_options: Optional[QuerySet[FormViewFieldOptions]] = None,
-    ) -> GeneratedTableModel:
+    ) -> UpdatedRowsData:
         """
         Handles when a row is edited via a form view. Only fields that are enabled
         in the form view can be updated.
@@ -3805,7 +3806,7 @@ class ViewHandler(metaclass=jadawel_trace_methods(tracer)):
         :param model: If the model is already generated, it can be provided here.
         :param enabled_field_options: If the enabled field options have already been
             fetched, they can be provided here.
-        :return: The updated row instance.
+        :return: The updated row, and its values before and after for the history.
         """
 
         table = form.table
@@ -3821,13 +3822,12 @@ class ViewHandler(metaclass=jadawel_trace_methods(tracer)):
         )
         allowed_values = extract_allowed(values, allowed_field_names)
 
-        updated_rows_data = RowHandler().force_update_rows(
+        return RowHandler().force_update_rows(
             user,
             table,
             [{"id": row_id, **allowed_values}],
             model=model,
         )
-        return updated_rows_data.updated_rows[0]
 
     def restrict_row_for_view(
         self, view: View, serialized_row: Dict[str, Any]
