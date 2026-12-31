@@ -155,6 +155,18 @@ describe('buildPageDocument', () => {
     )
   })
 
+  test("a page is told when it is in Labib's own window, and only then", () => {
+    const shown = (inLabib) =>
+      new DOMParser().parseFromString(
+        buildPageDocument('<html lang="ar"><p>hi</p></html>', CSP, '', inLabib),
+        'text/html'
+      ).documentElement
+
+    expect(shown(true).hasAttribute('data-in-labib')).toBe(true)
+    expect(shown(true).lang).toBe('ar')
+    expect(shown(false).hasAttribute('data-in-labib')).toBe(false)
+  })
+
   test('the bootstrap contains no closing script tag', () => {
     // It is inlined into <script>…</script>; a literal closer would end the
     // block early and spill the rest of the runtime into the page as markup.

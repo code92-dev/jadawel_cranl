@@ -14,7 +14,13 @@ APP_DESCRIPTION = (
 
 
 class ListPageViewsInput(BaseModel):
-    table_id: int = Field(..., description="The ID of the table to list page views of.")
+    table_id: int | None = Field(
+        None,
+        description=(
+            "The ID of the table to list page views of. Leave it out for every page "
+            "of the workspace, the last changed first."
+        ),
+    )
 
 
 class GetPageViewInput(BaseModel):

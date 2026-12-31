@@ -70,6 +70,16 @@ with what the person may do themselves. These still wait for the person:
 - a page that may load things from elsewhere;
 - a page whose approval the person took back, until they approve it again.
 
+## An app inside Labib
+
+Labib lists the pages of its workspace (`list_page_views` without a table) and opens one
+in its own window: it signs in with a pass that has only `next`, then shows
+`/page/<view id>`. Its window adds `LabibApp/<version>` to the user agent, and the page
+then leaves out Jadawel's bar (`modules/arabase/labib/inside.js`) and tells the app where
+it is: `<html data-in-labib>` in the app's own document. That name decides how the page
+looks and nothing else. The window also sets the `i18n-language` cookie to Labib's
+language, so the app opens in the same one.
+
 ## Where it is
 
 | Part | File |

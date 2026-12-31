@@ -73,7 +73,7 @@ unreadable line.
 
 | Tool | Purpose |
 |---|---|
-| `list_page_views` | Page views on a table, with share state and document size |
+| `list_page_views` | Page views on a table, with share state and document size. Without a table: all of the workspace, the last changed first, each with its table and database |
 | `get_page_view` | HTML, fields, row sample, runtime contract |
 | `create_page_view` | New page view on a table; `app` asks for tables and rights |
 | `update_page_view` | Replace the HTML; also name, row limit, CDN toggle, `app` |
@@ -314,7 +314,9 @@ webhooks and live updates work.
 **Screens** are `?screen=<key>&p_<name>=<value>`. The page can change only that part of
 the address; Back works and a link opens the same screen.
 `/page/<view id>` shows a page without Jadawel's menus, under a thin bar with Jadawel's
-logo and the page's name, for people with an account.
+logo and the page's name, for people with an account. Labib's own window
+(`LabibApp/` in its user agent) shows the page without that bar: Labib writes the name
+itself, and there is no address to be fooled by.
 
 | Endpoint, under `/api/arabase/pages/<view id>/app/` | |
 |---|---|

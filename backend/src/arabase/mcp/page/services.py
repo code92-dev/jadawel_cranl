@@ -10,6 +10,7 @@ from typing import Any, Optional
 
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
+from django.db.models.functions import Length
 
 from arabase.labib.models import LabibConnection
 from arabase.mcp.page.contract import RUNTIME_CONTRACT
@@ -60,6 +61,9 @@ from jadawel.core.models import Workspace
 # option objects, link arrays — without spending its context on a data dump.
 SAMPLE_ROW_COUNT = 5
 
+# The most pages of a workspace that are listed at once, the last changed first.
+WORKSPACE_PAGES_LIMIT = 200
+
 
 def _get_page_view(
     user: AbstractUser, workspace: Workspace, view_id: int
@@ -89,7 +93,9 @@ def _get_page_view(
     return view
 
 
-def _view_summary(user: AbstractUser, view: HtmlPageView) -> dict:
+def _view_summary(
+    user: AbstractUser, view: HtmlPageView, html_length: Optional[int] = None
+) -> dict:
     is_public = view.public and may_know_public_link(user, view.table)
     return {
         "view_id": view.id,
@@ -99,20 +105,56 @@ def _view_summary(user: AbstractUser, view: HtmlPageView) -> dict:
         "is_public": is_public,
         "public_slug": view.slug if is_public else None,
         "has_password": view.public_view_has_password,
-        "html_bytes": len(view.html),
+        "html_bytes": len(view.html) if html_length is None else html_length,
         "allow_external_resources": view.allow_external_resources,
         "row_limit": view.row_limit,
     }
 
 
 def list_page_views(
-    user: AbstractUser, workspace: Workspace, table_id: int
+    user: AbstractUser, workspace: Workspace, table_id: Optional[int] = None
 ) -> list[dict]:
+    """The pages of a table, or without one, those of the whole workspace."""
+
+    if table_id is None:
+        return _list_workspace_page_views(user, workspace)
     table = get_table(user, workspace, table_id)
     views = HtmlPageView.objects.filter(table=table, trashed=False).order_by(
         "order", "id"
     )
     return [_view_summary(user, view) for view in views]
+
+
+def _list_workspace_page_views(user: AbstractUser, workspace: Workspace) -> list[dict]:
+    """Every page the user may see here, the last changed first, each with where it
+    is. The documents themselves stay in the database: only their size is asked."""
+
+    views = ViewHandler().list_workspace_views(
+        user,
+        workspace,
+        filters=False,
+        sortings=False,
+        decorations=False,
+        group_bys=False,
+        specific=False,
+        base_queryset=HtmlPageView.objects.filter(
+            trashed=False, table__trashed=False, table__database__trashed=False
+        ),
+    )
+    views = (
+        views.defer("html")
+        .annotate(html_length=Length("html"))
+        .order_by("-updated_on", "-id")
+    )
+    return [
+        {
+            **_view_summary(user, view, view.html_length),
+            "table_name": view.table.name,
+            "database_name": view.table.database.name,
+            "updated_on": view.updated_on.isoformat(),
+        }
+        for view in views[:WORKSPACE_PAGES_LIMIT]
+    ]
 
 
 def _submit_page_change(
