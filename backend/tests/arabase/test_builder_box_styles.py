@@ -31,7 +31,7 @@ CARD = {
 
 def test_box_styles_are_computed_from_the_theme():
     assert box_style("card", JADAWEL) == CARD
-    assert box_style("tinted", JADAWEL)["style_background_color"] == "#eef5f1ff"
+    assert box_style("tinted", JADAWEL)["style_background_color"] == "#eeefefff"
     assert box_style("tinted", JADAWEL)["style_border_top_size"] == 0
     assert box_style("outlined", JADAWEL)["style_background"] == "none"
     assert box_style("plain", JADAWEL)["style_padding_left"] == 20
@@ -89,7 +89,7 @@ def test_sanad_draws_the_editors_boxes(data_fixture):
 
     run(endpoint, "update_page_element", element_id=card["id"], box_style="tinted")
     element.refresh_from_db()
-    assert element.style_background_color == "#eef5f1ff"
+    assert element.style_background_color == "#eeefefff"
     assert element.style_border_left_size == 0
 
     with pytest.raises(ValueError, match="box_style"):
