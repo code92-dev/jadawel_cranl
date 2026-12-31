@@ -1,7 +1,8 @@
 /* stylelint-disable no-descending-specificity */
 
 /* The kit's look: black, white and cold grey with touches of light blue, ruled
-   like a ledger. sage.css puts the first look back for the pages made with it.
+   like a ledger. Its dark is Labib's own warm dark, so an app opened there fits.
+   sage.css puts the first look back for the pages made with it.
    Phone first. Logical sides only, so one sheet serves both directions. */
 :root {
     color-scheme: light;
@@ -46,20 +47,20 @@
 :root[data-jd-theme='dark'] {
     color-scheme: dark;
 
-    --jd-bg: #131517;
-    --jd-surface: #1d2023;
-    --jd-raised: #25292d;
-    --jd-sunken: #181b1e;
-    --jd-ink: #f2f4f6;
-    --jd-muted: #a4abb3;
-    --jd-faint: #7b828a;
-    --jd-line: #2f3438;
-    --jd-line-strong: #656d75;
-    --jd-brand: #f2f4f6;
+    --jd-bg: #262624;
+    --jd-surface: #30302e;
+    --jd-raised: #3a3a36;
+    --jd-sunken: #2a2a28;
+    --jd-ink: #eceae2;
+    --jd-muted: #b0aea5;
+    --jd-faint: #8a8880;
+    --jd-line: #43433d;
+    --jd-line-strong: #8a8880;
+    --jd-brand: #eceae2;
     --jd-brand-strong: #fff;
-    --jd-on-brand: #17191c;
-    --jd-brand-soft: #22394a;
-    --jd-brand-ink: #e2f1fb;
+    --jd-on-brand: #262624;
+    --jd-brand-soft: #2b3d49;
+    --jd-brand-ink: #d3e8f7;
     --jd-good: #6fc095;
     --jd-good-soft: #1d3327;
     --jd-good-ink: #a9dcc0;
@@ -68,9 +69,9 @@
     --jd-warning: #e5b33d;
     --jd-warning-soft: #322a16;
     --jd-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
-    --jd-chart-1: #e1e4e7;
+    --jd-chart-1: #e5e3d8;
     --jd-chart-2: #63aee0;
-    --jd-chart-3: #7b848d;
+    --jd-chart-3: #8a8880;
     --jd-chart-4: #9aa0ea;
     --jd-chart-5: #4fb5b8;
     --jd-chart-6: #4d86bd;
