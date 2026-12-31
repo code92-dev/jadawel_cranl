@@ -2,6 +2,13 @@ import path from 'path'
 
 export const routes = [
   {
+    // Where Labib sends someone who connects it or signs in with it.
+    // docs/LABIB_ACCOUNT.md.
+    name: 'arabase-labib',
+    path: '/labib',
+    file: path.resolve(__dirname, 'pages/labib.vue'),
+  },
+  {
     // Where an AI app sends the person who signs it in. docs/MCP_SIGN_IN.md.
     name: 'arabase-mcp-authorize',
     path: '/mcp-authorize/:request?',

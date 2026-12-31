@@ -918,6 +918,13 @@ JADAWEL_MCP_OAUTH_REGISTRATION_RATE_LIMITS = _rate_limits_from_env(
     "JADAWEL_MCP_OAUTH_REGISTRATION_RATE_LIMITS", "10/m,60/h"
 )
 
+# One account for Labib and Jadawel, see docs/LABIB_ACCOUNT.md. The public half of the
+# key Labib's server signs its passes with, as 64 hex digits. Empty turns it off.
+LABIB_PUBLIC_KEY = os.getenv("JADAWEL_LABIB_PUBLIC_KEY", "").strip()
+if LABIB_PUBLIC_KEY and not re.fullmatch(r"[0-9a-fA-F]{64}", LABIB_PUBLIC_KEY):
+    raise ImproperlyConfigured("JADAWEL_LABIB_PUBLIC_KEY must be 64 hex digits.")
+LABIB_URL = _canonical_url(os.getenv("JADAWEL_LABIB_URL") or "https://run.labib.bot")
+
 # django-oauth-toolkit's migrations declare swappable dependencies on these settings,
 # and `migrate` resolves them when it checks for model changes, so they must exist.
 OAUTH2_PROVIDER_APPLICATION_MODEL = "oauth2_provider.Application"

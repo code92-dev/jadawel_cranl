@@ -248,9 +248,42 @@ class PageAppHandler:
         page_app.approved_by = user
         page_app.approved_at = timezone.now()
         page_app.approved_digest = view_digest(current)
+        page_app.withdrawn_at = None
         page_app.revision += 1
         page_app.save()
         return page_app
+
+    def approve_for_owner(self, user: AbstractUser, view: HtmlPageView) -> bool:
+        """Approve what a page asks for when the person already said yes to that: they
+        connected Labib to build their apps (`arabase.labib`).
+
+        It gives what they could give themselves, and nothing where more is at stake:
+        a page others can open with a public link, one that may load things from
+        elsewhere, or one whose approval a person took back still waits for them.
+
+        :return: Whether the page now has everything it asks for.
+        """
+
+        view = HtmlPageView.objects.get(id=view.id)
+        if view.public or view.allow_external_resources:
+            return False
+        page_app = get_page_app(view)
+        if (
+            page_app is None
+            or page_app.withdrawn_at is not None
+            or not page_app.requested_manifest["tables"]
+        ):
+            return False
+        approval = self._approval(user, view, PageAppAccess(view, user))
+        if approval["status"] == "approved":
+            return True
+        if not approval["can_approve"]:
+            return False
+        try:
+            self.approve(user, view, approval["request_digest"])
+        except PageAppApprovalRefused:
+            return False
+        return True
 
     @transaction.atomic
     def withdraw(self, user: AbstractUser, view: HtmlPageView) -> PageApp:
@@ -263,6 +296,7 @@ class PageAppHandler:
         if page_app.approved_by_id != user.id:
             _check_can_change(user, view)
         _forget_approval(page_app)
+        page_app.withdrawn_at = timezone.now()
         page_app.revision += 1
         page_app.save()
         return page_app

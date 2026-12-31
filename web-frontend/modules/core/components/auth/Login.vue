@@ -34,6 +34,7 @@
         {{ $t('login.redirecting') }}
       </div>
       <div v-else>
+        <LabibLogin v-if="!invitation" :original="computedOriginal" />
         <template v-if="!passwordLoginHidden && loginButtons.length">
           <LoginButtons
             :hide-if-no-buttons="loginButtonsCompact"
@@ -76,6 +77,7 @@ import EmailNotVerified from '@jadawel/modules/core/components/auth/EmailNotVeri
 import LoginButtons from '@jadawel/modules/core/components/auth/LoginButtons'
 import LoginActions from '@jadawel/modules/core/components/auth/LoginActions'
 import PasswordLogin from '@jadawel/modules/core/components/auth/PasswordLogin'
+import LabibLogin from '@jadawel/modules/arabase/labib/components/LabibLogin'
 import LangPicker from '@jadawel/modules/core/components/LangPicker'
 import {
   isRelativeUrl,
@@ -91,6 +93,7 @@ export default {
     TOTPLogin,
     PasswordLogin,
     LoginButtons,
+    LabibLogin,
     LangPicker,
     LoginActions,
     EmailNotVerified,

@@ -51,6 +51,16 @@ How AI apps sign in to `/mcp`. Nothing has to be set. See `docs/MCP_SIGN_IN.md`.
 | `JADAWEL_MCP_OAUTH_AUTHORIZE_RATE_LIMITS` | Sign-in requests per client IP, same format. | `30/m,300/h` |
 | `JADAWEL_MCP_OAUTH_REGISTRATION_RATE_LIMITS` | App registrations per client IP, same format. | `10/m,60/h` |
 
+### Labib
+
+One account for Labib and Jadawel, and connecting Labib in one step. See
+`docs/LABIB_ACCOUNT.md`.
+
+| Variable | Description | Default |
+|---|---|---|
+| `JADAWEL_LABIB_PUBLIC_KEY` | The public half of the key Labib's server signs with, as 64 hex digits. Empty turns this off. | empty |
+| `JADAWEL_LABIB_URL` | Where Labib's web app is. Its sign-in requests may come back to this address. | `https://run.labib.bot` |
+
 ### Outgoing email
 
 How emails wait and are sent is described in `docs/EMAIL_SETUP.md#how-emails-are-sent`.

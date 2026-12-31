@@ -157,6 +157,11 @@ class PageApp(CreatedAndUpdatedOnMixin, models.Model):
         blank=True,
         help_text="SHA-256 of the document the approval is for.",
     )
+    withdrawn_at = models.DateTimeField(
+        null=True,
+        help_text="When a person took the approval back. Until a person approves again, "
+        "nothing else may.",
+    )
     revision = models.PositiveIntegerField(
         default=1, help_text="Raised by every change, so an open page loads it again."
     )

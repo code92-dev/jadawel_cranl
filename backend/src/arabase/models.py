@@ -28,6 +28,7 @@ from arabase.integrations.local_jadawel.models import (
     LocalJadawelTableServiceAggregationSortBy,
     LocalJadawelUpcomingRows,
 )
+from arabase.labib.models import LabibAccount, LabibConnection
 from arabase.mcp.protection.models import (
     ArtifactApproval,
     ArtifactAudience,
@@ -68,6 +69,8 @@ from arabase.views.models import (
 )
 
 __all__ = [
+    "LabibAccount",
+    "LabibConnection",
     "PageApp",
     "PageAppWrite",
     "SavedDashboard",

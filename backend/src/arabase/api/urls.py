@@ -27,6 +27,7 @@ from arabase.api.generative_ai.views import (
     AdminGenerativeAIProviderView,
     AdminGenerativeAIView,
 )
+from arabase.api.labib.views import LabibView
 from arabase.api.mcp_oauth.views import (
     MCPConnectionsView,
     MCPConnectionView,
@@ -71,6 +72,7 @@ from arabase.api.views import WorkspaceActivityView, WorkspaceDatabaseStatsView
 app_name = "arabase.api"
 
 urlpatterns = [
+    re_path(r"^labib/$", LabibView.as_view(), name="labib"),
     re_path(
         r"^pages/(?P<view_id>[0-9]+)/starter/$",
         PageStarterView.as_view(),
