@@ -6,6 +6,13 @@
     @selected="selected"
   >
     <template v-if="isAppSelected(application)" #body>
+      <!-- Jadawel fork: first, because it moves itself to the body. Vue can't put
+      a link that comes back with another role in front of it. -->
+      <CreatePageModal
+        ref="createPageModal"
+        :builder="application"
+        :workspace="application.workspace"
+      ></CreatePageModal>
       <ul class="tree__subs">
         <SidebarItemBuilder
           v-for="page in orderedPages"
@@ -47,11 +54,6 @@
         <i class="tree__sub-add-icon iconoir-plus"></i>
         {{ $t('sidebarComponentBuilder.createPage') }}
       </a>
-      <CreatePageModal
-        ref="createPageModal"
-        :builder="application"
-        :workspace="application.workspace"
-      ></CreatePageModal>
     </template>
   </SidebarApplication>
 </template>

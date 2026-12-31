@@ -83,6 +83,12 @@ The page loads the new permissions at once, so buttons come and go, and asks the
 reload it. Until then it can still show what belongs to the old role, such as an edit row
 link that was already on the screen. The server decides by the new role from the start.
 
+A `Modal` or `Context` moves itself to the body. In a slot that Vue compares child by child
+(`<client-only>`, a slot with `v-if`), it goes before every element with a `v-if`: an element
+that comes back would be placed before its next sibling, which isn't there any more, and the
+page ends in an error. `test/unit/arabase/movedToBody.spec.js` looks for this in all
+templates.
+
 ## Not covered
 
 - The address of an HTTP trigger can be read in the automation. Calling it runs the
