@@ -40,6 +40,7 @@
             :workflow="workflow"
             :automation="automation"
             :selected-id="selectedNodeId"
+            :read-only="isReadOnly"
             @select="selectedNodeId = $event"
           />
         </client-only>

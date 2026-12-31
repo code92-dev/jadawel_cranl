@@ -107,6 +107,9 @@ describe('What a viewer reads', () => {
       expect(plus.attributes('style') || '').toBe(
         readOnly ? 'visibility: hidden;' : ''
       )
+      expect(
+        wrapper.find('.workflow-edge__dropzone-wrapper--read-only').exists()
+      ).toBe(readOnly)
     }
   )
 

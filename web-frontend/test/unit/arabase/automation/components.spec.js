@@ -89,6 +89,10 @@ describe('automation editor components', () => {
     await wrapper.find('.workflow-overview__next').trigger('click')
     expect(wrapper.emitted('select')[0][0]).toBe(2)
 
+    await wrapper.setProps({ readOnly: true })
+    expect(wrapper.find('.workflow-overview__next').exists()).toBe(false)
+    expect(wrapper.findAll('.workflow-overview__step')).toHaveLength(2)
+
     emailError.mockRestore()
     rowsError.mockRestore()
   })

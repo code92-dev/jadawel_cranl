@@ -5,6 +5,7 @@
       class="workflow-edge__dropzone-wrapper"
       :class="{
         'workflow-edge__dropzone-wrapper--with-next': nextNodesOnEdge.length,
+        'workflow-edge__dropzone-wrapper--read-only': readOnly,
       }"
     >
       <div
