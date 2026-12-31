@@ -6,8 +6,9 @@
       class="margin-bottom-2"
       :label="$t('gotoNodeForm.destinationLabel')"
       :helper-text="$t('gotoNodeForm.destinationHelper', { max: maxJumps })"
-      :error="isDestinationInvalid"
-      :error-message="$t('nodeType.gotoDestinationInvalid')"
+      :error-message="
+        isDestinationInvalid ? $t('nodeType.gotoDestinationInvalid') : ''
+      "
     >
       <p v-if="!destinations.length">
         {{ $t('gotoNodeForm.destinationEmpty') }}

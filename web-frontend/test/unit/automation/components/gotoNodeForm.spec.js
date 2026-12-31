@@ -78,6 +78,20 @@ describe('the step that goes back to an earlier one', () => {
     ).toBe(13)
   })
 
+  test.each([
+    [null, false],
+    [12, false],
+    [17, true],
+    [99, true],
+  ])('going back to service %s shows an error: %s', async (id, expected) => {
+    const wrapper = await mount({
+      ...nodes[5],
+      service: { ...nodes[5].service, destination_service_id: id },
+    })
+
+    expect(wrapper.find('.control__messages--error').exists()).toBe(expected)
+  })
+
   test('it needs setting up without a step it can go back to', () => {
     const { $registry } = testApp._app
     const next = (destinationId) => {

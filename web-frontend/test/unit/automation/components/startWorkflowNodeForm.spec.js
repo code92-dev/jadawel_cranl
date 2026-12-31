@@ -95,6 +95,18 @@ describe('the step that starts another workflow', () => {
     expect(state(await mount(id, trigger))).toEqual(expected)
   })
 
+  test.each([
+    [null, false],
+    [21, false],
+    [12, false],
+    [31, true],
+    [99, true],
+  ])('starting workflow %s shows an error: %s', async (id, expected) => {
+    const wrapper = await mount(id, 'http_trigger')
+
+    expect(wrapper.find('.control__messages--error').exists()).toBe(expected)
+  })
+
   test('it needs setting up without a workflow that exists', () => {
     const type = testApp._app.$registry.get('node', 'start_workflow')
     const isInError = (workflowId) =>
