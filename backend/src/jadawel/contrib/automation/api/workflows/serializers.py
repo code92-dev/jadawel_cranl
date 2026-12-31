@@ -1,3 +1,5 @@
+from django.contrib.contenttypes.models import ContentType
+
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -9,6 +11,7 @@ from jadawel.contrib.automation.models import (
     AutomationWorkflow,
     AutomationWorkflowHistory,
 )
+from jadawel.contrib.automation.nodes.registries import automation_node_type_registry
 from jadawel.contrib.automation.workflows.constants import (
     ALLOW_TEST_RUN_MINUTES,
     WorkflowState,
@@ -19,6 +22,10 @@ from jadawel.contrib.automation.workflows.handler import AutomationWorkflowHandl
 class AutomationWorkflowSerializer(serializers.ModelSerializer):
     published_on = serializers.SerializerMethodField()
     state = serializers.SerializerMethodField()
+    published_trigger_type = serializers.SerializerMethodField(
+        help_text="The type of the node the published version starts with, if there is "
+        "one."
+    )
     notification_recipient_ids = serializers.SerializerMethodField()
 
     class Meta:
@@ -32,6 +39,7 @@ class AutomationWorkflowSerializer(serializers.ModelSerializer):
             "simulate_until_node_id",
             "published_on",
             "state",
+            "published_trigger_type",
             "graph",
             "notification_recipient_ids",
         )
@@ -63,6 +71,22 @@ class AutomationWorkflowSerializer(serializers.ModelSerializer):
             published_workflow = AutomationWorkflowHandler().get_published_workflow(obj)
             state = published_workflow.state if published_workflow else None
         return state if state is not None else WorkflowState.DRAFT
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_published_trigger_type(self, obj):
+        try:
+            # Set by `AutomationWorkflowHandler.annotate_published_workflow_data` when
+            # many workflows are serialized at once.
+            content_type_id = obj.published_workflow_trigger_content_type
+        except AttributeError:
+            published_workflow = AutomationWorkflowHandler().get_published_workflow(obj)
+            trigger = published_workflow and published_workflow.get_trigger()
+            return trigger.get_type().type if trigger else None
+        if content_type_id is None:
+            return None
+        model = ContentType.objects.get_for_id(content_type_id).model_class()
+        # After going back to an older version, the model can be unknown.
+        return model and automation_node_type_registry.get_by_model(model).type
 
     @extend_schema_field(serializers.ListField(child=serializers.IntegerField()))
     def get_notification_recipient_ids(self, obj):

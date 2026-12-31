@@ -11,6 +11,9 @@ from django.utils import timezone
 import pytest
 from freezegun import freeze_time
 
+from jadawel.contrib.automation.api.workflows.serializers import (
+    AutomationWorkflowSerializer,
+)
 from jadawel.contrib.automation.history.constants import HistoryStatusChoices
 from jadawel.contrib.automation.history.handler import AutomationHistoryHandler
 from jadawel.contrib.automation.history.models import (
@@ -637,9 +640,21 @@ def test_annotate_published_workflow_data_matches_get_published_workflow(data_fi
         if published is None:
             assert annotated.published_workflow_created_on is None
             assert annotated.published_workflow_state is None
+            assert annotated.published_workflow_trigger_content_type is None
         else:
             assert annotated.published_workflow_created_on == published.created_on
             assert annotated.published_workflow_state == published.state
+            assert (
+                annotated.published_workflow_trigger_content_type
+                == published.get_trigger().content_type_id
+            )
+        # With and without the annotation.
+        types = [
+            AutomationWorkflowSerializer(w).data["published_trigger_type"]
+            for w in (annotated, workflow)
+        ]
+        expected = published and published.get_trigger().get_type().type
+        assert types == [expected, expected]
 
 
 @pytest.mark.django_db

@@ -59,6 +59,7 @@ def test_create_workflow(api_client, data_fixture):
         "id": AnyInt(),
         "name": name,
         "notification_recipient_ids": [user.id],
+        "published_trigger_type": None,
         "order": AnyInt(),
         "state": "draft",
         "published_on": None,
@@ -152,6 +153,7 @@ def test_read_workflow(api_client, data_fixture):
         "published_on": None,
         "graph": {"0": trigger.id, str(trigger.id): {}},
         "notification_recipient_ids": [],
+        "published_trigger_type": None,
     }
 
 
@@ -416,6 +418,7 @@ def test_duplicate_workflow(api_client, data_fixture):
             "id": workflow.id,
             "name": "test",
             "notification_recipient_ids": [],
+            "published_trigger_type": None,
             "order": AnyInt(),
             "state": "draft",
             "published_on": None,

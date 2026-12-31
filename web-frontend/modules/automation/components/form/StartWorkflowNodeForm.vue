@@ -50,9 +50,6 @@ import InjectedFormulaInput from '@jadawel/modules/core/components/formula/Injec
 import { WORKFLOW_STATES } from '@jadawel/modules/automation/components/enums'
 import AutomationWorkflowNodeService from '@jadawel/modules/automation/services/automationWorkflowNode'
 
-// The events another workflow can stand in for, like in the backend.
-const STARTABLE_TRIGGERS = ['http_trigger', 'periodic']
-
 /**
  * The settings of the step that starts another workflow. It belongs to the node and not
  * to its service, because only an automation knows the other workflows.
@@ -66,19 +63,20 @@ export default {
     return {
       allowedValues: ['workflow_id', 'payload'],
       values: { workflow_id: null, payload: {} },
-      // The type of the event the chosen workflow starts with, once it's known.
-      triggerType: null,
+      // The type of the event a workflow that isn't live starts with, once it's known.
+      draftTriggerType: null,
     }
   },
   computed: {
     maxRuns() {
       return this.$config.public.automationMaxChainLength
     },
+    nodeType() {
+      return this.$registry.get('node', this.applicationContext.node.type)
+    },
     automations() {
-      const { node, automation } = this.applicationContext
-      return this.$registry
-        .get('node', node.type)
-        .getAutomations(automation)
+      return this.nodeType
+        .getAutomations(this.applicationContext.automation)
         .map((other) => ({
           id: other.id,
           name: other.name,
@@ -94,24 +92,27 @@ export default {
         .flatMap(({ workflows }) => workflows)
         .find(({ id }) => id === this.values.workflow_id)
     },
+    isTargetLive() {
+      return this.target?.state === WORKFLOW_STATES.LIVE
+    },
+    triggerType() {
+      // What was changed since the last publication doesn't run.
+      return this.isTargetLive
+        ? this.target.published_trigger_type
+        : this.draftTriggerType
+    },
     takesPayload() {
       // Also shown while the type isn't known.
       return (
         Boolean(this.target) &&
-        [null, 'http_trigger'].includes(this.triggerType)
+        (!this.triggerType || this.triggerType === 'http_trigger')
       )
     },
     /** Why the chosen workflow can't be started as it is now. */
     problem() {
-      if (!this.target) {
-        return null
-      }
-      if (this.triggerType && !STARTABLE_TRIGGERS.includes(this.triggerType)) {
-        return this.$t('startWorkflowNodeForm.notStartable')
-      }
-      return this.target.state === WORKFLOW_STATES.LIVE
-        ? null
-        : this.$t('startWorkflowNodeForm.notPublished')
+      return this.target
+        ? this.nodeType.getStartProblem(this.target, this.triggerType)
+        : ''
     },
   },
   watch: {
@@ -120,14 +121,14 @@ export default {
       this.values.workflow_id = workflowId
     },
     'values.workflow_id': {
-      handler: 'fetchTriggerType',
+      handler: 'fetchDraftTriggerType',
       immediate: true,
     },
   },
   methods: {
-    async fetchTriggerType(workflowId) {
-      this.triggerType = null
-      if (!workflowId) {
+    async fetchDraftTriggerType(workflowId) {
+      this.draftTriggerType = null
+      if (!workflowId || this.isTargetLive) {
         return
       }
       try {
@@ -135,7 +136,7 @@ export default {
           workflowId
         )
         if (workflowId === this.values.workflow_id) {
-          this.triggerType =
+          this.draftTriggerType =
             data.map(({ type }) => type).find((type) => this.isTrigger(type)) ||
             'none'
         }

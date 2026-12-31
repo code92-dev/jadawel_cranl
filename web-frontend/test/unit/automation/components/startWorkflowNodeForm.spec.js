@@ -24,7 +24,36 @@ const other = {
   id: 2,
   name: 'Other',
   order: 2,
-  workflows: [{ id: 21, name: 'Shared', order: 1, state: 'live' }],
+  workflows: [
+    {
+      id: 21,
+      name: 'Shared',
+      order: 1,
+      state: 'live',
+      published_trigger_type: 'periodic',
+    },
+    {
+      id: 22,
+      name: 'Row',
+      order: 2,
+      state: 'live',
+      published_trigger_type: 'local_jadawel_rows_created',
+    },
+    {
+      id: 23,
+      name: 'Web',
+      order: 3,
+      state: 'live',
+      published_trigger_type: 'http_trigger',
+    },
+    {
+      id: 24,
+      name: 'Paused',
+      order: 4,
+      state: 'paused',
+      published_trigger_type: 'periodic',
+    },
+  ],
 }
 const elsewhere = {
   ...other,
@@ -82,15 +111,24 @@ describe('the step that starts another workflow', () => {
       .findAllComponents({ name: 'DropdownItem' })
       .map((item) => item.props('name'))
 
-    expect(names).toEqual(['This one', 'Draft', 'Shared'])
+    expect(names).toEqual([
+      'This one',
+      'Draft',
+      'Shared',
+      'Row',
+      'Web',
+      'Paused',
+    ])
     expect(state(wrapper)).toEqual({ warning: false, payload: false })
   })
 
   test.each([
-    [21, 'http_trigger', { warning: false, payload: true }],
-    [21, 'periodic', { warning: false, payload: false }],
-    [21, 'local_jadawel_rows_created', { warning: true, payload: false }],
+    // The version that runs counts for a workflow that is live.
+    [23, 'periodic', { warning: false, payload: true }],
+    [21, 'http_trigger', { warning: false, payload: false }],
+    [22, 'http_trigger', { warning: true, payload: false }],
     [12, 'http_trigger', { warning: true, payload: true }],
+    [12, 'local_jadawel_rows_created', { warning: true, payload: false }],
   ])('workflow %i that starts with %s', async (id, trigger, expected) => {
     expect(state(await mount(id, trigger))).toEqual(expected)
   })
@@ -107,7 +145,7 @@ describe('the step that starts another workflow', () => {
     expect(wrapper.find('.control__messages--error').exists()).toBe(expected)
   })
 
-  test('it needs setting up without a workflow that exists', () => {
+  test('it needs setting up without a workflow that can be started', () => {
     const type = testApp._app.$registry.get('node', 'start_workflow')
     const isInError = (workflowId) =>
       type.isInError({
@@ -118,5 +156,24 @@ describe('the step that starts another workflow', () => {
     expect(isInError(null)).toBe(true)
     expect(isInError(99)).toBe(true)
     expect(isInError(21)).toBe(false)
+    expect(isInError(23)).toBe(false)
+    // It starts with something else, it's a draft, and it's paused.
+    expect(isInError(22)).toBe(true)
+    expect(isInError(12)).toBe(true)
+    expect(isInError(24)).toBe(true)
+  })
+
+  test('another workflow can be published later than this one', () => {
+    const type = testApp._app.$registry.get('node', 'start_workflow')
+    const canBePublished = (workflowId) =>
+      type.canBePublished({
+        service: { workflow_id: workflowId },
+        workflow: automation.workflows[0],
+      })
+
+    expect(canBePublished(null)).toBe(false)
+    expect(canBePublished(99)).toBe(false)
+    expect(canBePublished(21)).toBe(true)
+    expect(canBePublished(12)).toBe(true)
   })
 })

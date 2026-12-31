@@ -39,6 +39,7 @@ def test_automation_workflow_serializer_fields(workflow_fixture):
         "notification_recipient_ids",
         "order",
         "published_on",
+        "published_trigger_type",
         "simulate_until_node_id",
         "state",
     ]
