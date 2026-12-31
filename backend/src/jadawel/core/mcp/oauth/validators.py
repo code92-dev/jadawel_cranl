@@ -211,6 +211,15 @@ class MCPOAuth2Validator(OAuth2Validator):
         # library hands back a blank token.
         if not token.get("access_token"):
             raise RefreshTokenAlreadyUsed(request=request)
+        # Which workspace this is for, so the app can show it. The answer is made
+        # from `token` after this.
+        endpoint_id = endpoint_id_from_scopes(scope_to_list(token.get("scope")) or [])
+        endpoint = load_member_endpoint(id=endpoint_id, user_id=request.user.pk)
+        if endpoint is not None:
+            token["workspace"] = {
+                "id": endpoint.workspace_id,
+                "name": endpoint.workspace.name,
+            }
         # Marks the client as used, so the unused client cleanup keeps it. Only
         # bumped once an hour, so busy clients don't write on every refresh. Done
         # after saving the tokens so this, like the cleanup, locks tokens before
