@@ -32,6 +32,10 @@ export default {
       this.$emit('update', newValue, this.value)
     },
     keyup(event) {
+      if (this.readOnly) {
+        return
+      }
+
       // Allow keyboard modification
       const { key } = event
       let newValue = this.value

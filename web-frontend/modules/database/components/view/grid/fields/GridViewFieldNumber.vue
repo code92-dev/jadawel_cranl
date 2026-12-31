@@ -58,7 +58,15 @@ export default {
     },
   },
   methods: {
+    /**
+     * For the input. `gridField` also calls it when something is pasted into a cell that
+     * is only selected, and then pastes the value itself if that is allowed.
+     */
     onPaste(event) {
+      if (!this.editing) {
+        return
+      }
+
       event.preventDefault()
       const pastedText = (event.clipboardData || window.clipboardData).getData(
         'text'
