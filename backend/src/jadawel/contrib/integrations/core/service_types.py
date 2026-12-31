@@ -39,6 +39,7 @@ from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.utils.encoders import JSONEncoder
 
 from advocate.connection import UnacceptableAddressException
+from arabase.run_messages import run_message
 from jadawel.config.celery import app as celery_app
 from jadawel.contrib.automation.nodes.exceptions import (
     AutomationNodeMisconfiguredService,
@@ -2566,7 +2567,10 @@ class CoreGotoServiceType(CoreServiceType):
 
         if service.destination_service_id is None:
             raise ServiceImproperlyConfiguredDispatchException(
-                "The step to go back to is not chosen, or it was deleted."
+                run_message(
+                    "goto_not_chosen",
+                    "The step to go back to is not chosen, or it was deleted.",
+                )
             )
 
         return DispatchResult(
@@ -2700,7 +2704,11 @@ class CoreStartWorkflowServiceType(CoreServiceType):
         serialized = json.dumps(value, cls=JSONEncoder, ensure_ascii=False)
         if len(serialized.encode()) > self.MAX_PAYLOAD_BYTES:
             raise ValidationError(
-                f"The data can't be larger than {self.MAX_PAYLOAD_BYTES} bytes."
+                run_message(
+                    "payload_too_large",
+                    "The data can't be larger than {count} bytes.",
+                    count=self.MAX_PAYLOAD_BYTES,
+                )
             )
         return json.loads(serialized)
 
@@ -2802,22 +2810,34 @@ class CoreWaitServiceType(CoreServiceType):
             value = value.total_seconds()
 
         if value is None or isinstance(value, bool) or not str(value).strip():
-            raise ValidationError("The number of seconds is required.")
+            raise ValidationError(
+                run_message("seconds_required", "The number of seconds is required.")
+            )
 
         try:
             seconds = Decimal(str(value).strip())
         except InvalidOperation as e:
-            raise ValidationError("The value must be a number of seconds.") from e
+            raise ValidationError(
+                run_message(
+                    "seconds_not_a_number", "The value must be a number of seconds."
+                )
+            ) from e
 
         # Checked before the conversion to int, which is slow for a huge exponent.
         if not seconds.is_finite() or seconds > settings.AUTOMATION_WAIT_MAX_SECONDS:
             raise ValidationError(
-                "The wait can't be longer than "
-                f"{settings.AUTOMATION_WAIT_MAX_SECONDS} seconds."
+                run_message(
+                    "wait_too_long",
+                    "The wait can't be longer than {count} seconds.",
+                    count=settings.AUTOMATION_WAIT_MAX_SECONDS,
+                )
             )
         if seconds < 0 or seconds != seconds.to_integral_value():
             raise ValidationError(
-                "The value must be a whole number of seconds, zero or more."
+                run_message(
+                    "seconds_not_whole",
+                    "The value must be a whole number of seconds, zero or more.",
+                )
             )
 
         return int(seconds)

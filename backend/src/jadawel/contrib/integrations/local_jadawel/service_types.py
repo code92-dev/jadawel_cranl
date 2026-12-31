@@ -25,6 +25,7 @@ from django.utils.translation import gettext as _
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
+from arabase.run_messages import run_message
 from jadawel.contrib.automation.workflows.chain import chain_depth, get_chain_depth
 from jadawel.contrib.database.api.fields.serializers import FieldSerializer
 from jadawel.contrib.database.api.rows.serializers import (
@@ -300,7 +301,10 @@ class LocalJadawelTableServiceType(LocalJadawelServiceType):
 
         if service.integration is None or service.integration.trashed:
             raise ServiceImproperlyConfiguredDispatchException(
-                "The integration used by this service is in the trash."
+                run_message(
+                    "integration_trashed",
+                    "The integration used by this service is in the trash.",
+                )
             )
 
         integration = service.integration.specific
@@ -363,11 +367,13 @@ class LocalJadawelTableServiceType(LocalJadawelServiceType):
         """
 
         if service.table_id is None:
-            raise ServiceImproperlyConfiguredDispatchException("No table selected")
+            raise ServiceImproperlyConfiguredDispatchException(
+                run_message("no_table", "No table selected")
+            )
 
         if TrashHandler.item_has_a_trashed_parent(service.table, check_item_also=True):
             raise ServiceImproperlyConfiguredDispatchException(
-                "The selected table is trashed"
+                run_message("table_trashed", "The selected table is trashed")
             )
 
         user = self._get_authorized_user(service)
@@ -377,8 +383,11 @@ class LocalJadawelTableServiceType(LocalJadawelServiceType):
             and not user.is_active
         ):
             raise ServiceImproperlyConfiguredDispatchException(
-                "The account of the integration is deactivated. Choose an integration "
-                "of another user."
+                run_message(
+                    "account_deactivated",
+                    "The account of the integration is deactivated. Choose an "
+                    "integration of another user.",
+                )
             )
 
         return super().resolve_service_formulas(service, dispatch_context)
@@ -1260,7 +1269,9 @@ class LocalJadawelListRowsUserServiceType(
         """
 
         if not service.table_id:
-            raise ServiceImproperlyConfiguredDispatchException("No table selected")
+            raise ServiceImproperlyConfiguredDispatchException(
+                run_message("no_table", "No table selected")
+            )
         try:
             table = TableHandler().get_table(service.table_id)
             # NOTE: This is an expensive operation, so in the future we need to
@@ -1275,7 +1286,7 @@ class LocalJadawelListRowsUserServiceType(
             return record_names
         except TableDoesNotExist as e:
             raise ServiceImproperlyConfiguredDispatchException(
-                "The selected table is trashed"
+                run_message("table_trashed", "The selected table is trashed")
             ) from e
 
 
@@ -1594,12 +1605,20 @@ class LocalJadawelAggregateRowsUserServiceType(
             table = service.table
             if service.field.trashed:
                 raise ServiceImproperlyConfiguredDispatchException(
-                    f"The field with ID {service.field.id} is trashed."
+                    run_message(
+                        "field_trashed",
+                        "The field with ID {field} is trashed.",
+                        field=service.field.id,
+                    )
                 )
             if service.field_id in self._get_hidden_field_ids(service):
                 raise ServiceImproperlyConfiguredDispatchException(
-                    f"The user of the integration can't see the field with ID "
-                    f"{service.field_id}."
+                    run_message(
+                        "field_hidden",
+                        "The user of the integration can't see the field with ID "
+                        "{field}.",
+                        field=service.field_id,
+                    )
                 )
             field = service.field.specific
             model = self.get_table_model(service)

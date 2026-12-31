@@ -9,6 +9,13 @@ class AutomationHistory(models.Model):
     completed_on = models.DateTimeField(null=True, blank=True)
 
     message = models.TextField()
+    message_details = models.JSONField(
+        db_default=None,
+        null=True,
+        blank=True,
+        help_text="The code of the message and the values in it, so that a client can "
+        "translate it. Empty for a message without a code.",
+    )
 
     status = models.CharField(
         choices=HistoryStatusChoices.choices,

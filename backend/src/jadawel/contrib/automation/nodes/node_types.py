@@ -10,6 +10,7 @@ from django.utils.translation import gettext as _
 from celery.exceptions import SoftTimeLimitExceeded
 from loguru import logger
 
+from arabase.run_messages import message_of, run_message
 from jadawel.contrib.automation.automation_dispatch_context import (
     AutomationDispatchContext,
 )
@@ -311,12 +312,16 @@ class CoreGotoNodeType(AutomationNodeActionNodeType):
         try:
             check_goto_destination(automation_node, destination)
         except AutomationNodeMisconfiguredService as e:
-            raise ServiceImproperlyConfiguredDispatchException(str(e)) from e
+            raise ServiceImproperlyConfiguredDispatchException(message_of(e)) from e
 
         if not AutomationHistoryHandler().count_jump(dispatch_context.history):
             raise AutomationNodeRunLimitExceeded(
-                "The run was stopped because it went back to an earlier step more than "
-                f"{settings.AUTOMATION_MAX_JUMPS_PER_RUN} times."
+                run_message(
+                    "too_many_jumps",
+                    "The run was stopped because it went back to an earlier step more "
+                    "than {count} times.",
+                    count=settings.AUTOMATION_MAX_JUMPS_PER_RUN,
+                )
             )
 
         return result
@@ -336,7 +341,7 @@ class CoreStartWorkflowNodeType(AutomationNodeActionNodeType):
         try:
             check_chain_length()
         except AutomationWorkflowChainTooLong as e:
-            raise AutomationNodeRunLimitExceeded(str(e)) from e
+            raise AutomationNodeRunLimitExceeded(message_of(e)) from e
 
         return super().dispatch(automation_node, dispatch_context)
 

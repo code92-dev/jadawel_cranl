@@ -114,6 +114,9 @@ def test_run_fails_when_all_the_retries_failed(mock_dispatch, data_fixture):
     assert mock_dispatch.call_count == 3
     assert history.status == HistoryStatusChoices.ERROR
     assert history.message.startswith("Failed after 3 attempts.")
+    details = history.message_details
+    assert (details["code"], details["values"]["count"]) == ("failed_after_attempts", 3)
+    assert details["values"]["error"]["code"] == "step_failed"
     assert "Connection reset" in history.message
     assert tries(data) == [(1, "retried"), (2, "retried"), (3, "error")]
     assert data["action_table"].get_model().objects.count() == 0
@@ -137,6 +140,8 @@ def test_a_retry_waits_and_says_so_in_the_history(mock_dispatch, data_fixture):
     assert node_history.completed_on is not None
     assert "Connection reset" in node_history.message
     assert node_history.message.endswith("Retry 2 of 2 follows in 5 seconds.")
+    values = node_history.message_details["values"]
+    assert (values["attempt"], values["max"], values["count"]) == (2, 2, 5)
     data["workflow_history"].refresh_from_db()
     assert data["workflow_history"].status == HistoryStatusChoices.STARTED
 

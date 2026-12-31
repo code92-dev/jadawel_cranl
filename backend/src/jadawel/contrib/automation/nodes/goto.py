@@ -1,5 +1,6 @@
 from typing import Any, Dict, List, Optional
 
+from arabase.run_messages import run_message
 from jadawel.contrib.automation.nodes.exceptions import (
     AutomationNodeMisconfiguredService,
 )
@@ -40,12 +41,16 @@ def check_goto_destination(
 
     if destination is None:
         raise AutomationNodeMisconfiguredService(
-            "The step to go back to does not exist in this workflow, or it was deleted."
+            run_message(
+                "goto_not_found",
+                "The step to go back to does not exist in this workflow, or it was "
+                "deleted.",
+            )
         )
 
     if destination.get_type().is_workflow_trigger:
         raise AutomationNodeMisconfiguredService(
-            "The step to go back to can't be the trigger."
+            run_message("goto_trigger", "The step to go back to can't be the trigger.")
         )
 
     previous_ids = [previous.id for previous in node.get_previous_nodes()]
@@ -54,8 +59,11 @@ def check_goto_destination(
         or destination.get_parent_nodes() != node.get_parent_nodes()
     ):
         raise AutomationNodeMisconfiguredService(
-            "The step to go back to must come before this step, on the same path and in "
-            "the same loop."
+            run_message(
+                "goto_not_before",
+                "The step to go back to must come before this step, on the same path "
+                "and in the same loop.",
+            )
         )
 
 

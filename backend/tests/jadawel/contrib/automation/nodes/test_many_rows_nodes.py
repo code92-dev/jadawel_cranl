@@ -334,6 +334,33 @@ def test_nothing_is_saved_when_a_row_is_wrong(data_fixture, node_type, rows, mes
 
 
 @pytest.mark.django_db
+def test_the_wrong_rows_are_stored_with_the_message(data_fixture):
+    data = create_data(data_fixture)
+    add_node(data_fixture, data, CREATE, [{"Name": "A"}, {"Nam": "B"}])
+
+    history = run(data_fixture, data)
+
+    error = history.message_details["values"]["error"]
+    assert error == {
+        "code": "rows_failed",
+        "values": {
+            "errors": [
+                {
+                    "code": "row_error",
+                    "values": {
+                        "row": 2,
+                        "error": {
+                            "code": "field_not_found",
+                            "values": {"field": "Nam"},
+                        },
+                    },
+                }
+            ]
+        },
+    }
+
+
+@pytest.mark.django_db
 def test_linked_rows_by_id_and_name_take_one_query(data_fixture):
     data = create_data(data_fixture)
     table, client = data["table"], data["client"]

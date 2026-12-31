@@ -13,14 +13,17 @@
           {{ $t(statusBadge(history.status).label) }}
         </Badge>
       </div>
-      <div v-if="history.message" class="node-history-tries__message">
-        {{ history.message }}
-      </div>
+      <RunMessage
+        v-if="history.message"
+        class="node-history-tries__message"
+        :history="history"
+      />
     </li>
   </ol>
 </template>
 
 <script>
+import RunMessage from '@jadawel/modules/arabase/automation/components/RunMessage'
 import { statusBadge } from '@jadawel/modules/arabase/automation/historyTree'
 
 /**
@@ -28,6 +31,7 @@ import { statusBadge } from '@jadawel/modules/arabase/automation/historyTree'
  */
 export default {
   name: 'NodeHistoryTries',
+  components: { RunMessage },
   props: {
     tries: {
       type: Array,

@@ -150,6 +150,7 @@ class AutomationHistorySerializer(serializers.ModelSerializer):
             "started_on",
             "completed_on",
             "message",
+            "message_details",
             "status",
         )
 

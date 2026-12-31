@@ -1575,5 +1575,114 @@
     "showMoreSteps": "Show more",
     "stepsFailed": "The steps of this run could not be loaded.",
     "tryAgain": "Try again"
+  },
+  "runMessage": {
+    "timed_out": "The run took too long and was stopped.",
+    "cancelled_after_timeout": "Cancellation was requested, and the run was stopped because it took too long.",
+    "cancelled_by": "Cancelled by {name}.",
+    "cancelled": "Cancelled.",
+    "rate_limited": {
+      "one": "The workflow ran too often. At most 1 run is allowed in {seconds} seconds.",
+      "other": "The workflow ran too often. At most {count} runs are allowed in {seconds} seconds."
+    },
+    "ran_too_often": "It ran too often.",
+    "too_many_consecutive_errors": {
+      "one": "The workflow was disabled because it failed more than once in a row.",
+      "other": "The workflow was disabled because it failed more than {count} times in a row."
+    },
+    "too_many_recent_errors": {
+      "one": "The workflow was disabled because it failed more than once in {seconds} seconds.",
+      "other": "The workflow was disabled because it failed more than {count} times in {seconds} seconds."
+    },
+    "chain_too_long": {
+      "one": "The run was not started: a chain of workflows that start each other can have 1 run at most.",
+      "other": "The run was not started: a chain of workflows that start each other can have {count} runs at most."
+    },
+    "start_error": "The run could not be started. {error}",
+    "step_misconfigured": "This step can't run with its settings. {error}",
+    "step_failed": "This step failed. {error}",
+    "step_failed_unexpectedly": "This step failed unexpectedly. {error}",
+    "resume_failed": "The run could not go on after the wait. {error}",
+    "interrupted": "The run was interrupted and can't go on.",
+    "older_version": "The run was stopped because an older version of Jadawel, which can't go on with it, was put back.",
+    "retry_follows": {
+      "one": "{error} Retry {attempt} of {max} follows in 1 second.",
+      "other": "{error} Retry {attempt} of {max} follows in {count} seconds."
+    },
+    "failed_after_attempts": {
+      "one": "Failed after 1 attempt. {error}",
+      "other": "Failed after {count} attempts. {error}"
+    },
+    "retry_condition_met": "The condition for trying again is met.",
+    "retry_condition_invalid": "The condition for trying again is invalid. {error}",
+    "run_too_long": {
+      "one": "The run was stopped because it took longer than 1 hour.",
+      "other": "The run was stopped because it took longer than {count} hours."
+    },
+    "wait_past_run_limit": {
+      "one": "The wait would end after the time limit of the run, which is 1 hour.",
+      "other": "The wait would end after the time limit of the run, which is {count} hours."
+    },
+    "workflow_deleted": "The run was stopped because the workflow was deleted meanwhile.",
+    "workflow_not_live": "The run was stopped because the workflow was paused, disabled or unpublished meanwhile.",
+    "too_many_jumps": {
+      "one": "The run was stopped because it went back to an earlier step more than once.",
+      "other": "The run was stopped because it went back to an earlier step more than {count} times."
+    },
+    "goto_not_chosen": "The step to go back to is not chosen, or it was deleted.",
+    "goto_not_found": "The step to go back to does not exist in this workflow, or it was deleted.",
+    "goto_trigger": "The step to go back to can't be the event that starts the workflow.",
+    "goto_not_before": "The step to go back to must come before this step, on the same path and in the same loop.",
+    "start_not_found": "The workflow to start is not chosen, or it was deleted.",
+    "start_not_published": "The workflow to start, “{workflow}”, is not published, or it is paused or disabled.",
+    "start_not_startable": "The workflow to start, “{workflow}”, can only be started by its own event. Only a workflow that starts on a schedule or with a web request can be started by another one.",
+    "start_refused_now": "The workflow “{workflow}” can't be started right now. {reason}",
+    "start_refused": "The workflow “{workflow}” can't be started. {reason}",
+    "payload_too_large": {
+      "one": "The data to pass on can't be larger than 1 byte.",
+      "other": "The data to pass on can't be larger than {count} bytes."
+    },
+    "seconds_required": "The number of seconds is required.",
+    "seconds_not_a_number": "The value must be a number of seconds.",
+    "seconds_not_whole": "The value must be a whole number of seconds, zero or more.",
+    "wait_too_long": {
+      "one": "The wait can't be longer than 1 second.",
+      "other": "The wait can't be longer than {count} seconds."
+    },
+    "setting_value_error": "Wrong value for {setting}: {error}",
+    "setting_formula_error": "Error in the formula for {setting}: {error}",
+    "setting_unknown_error": "Unknown error in the formula for {setting}: {error}",
+    "no_table": "No table is chosen.",
+    "table_trashed": "The chosen table is in the trash.",
+    "integration_trashed": "The integration of this step is in the trash.",
+    "account_deactivated": "The account of the integration is deactivated. Choose an integration of another user.",
+    "field_hidden": "The user of the integration can't see the field with ID {field}.",
+    "field_trashed": "The field with ID {field} is in the trash.",
+    "rows_not_a_list": "The rows have to be a list, or a text with a list in JSON.",
+    "too_many_rows": {
+      "one": "There is 1 row, but this step can save {max} at once at most. Nothing was saved.",
+      "other": "There are {count} rows, but this step can save {max} at once at most. Nothing was saved."
+    },
+    "table_forbidden": "The user of the integration isn't allowed to do this in the table. Nothing was saved.",
+    "values_forbidden": "The user of the integration isn't allowed to save these values. Nothing was saved.",
+    "table_rule_broken": "A row breaks a rule of the table, such as a field that can't have the same value twice. Nothing was saved.",
+    "table_has_data_sync": "Rows can't be added to table {table} because it has a data sync.",
+    "rows_failed": "{errors} Nothing was saved.",
+    "row_error": "Row {row}: {error}",
+    "more_rows_failed": {
+      "one": "1 more row failed.",
+      "other": "{count} more rows failed."
+    },
+    "row_not_an_object": "It has to be an object with the names of fields as keys.",
+    "field_not_found": "The table has no field “{field}”.",
+    "field_forbidden": "The user of the integration can't change field “{field}”.",
+    "field_value_error": "Wrong value for field “{field}”: {error}",
+    "file_from_web": "Files can't be fetched from a web address in this step.",
+    "linked_row_id_not_found": "The linked table has no row with the ID {id}.",
+    "linked_row_name_not_found": "The linked table has no row “{name}”.",
+    "linked_row_name_unsupported": "The rows of the linked table can't be found by their name, because of the type of its primary field. Use the ID instead.",
+    "row_id_missing": "It needs the ID of the row to update as “id”.",
+    "row_id_repeated": "Row {row} already has the ID {id}.",
+    "row_not_found": "The row with ID {id} does not exist."
   }
 }

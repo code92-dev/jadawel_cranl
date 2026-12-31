@@ -3,6 +3,11 @@
 @import '@jadawel/modules/core/assets/scss/colors';
 @import '@jadawel/modules/core/assets/scss/variables';
 
+// A long word, such as a web address, must not be cut off.
+.run-message {
+  overflow-wrap: anywhere;
+}
+
 .node-history-tries {
   display: flex;
   flex-direction: column;
@@ -32,7 +37,6 @@
   font-size: 11px;
   line-height: 16px;
   color: $palette-neutral-900;
-  overflow-wrap: anywhere;
 }
 
 .node-error-handling-form__title {
@@ -72,5 +76,4 @@
   font-size: 11px;
   line-height: 16px;
   color: $palette-neutral-900;
-  overflow-wrap: anywhere;
 }

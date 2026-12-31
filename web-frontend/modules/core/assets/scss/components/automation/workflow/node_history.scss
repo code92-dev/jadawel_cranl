@@ -52,39 +52,8 @@
 }
 
 .node-history__error {
-  display: flex;
-  flex-direction: column;
+  margin-block-start: 4px;
   margin-inline-start: 48px;
-}
-
-.node-history__error-info {
-  @extend %ellipsis;
-
-  margin-block-end: 8px;
-  max-inline-size: 160px;
-  font-size: 11px;
-  line-height: 16px;
-}
-
-.node-history__error-expand {
-  display: flex;
-  align-items: center;
-  flex-direction: row;
-  gap: 6px;
-}
-
-.node-history__error-expand-label {
-  font-weight: 500;
-  font-size: 10px;
-  line-height: 12px;
-  color: $palette-neutral-1200;
-}
-
-.node-history__error-expanded {
-  margin-block-start: 5px;
-  border-radius: 6px;
-  padding: 10px;
-  background: $palette-neutral-50;
   font-size: 11px;
   line-height: 16px;
   color: $palette-neutral-900;

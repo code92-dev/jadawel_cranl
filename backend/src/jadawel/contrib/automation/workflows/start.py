@@ -5,6 +5,7 @@ from typing import Any, Dict, Optional, Tuple
 
 from django.contrib.auth.models import AbstractUser
 
+from arabase.run_messages import run_message, stored_message
 from jadawel.contrib.automation.history.constants import HistoryStatusChoices
 from jadawel.contrib.automation.history.models import AutomationWorkflowHistory
 from jadawel.contrib.automation.workflows.constants import WorkflowState
@@ -81,23 +82,34 @@ def start_other_workflow(
             raise AutomationWorkflowDoesNotExist()
     except AutomationWorkflowDoesNotExist as e:
         raise ServiceImproperlyConfiguredDispatchException(
-            "The workflow to start is not chosen, or it was deleted."
+            run_message(
+                "start_not_found",
+                "The workflow to start is not chosen, or it was deleted.",
+            )
         ) from e
 
     published = handler.get_published_workflow(target, with_cache=False)
     if published is None or published.state != WorkflowState.LIVE:
         raise ServiceImproperlyConfiguredDispatchException(
-            f'The workflow to start, "{target.name}", is not published, or it is '
-            "paused or disabled."
+            run_message(
+                "start_not_published",
+                'The workflow to start, "{workflow}", is not published, or it is '
+                "paused or disabled.",
+                workflow=target.name,
+            )
         )
 
     trigger = published.get_trigger()
     trigger_type = trigger and trigger.get_type().type
     if trigger_type not in ("http_trigger", "periodic"):
         raise ServiceImproperlyConfiguredDispatchException(
-            f'The workflow to start, "{target.name}", can only be started by its own '
-            "event. Only a workflow that starts on a schedule or with a web request "
-            "can be started by another one."
+            run_message(
+                "start_not_startable",
+                'The workflow to start, "{workflow}", can only be started by its own '
+                "event. Only a workflow that starts on a schedule or with a web request "
+                "can be started by another one.",
+                workflow=target.name,
+            )
         )
 
     history = handler.async_start_workflow(
@@ -118,13 +130,24 @@ def check_started(
     """
 
     if history is None or history.status == HistoryStatusChoices.ERROR:
-        reason = history.message if history else "It ran too often."
         raise RemoteBusyDispatchException(
-            f'The workflow "{workflow.name}" can\'t be started right now. {reason}'
+            run_message(
+                "start_refused_now",
+                'The workflow "{workflow}" can\'t be started right now. {reason}',
+                workflow=workflow.name,
+                reason=stored_message(history)
+                if history
+                else run_message("ran_too_often", "It ran too often."),
+            )
         )
     if history.status != HistoryStatusChoices.STARTED:
         raise ServiceImproperlyConfiguredDispatchException(
-            f'The workflow "{workflow.name}" can\'t be started. {history.message}'
+            run_message(
+                "start_refused",
+                'The workflow "{workflow}" can\'t be started. {reason}',
+                workflow=workflow.name,
+                reason=stored_message(history),
+            )
         )
 
 
