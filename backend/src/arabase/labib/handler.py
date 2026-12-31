@@ -213,7 +213,7 @@ class LabibConnectionHandler:
 
         client_id = credentials["client_id"]
         try:
-            workspace = self._workspace(user, client_id, labib.language)
+            workspace = self._workspace(user, labib.language)
             before = MCPEndpoint.objects.filter(
                 user=user, workspace=workspace, oauth_client_id=client_id
             ).first()
@@ -248,20 +248,19 @@ class LabibConnectionHandler:
             if tool.group in BUILD_GROUPS or tool.type in kept
         ]
 
-    def _workspace(
-        self, user: AbstractUser, client_id: str, language: str
-    ) -> Workspace:
+    def _workspace(self, user: AbstractUser, language: str) -> Workspace:
         """
-        Labib's own workspace: the one it already has, else one only this person is
-        in that is named after it, else a new one. Never another one of theirs, so
-        nobody has to be asked what the agents may see.
+        Labib's own workspace, where every app it makes is kept: the one it already
+        has, else one only this person is in that is named after it, else a new one.
+        Never another one of theirs, not even one they picked for Labib by hand
+        before, so nobody has to be asked what the agents may see.
         """
 
         mine = Workspace.objects.filter(workspaceuser__user=user)
-        connections = MCPEndpoint.objects.filter(user=user, workspace__in=mine)
         endpoint = (
-            connections.filter(oauth_client_id=client_id).first()
-            or connections.filter(labib_connection__isnull=False)
+            MCPEndpoint.objects.filter(
+                user=user, workspace__in=mine, labib_connection__isnull=False
+            )
             .order_by("-labib_connection__created_on", "-id")
             .first()
         )

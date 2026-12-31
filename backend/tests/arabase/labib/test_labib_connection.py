@@ -162,6 +162,21 @@ def test_it_never_lands_among_other_work(app, data_fixture):
     assert app.connect().workspace == own
 
 
+def test_one_connected_by_hand_before_moves_to_labibs_own_workspace(app, data_fixture):
+    user = data_fixture.create_user(email="noura@example.com")
+    user.profile.email_verified = True
+    user.profile.save()
+    work = data_fixture.create_workspace(user=user, name="Work")
+    action_type_registry.get(ConnectMCPClientActionType.type).do(
+        user, work, app.client_id, "Labib", [], [], True, False
+    )
+    endpoint = app.connect(l="en")
+    assert endpoint.workspace != work
+    assert endpoint.workspace.name == "Labib"
+    # What was chosen by hand is left as it was.
+    assert MCPEndpoint.objects.get(workspace=work).allowed_tools == []
+
+
 def test_what_the_person_allowed_on_top_stays(app):
     endpoint = app.connect()
     delete = next(
