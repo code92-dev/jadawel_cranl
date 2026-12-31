@@ -27,7 +27,7 @@ const mountHistory = ({ item, cancel, hasPermission = true }) => {
   })
   const fakeNuxtApp = {
     $hasPermission: vi.fn(() => hasPermission),
-    $i18n: { t: (key) => key },
+    $i18n: { t: (key) => key, te: () => false, locale: 'en' },
     $registry: { getAll: () => ({}) },
   }
   const wrapper = mount(WorkflowHistory, {

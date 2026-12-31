@@ -173,6 +173,7 @@ import AutomationHistoryService from '@jadawel/modules/automation/services/histo
 import SampleDataModal from '@jadawel/modules/automation/components/sidebar/SampleDataModal'
 import RunMessage from '@jadawel/modules/arabase/automation/components/RunMessage'
 import NodeHistoryTries from '@jadawel/modules/arabase/automation/components/NodeHistoryTries'
+import { stepName } from '@jadawel/modules/arabase/automation/stepCatalog'
 import {
   hasError,
   lastTry,
@@ -210,7 +211,9 @@ const nodeIconClass = computed(() => {
 })
 
 const nodeTypeLabel = computed(() => {
-  const baseLabel = nodeHistory.value.node_label || nodeType.value.name
+  const baseLabel =
+    nodeHistory.value.node_label ||
+    stepName({ $t: app.$i18n.t }, nodeType.value)
   // Only has what is shown here, the rest is loaded when it's opened.
   const result = nodeHistory.value.result
   if (result.edge) {

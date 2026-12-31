@@ -33,6 +33,7 @@ import {
   CoreStartWorkflowServiceType,
 } from '@jadawel/modules/integrations/core/serviceTypes'
 import { AIAgentServiceType } from '@jadawel/modules/integrations/ai/serviceTypes'
+import { countedBy } from '@jadawel/modules/core/utils/plural'
 import { uuid } from '@jadawel/modules/core/utils/string'
 import NodeGraphHandler from '@jadawel/modules/automation/utils/nodeGraphHandler'
 import GotoNodeForm from '@jadawel/modules/automation/components/form/GotoNodeForm'
@@ -1141,9 +1142,11 @@ export class CoreRouterNodeType extends ActionNodeTypeMixin(
   getDeleteErrorMessage({ workflow, node }) {
     const outputCount = this.getOutputNodes({ workflow, router: node }).length
     if (outputCount) {
-      return this.app.$i18n.t('nodeType.routerWithOutputNodesDeleteError', {
-        outputCount,
-      })
+      return countedBy(
+        this.app.$i18n,
+        'nodeType.routerWithOutputNodesDeleteError',
+        outputCount
+      )
     }
     return ''
   }
@@ -1158,9 +1161,11 @@ export class CoreRouterNodeType extends ActionNodeTypeMixin(
   getReplaceErrorMessage({ workflow, node }) {
     const outputCount = this.getOutputNodes({ workflow, router: node }).length
     if (outputCount) {
-      return this.app.$i18n.t('nodeType.routerWithOutputNodesReplaceError', {
-        outputCount,
-      })
+      return countedBy(
+        this.app.$i18n,
+        'nodeType.routerWithOutputNodesReplaceError',
+        outputCount
+      )
     }
     return ''
   }

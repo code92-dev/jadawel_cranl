@@ -5,9 +5,7 @@
       required
       class="margin-bottom-2"
       :label="$t('startWorkflowNodeForm.workflowLabel')"
-      :helper-text="
-        $t('startWorkflowNodeForm.workflowHelper', { max: maxRuns })
-      "
+      :helper-text="workflowHelper"
       :error-message="
         values.workflow_id && !target
           ? $t('nodeType.startWorkflowNotFound')
@@ -45,6 +43,7 @@
 </template>
 
 <script>
+import { counted } from '@jadawel/modules/core/utils/plural'
 import form from '@jadawel/modules/core/mixins/form'
 import InjectedFormulaInput from '@jadawel/modules/core/components/formula/InjectedFormulaInput'
 import { WORKFLOW_STATES } from '@jadawel/modules/automation/components/enums'
@@ -68,8 +67,12 @@ export default {
     }
   },
   computed: {
-    maxRuns() {
-      return this.$config.public.automationMaxChainLength
+    workflowHelper() {
+      return counted(
+        this,
+        'startWorkflowNodeForm.workflowHelper',
+        this.$config.public.automationMaxChainLength
+      )
     },
     nodeType() {
       return this.$registry.get('node', this.applicationContext.node.type)

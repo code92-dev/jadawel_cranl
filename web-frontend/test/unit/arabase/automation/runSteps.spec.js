@@ -35,8 +35,13 @@ describe('the steps of a run', () => {
   const translate = (key, values) =>
     values ? `${key} ${JSON.stringify(values)}` : key
 
-  const mountWith = (component, props, stubs = {}) => {
-    const nodeType = { name: 'Test', iconClass: '', serviceType: {} }
+  const mountWith = (component, props, stubs = {}, type = 'test') => {
+    const nodeType = {
+      name: 'Test',
+      iconClass: '',
+      serviceType: {},
+      getType: () => type,
+    }
     const nuxtApp = {
       $client: { get },
       $i18n: { t: translate },
@@ -164,6 +169,15 @@ describe('the steps of a run', () => {
     await flushPromises()
     expect(shown()).toEqual(['1'])
     expect(wrapper.text()).not.toContain('automationRun.stepsFailed')
+  })
+
+  test('a step without a label has the name it has in the editor', () => {
+    const entry = { tries: [step(1, { node_label: '' })], iterations: [] }
+    mountWith(NodeHistory, { entry }, {}, 'local_jadawel_aggregate_rows')
+
+    expect(wrapper.text()).toContain(
+      'automationSteps.types.local_jadawel_aggregate_rows.name'
+    )
   })
 
   test('the result of a step is loaded when it is opened', async () => {

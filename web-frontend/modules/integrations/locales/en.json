@@ -16,7 +16,10 @@
   },
   "aiIntegrationType": {
     "inheritingWorkspace": "Inheriting workspace AI settings",
-    "overridingProviders": "Overriding {count} provider|Overriding {count} providers"
+    "overridingProviders": {
+      "one": "Overriding 1 provider",
+      "other": "Overriding {count} providers"
+    }
   },
   "slackBotIntegrationType": {
     "slackBotSummary": "Slack Bot",
@@ -155,8 +158,16 @@
     "defaultResultCountPlaceholder": "Default value..."
   },
   "serviceRefinementForms": {
-    "filterTabTitle": "Filter | 1 Filter | {count} Filters",
-    "sortTabTitle": "Sort | 1 Sort | {count} Sorts",
+    "filterTabTitle": {
+      "zero": "Filter",
+      "one": "1 Filter",
+      "other": "{count} Filters"
+    },
+    "sortTabTitle": {
+      "zero": "Sort",
+      "one": "1 Sort",
+      "other": "{count} Sorts"
+    },
     "searchTabTitle": "Search | 1 Search | {count} Searches",
     "searchFieldPlaceHolder": "Enter a search term...",
     "noTableChosenForFiltering": "Choose a table to begin using data source filters.",
@@ -357,10 +368,16 @@
     "rowsLabel": "Rows",
     "rowsPlaceholder": "Choose a list from an earlier step, or write one",
     "rowsHelper": "A list with the names of the fields, such as {example}. Fields that can't be changed are skipped.",
-    "limitHelper": "At most {max} rows at once. When one of them can't be saved, none are."
+    "limitHelper": {
+      "one": "At most 1 row at once. When it can't be saved, nothing is.",
+      "other": "At most {count} rows at once. When one of them can't be saved, none are."
+    }
   },
   "coreWaitServiceForm": {
     "secondsLabel": "Seconds to wait",
-    "secondsHelper": "A minute is 60 seconds and an hour is 3600. The longest wait is {hours} hours."
+    "secondsHelper": {
+      "one": "A minute is 60 seconds and an hour is 3600. The longest wait is 1 hour.",
+      "other": "A minute is 60 seconds and an hour is 3600. The longest wait is {count} hours."
+    }
   }
 }
