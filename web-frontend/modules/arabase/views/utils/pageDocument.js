@@ -410,9 +410,16 @@ function escapeAttribute(value) {
  * @param {string} contentSecurityPolicy The policy, computed by the backend.
  * @param {string} kitScript The interface kit, for a page that asked for it.
  *   Our own code, so it does not count towards the page's size limit.
+ * @param {boolean} inLabib Whether Labib's own window shows it. The frame can't tell
+ *   by the browser's name, which Labib's window adds to for the outer page only.
  * @returns {string} A complete document suitable for an iframe's srcdoc.
  */
-export function buildPageDocument(html, contentSecurityPolicy, kitScript = '') {
+export function buildPageDocument(
+  html,
+  contentSecurityPolicy,
+  kitScript = '',
+  inLabib = false
+) {
   if (
     typeof contentSecurityPolicy !== 'string' ||
     !contentSecurityPolicy.trim()
@@ -430,5 +437,5 @@ export function buildPageDocument(html, contentSecurityPolicy, kitScript = '') {
   // or fragment after this prefix, including merging html/body attributes.
   // Leave the head open so authored titles, styles and metadata still belong
   // to it until the parser encounters the author's body content.
-  return `<!doctype html><html><head>${injectedHead(contentSecurityPolicy, kitScript)}${body}</html>`
+  return `<!doctype html><html${inLabib ? ' data-in-labib' : ''}><head>${injectedHead(contentSecurityPolicy, kitScript)}${body}</html>`
 }

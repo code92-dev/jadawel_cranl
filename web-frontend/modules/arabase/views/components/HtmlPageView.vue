@@ -158,6 +158,8 @@ export default {
     storePrefix: { type: String, required: false, default: '' },
     // Shown on its own address, without Jadawel's menus.
     fullScreen: { type: Boolean, required: false, default: false },
+    // Shown in Labib's own window (docs/LABIB_ACCOUNT.md).
+    inLabib: { type: Boolean, required: false, default: false },
   },
   emits: ['refresh'],
   data() {
@@ -229,7 +231,8 @@ export default {
       return buildPageDocument(
         this.view.html,
         this.view.content_security_policy,
-        this.usesKit ? this.kitScript || '' : ''
+        this.usesKit ? this.kitScript || '' : '',
+        this.inLabib
       )
     },
     direction() {

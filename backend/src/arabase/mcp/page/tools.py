@@ -13,7 +13,8 @@ from jadawel.core.mcp.registries import MCPTool
 
 class ListPageViewsMcpTool(MCPTool):
     """
-    List the HTML page views of a table, with their share state and size.
+    List the HTML page views of a table, or of the whole workspace when no table is
+    given, with their share state and size.
     A page view renders an HTML document you write, showing the table's data.
     """
 

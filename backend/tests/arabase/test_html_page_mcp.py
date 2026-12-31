@@ -20,6 +20,7 @@ from arabase.views.models import HtmlPageView
 from arabase.views.view_types import HtmlPageViewType
 from jadawel.contrib.database.views.handler import ViewHandler
 from jadawel.core.exceptions import PermissionException
+from jadawel.core.mcp.registries import mcp_tool_registry
 
 PAGE_V1 = "<!doctype html><body><h1>v1</h1></body>"
 PAGE_V2 = "<!doctype html><body><h1>v2</h1></body>"
@@ -86,6 +87,39 @@ def test_listing_only_returns_page_views(workspace_table, data_fixture):
 
     assert len(listed) == 1
     assert listed[0]["name"] == "Report"
+
+
+@pytest.mark.django_db
+def test_without_a_table_every_page_of_the_workspace_is_listed(
+    workspace_table, data_fixture
+):
+    user, workspace, table, endpoint = workspace_table
+    second = data_fixture.create_database_table(user=user, database=table.database)
+    gone = data_fixture.create_database_table(
+        user=user, database=table.database, trashed=True
+    )
+    elsewhere = data_fixture.create_database_table(user=user)
+    data_fixture.create_grid_view(table=table)
+    first_page = _new_page(user, workspace, table, "Invoices")
+    second_page = _new_page(user, workspace, second, "Customers")
+    HtmlPageView.objects.create(table=gone, name="Gone", order=1, html=PAGE_V1)
+    _new_page(user, elsewhere.database.workspace, elsewhere, "Elsewhere")
+    services.update_page_view(
+        user, workspace, first_page, html=PAGE_V2, endpoint=endpoint
+    )
+
+    listed = services.list_page_views(user, workspace)
+
+    assert [page["view_id"] for page in listed] == [first_page, second_page]
+    assert listed[0]["name"] == "Invoices"
+    assert listed[0]["table_name"] == table.name
+    assert listed[0]["database_name"] == table.database.name
+    assert listed[0]["html_bytes"] == len(PAGE_V2)
+    assert listed[0]["updated_on"] > listed[1]["updated_on"]
+    assert listed[0]["url"].endswith(f"/page/{first_page}")
+    tool = mcp_tool_registry.get("list_page_views")
+    called = mcp_tool_registry.call_sync(tool, endpoint, tool.input_schema())
+    assert "Customers" in str(called)
 
 
 @pytest.mark.django_db
@@ -206,8 +240,6 @@ def test_someone_outside_the_workspace_cannot_rewrite_a_page(
 
 @pytest.mark.django_db
 def test_tools_are_registered():
-    from jadawel.core.mcp.registries import mcp_tool_registry
-
     for name in [
         "list_page_views",
         "get_page_view",

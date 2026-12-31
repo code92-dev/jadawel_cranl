@@ -3,15 +3,20 @@
     <Toasts></Toasts>
     <!--
       Jadawel's own, above anything the page draws: under this address a page could
-      otherwise pass for Jadawel itself and ask for a password.
+      otherwise pass for Jadawel itself and ask for a password. Labib's window shows
+      no address and writes the page's name itself.
     -->
-    <header class="page-app-screen__bar">
+    <header v-if="!inLabib" class="page-app-screen__bar">
       <BrandLogo></BrandLogo>
       <span class="page-app-screen__name">{{ view.name }}</span>
     </header>
     <p v-if="needsApproval" class="page-app-screen__notice" role="status">
       {{ $t('pageAppApproval.openToApprove') }}
-      <nuxt-link :to="tableRoute" class="page-app-screen__link">
+      <nuxt-link
+        :to="tableRoute"
+        :target="inLabib ? '_blank' : undefined"
+        class="page-app-screen__link"
+      >
         {{ $t('pageAppApproval.openInJadawel') }}
       </nuxt-link>
     </p>
@@ -23,6 +28,7 @@
       :fields="fields"
       :read-only="false"
       :full-screen="true"
+      :in-labib="inLabib"
       store-prefix="page/"
     ></HtmlPageView>
   </div>
@@ -36,6 +42,7 @@ import { useHead } from '#imports'
 
 import BrandLogo from '@jadawel/modules/core/components/BrandLogo'
 import Toasts from '@jadawel/modules/core/components/toasts/Toasts'
+import { isInLabib } from '@jadawel/modules/arabase/labib/inside'
 import HtmlPageView from '@jadawel/modules/arabase/views/components/HtmlPageView'
 import { pageRouteQuery } from '@jadawel/modules/arabase/views/utils/pageRoute'
 import { HtmlPageViewType } from '@jadawel/modules/arabase/views/viewTypes'
@@ -55,6 +62,7 @@ definePageMeta({
 const route = useRoute()
 const nuxtApp = useNuxtApp()
 const { $store } = nuxtApp
+const inLabib = isInLabib()
 
 const { data, error } = await useAsyncData(
   `arabase-page-app-${route.params.viewId}`,
